@@ -1065,11 +1065,11 @@
             <div class="form-item">
               <div class="form-label-row">
                 <span>تعداد دور اولیه ترانس (Np)</span>
-                <span class="val-badge" id="lbl_np">15 دور</span>
+                <span class="val-badge" id="lbl_np">14 دور</span>
               </div>
               <div class="input-control">
-                <input type="range" id="np" min="1" max="100" step="1" value="15" oninput="syncVal('np', this.value, this); updateTransformerTurns();" onchange="syncVal('np', this.value, this); updateTransformerTurns();">
-                <input type="number" id="np_num" value="15" step="1" min="1" max="120" oninput="syncVal('np', this.value, this); updateTransformerTurns();" onchange="syncVal('np', this.value, this); updateTransformerTurns();">
+                <input type="range" id="np" min="1" max="100" step="1" value="14" oninput="syncVal('np', this.value, this); updateTransformerTurns();" onchange="syncVal('np', this.value, this); updateTransformerTurns();">
+                <input type="number" id="np_num" value="14" step="1" min="1" max="120" oninput="syncVal('np', this.value, this); updateTransformerTurns();" onchange="syncVal('np', this.value, this); updateTransformerTurns();">
               </div>
             </div>
 
@@ -1101,11 +1101,11 @@
             <div class="form-item">
               <div class="form-label-row">
                 <span>اندوکتانس سلف اولیه (Lp)</span>
-                <span class="val-badge" id="lbl_lp">15.0 µH</span>
+                <span class="val-badge" id="lbl_lp">14.0 µH</span>
               </div>
               <div class="input-control">
-                <input type="range" id="lp" min="1" max="100" step="0.5" value="15" oninput="syncVal('lp', this.value, this)" onchange="syncVal('lp', this.value, this)">
-                <input type="number" id="lp_num" value="15" step="0.5" min="1" max="200" oninput="syncVal('lp', this.value, this)" onchange="syncVal('lp', this.value, this)">
+                <input type="range" id="lp" min="1" max="100" step="0.5" value="14.0" oninput="syncVal('lp', this.value, this)" onchange="syncVal('lp', this.value, this)">
+                <input type="number" id="lp_num" value="14.0" step="0.5" min="1" max="200" oninput="syncVal('lp', this.value, this)" onchange="syncVal('lp', this.value, this)">
               </div>
             </div>
 
@@ -1125,11 +1125,11 @@
             <div class="form-item">
               <div class="form-label-row">
                 <span>سلف نشتی اولیه (Lleak)</span>
-                <span class="val-badge" id="lbl_lleak">1.800 µH (12.0%)</span>
+                <span class="val-badge" id="lbl_lleak">0.200 µH (1.4%)</span>
               </div>
               <div class="input-control">
-                <input type="range" id="lleak" min="0.05" max="5.0" step="0.025" value="1.800" oninput="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';" onchange="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';">
-                <input type="number" id="lleak_num" value="1.800" step="0.025" min="0.01" max="15.0" oninput="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';" onchange="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';">
+                <input type="range" id="lleak" min="0.05" max="5.0" step="0.025" value="0.200" oninput="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';" onchange="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';">
+                <input type="number" id="lleak_num" value="0.200" step="0.025" min="0.01" max="15.0" oninput="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';" onchange="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';">
               </div>
             </div>
           </div>
@@ -1520,7 +1520,7 @@ function setPreset(p) {
     document.getElementById('heatsink_type').value = '14.0';
     document.getElementById('rth_num').value = '14.0';
     document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 15); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
+    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
     setVal('vin', 28);
     setVal('vout', 14.4);
     setVal('iout', 2.5);
@@ -1539,7 +1539,7 @@ function setPreset(p) {
     document.getElementById('heatsink_type').value = 'none';
     document.getElementById('rth_num').value = '62.0';
     document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 15); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
+    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
     setVal('vin', 28);
     setVal('vout', 14.4);
     setVal('iout', 2.5);
@@ -1558,7 +1558,7 @@ function setPreset(p) {
     document.getElementById('heatsink_type').value = '14.0';
     document.getElementById('rth_num').value = '14.0';
     document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 15); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
+    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
     setVal('vin', 28);
     setVal('vout', 14.4);
     setVal('iout', 2.5);
@@ -1577,7 +1577,7 @@ function setPreset(p) {
     document.getElementById('heatsink_type').value = '14.0';
     document.getElementById('rth_num').value = '14.0';
     document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 15); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
+    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
     setVal('vin', 28);
     setVal('vout', 14.4);
     setVal('iout', 2.5);
@@ -1596,7 +1596,7 @@ function setPreset(p) {
     document.getElementById('heatsink_type').value = '14.0';
     document.getElementById('rth_num').value = '14.0';
     document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 15); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
+    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
     setVal('vin', 28);
     setVal('vout', 14.4);
     setVal('iout', 2.5);
@@ -1615,7 +1615,7 @@ function setPreset(p) {
     document.getElementById('heatsink_type').value = '14.0';
     document.getElementById('rth_num').value = '14.0';
     document.getElementById('snubber_type').value = 'RCDZ';
-    setVal('np', 15); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
+    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
     setVal('vin', 28);
     setVal('vout', 14.4);
     setVal('iout', 2.5);
@@ -1636,7 +1636,7 @@ function setPreset(p) {
     document.getElementById('heatsink_type').value = '14.0';
     document.getElementById('rth_num').value = '14.0';
     document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 15); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
+    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
     setVal('vin', 28);
     setVal('vout', 14.4);
     setVal('iout', 2.5);
