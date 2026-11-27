@@ -450,7 +450,7 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 <button class="sb sb2" onclick="pundo()">لغو و برگرداندن از برد</button>
 <span id="sbst"></span></div>
 <div id="sres" role="dialog" aria-modal="true"><div class="rb"><b id="srst"></b><div id="srsm"></div><div id="srsa"></div></div></div>
-<header><h1>پنل ChangeOver</h1><span class="bs" id="bs">build fe4f9c9</span><div class="lk" id="lk"><span id="lt">در حال اتصال…</span><i></i></div></header>
+<header><h1>پنل ChangeOver</h1><span class="bs" id="bs">build 99c4d66</span><div class="lk" id="lk"><span id="lt">در حال اتصال…</span><i></i></div></header>
 <nav><button class="a" data-t="0">پنل</button><button data-t="1">داده‌برداری بنچ</button><button data-t="2">تنظیمات</button></nav>
 <div class="wn gb" id="mb"><div class="mx"><div><b>مود تست دستی فعال است</b> — شارژر خودکار و محافظت‌های باتری متوقف‌اند. <span id="ka"></span></div><button class="sb stp2" id="mx">خروج از مود دستی</button></div></div>
 <main>
@@ -3326,8 +3326,10 @@ function calpush(m,v,act,sc,duty,replace){
  const sample={sc:sc,d:duty,use:1,r1:m.a(0),r2:m.a(7),
   b1:act.includes(1)?v.b1:null,b2:act.includes(2)?v.b2:null,
   ts:Date.now()};
- const i=Number.isInteger(replace)&&replace>=0&&replace<CALS.length?replace:CALS.length;
- CALS[i]=sample;calinvalidate();calsave();caln();calsmp();calchk();return i;}
+ const i=Number.isInteger(replace)&&replace>=0&&replace<CALS.length?replace:CALS.length,old=CALS[i];
+ CALS[i]=sample;
+ [1,2].forEach(n=>{const r=n===1?'r1':'r2',touched=[old,sample].filter(z=>z&&calowns(z,n)&&Number.isFinite(z[r])).map(z=>Math.round(z[r]));CALCUT[n-1]=CALCUT[n-1].filter(c=>!touched.includes(c));});
+ calprune();calinvalidate(true);calsave();caln();calsmp();calchk();return i;}
 async function calclr(){if(CAL_BUSY||W.run||W.opening)return;if(!(await pmConfirm('همهٔ نمونه‌های جمع‌شده پاک شوند؟'))||CAL_BUSY||W.run||W.opening)return;CALS=[];calinvalidate();calsave();caln();calsmp();
  stxt('calst','نمونه‌ها پاک شدند.');}
 function caln(){stxt('caln',String(CALS.length));}
@@ -3367,7 +3369,7 @@ function calview(v,S=CALS){
  if(!Array.isArray(cuts)||cuts.length!==2||cuts.some(a=>!Array.isArray(a)||a.length>4096))return null;
  if(sc!==null&&(!Array.isArray(sc)||sc.length>3||sc.some(k=>typeof k!=='string'||!Object.keys(WSC).includes(k))))return null;
  for(let k=0;k<2;k++)for(const c of cuts[k]){
-  const owns=z=>!z.sc||WSC[z.sc].includes(k+1),matches=z=>owns(z)&&Number.isFinite(z[k?'r2':'r1'])&&Math.round(z[k?'r2':'r1'])===c;
+  const matches=z=>calowns(z,k+1)&&Number.isFinite(z[k?'r2':'r1'])&&Math.round(z[k?'r2':'r1'])===c;
   if(!Number.isInteger(c)||c<0||c>4095||!S.some(matches)||S.some(z=>z.use!==0&&matches(z)&&z.d===0))return null;
  }
  return {cuts:cuts.map(a=>[...new Set(a)]),scenarios:sc&&sc.slice()};
@@ -3474,7 +3476,7 @@ function calsync(){
  document.querySelectorAll('#calsl [data-csample]').forEach((row,i)=>{row.dataset.csample=i;row.children[1].textContent=i+1;const box=row.querySelector('input');box.id='calu'+i;box.checked=CALS[i].use!==0;box.setAttribute('aria-label','استفاده از نمونهٔ '+(i+1));});
  calallSync();
 }
-function calchanged(){calinvalidate(true);calsave();calsync();if(CAL_AUTO)calrun();else calchk();}
+function calchanged(){calprune();calinvalidate(true);calsave();calsync();if(CAL_AUTO)calrun();else calchk();}
 function calrow(event,row){if(event.target.closest('input,button,a,label'))return;const i=+row.dataset.csample;if(CALS[i])caluse(i,CALS[i].use===0);}
 function caluse(i,on){if(CAL_BUSY||W.run||W.opening){calsync();return;}if(CALS[i]){CALS[i].use=on?1:0;calchanged();}}
 function calpick(on){if(CAL_BUSY||W.run||W.opening){calsync();return;}CALS.forEach(z=>z.use=on?1:0);calchanged();}
@@ -3485,7 +3487,13 @@ function caldelete(i){
  (W.K||[]).forEach(k=>{if(k.savedSample===sample){delete k.savedSample;delete k.sample;}else if(k.savedSample)k.sample=CALS.indexOf(k.savedSample);});
  caln();calchanged();
 }
-function calsel(n){return CALS.filter(z=>z.use!==0&&(n==null||z.sc==null||WSC[z.sc]==null||WSC[z.sc].indexOf(n)>=0)&&(!n||!CALCUT[n-1].includes(Math.round(z[n===1?'r1':'r2']))));}
+/* ==================== Sample channel ownership ==================== */
+/* [EN] Return whether sample z owns channel n (1 or 2); legacy unscoped samples own both. */
+function calowns(z,n){return z.sc==null||WSC[z.sc]==null||WSC[z.sc].includes(n);}
+/* ==================== Point exclusion lifetime ==================== */
+/* [EN] Retain exclusions backed by source samples, except selected duty-zero groups. */
+function calprune(){CALCUT=CALCUT.map((a,k)=>a.filter(c=>{const r=k?'r2':'r1',S=CALS.filter(z=>calowns(z,k+1)&&Number.isFinite(z[r])&&Math.round(z[r])===c);return S.length&&!S.some(z=>z.use!==0&&z.d===0);}));}
+function calsel(n){return CALS.filter(z=>z.use!==0&&(n==null||calowns(z,n))&&(!n||!CALCUT[n-1].includes(Math.round(z[n===1?'r1':'r2']))));}
 
 function caltargets(){
  const keys=Object.keys(WSC),chosen=keys.filter(k=>{const e=$('wc'+k);return !e||e.checked;});

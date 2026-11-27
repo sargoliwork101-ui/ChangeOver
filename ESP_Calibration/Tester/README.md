@@ -50,13 +50,14 @@ counts below belong to prior runs and must not be added to these totals.
 | `host_test_panel_click.js` | 287 real-panel DOM/click checks |
 | `host_test_bench_repeat.js` | 46 capture/repeat, battery-only meter and restoration checks |
 | `host_test_cal_point_edit.js` | 20 generated-point editing checks |
+| `host_test_channel_isolation.js` | 57 cross-channel exclusion, remeasurement/export and actual capture-form → LUT prepare/commit/readback checks; both sequential channel orders without refresh |
 | `host_test_sample_rows.js` | 22 selection/order/focus/sample-row checks |
 | `host_test_bench_storage.js` | 15 public CSV/precision/signature and storage-preflight checks |
 | `host_test_cal_revision.js` | 47 sample/selection round-trip, filename and diagnostic checks |
 | `host_test_restore_audit.js` | 32 numeric import, staging/equality, cancellation, restore and transaction checks |
-| `host_test_backup_package.js` | 39 checks: ZIP structure/CRC with independent Python extraction, split restoration, full/partial/absent data, body timeout, snapshots and lock ownership |
+| `host_test_backup_package.js` | 50 checks: ZIP structure/CRC with independent Python extraction, split restoration, full/partial/absent data, body timeout, snapshots and lock ownership |
 | `host_test_backup_safety.cpp` | 78 real-sketch backup endpoint/UART/file invariants with ASan/UBSan; generates actual handler responses for the browser suite |
-| `host_test_backup_browser.cjs` | 32 real Chromium download, lock, intentional manual-exit, fault and pre-apply checks using those responses; independent ZIP CRC verification and over-2MB stress archive |
+| `host_test_backup_browser.cjs` | 38 real Chromium download, lock, intentional manual-exit, fault and pre-apply checks using those responses; independent ZIP CRC verification and over-2MB stress archive |
 | `host_test_bench_icons.js` | 28 icons, visible action labels, keyboard and accessibility checks |
 | `host_test_transaction_audit.js` | 53 immutable-batch, newer-edit and ownership checks |
 | `host_test_send_feedback.js` | 58 named-result, filters, read-only recheck and selective-retry checks |
@@ -89,6 +90,19 @@ C++ host suite, not independent runners. The frozen input CSV is in
 - Chromium checks screen width, local scrollports, focus, actual row positions,
   contrast and visible result actions. jsdom is not used as a pixel/layout
   engine. Installed browser tooling is required for this part to run.
+
+## Channel-isolation correction
+
+Build `99c4d66` retains unrelated per-channel point exclusions during capture
+and repeat. Only remeasured count groups are reopened; orphan exclusions are
+pruned on sample changes. Production invalidation still clears stale results,
+generated code and unconfirmed proposals. Genuine descending/duplicate data
+checks remain in place. The new 57-check suite produced 13 failures on baseline
+`9f5fa5a` and none after the fix, including actual capture forms and sequential
+LUT prepare/apply/readback for both channel orders without reloading the page.
+The complete runner passed with no failed checks or SKIP. See the Persian
+[root-cause and validation report](CHANNEL_ISOLATION_VALIDATION.md) for exact
+scope, source evidence, browser smoke, known broader-gate failures and limits.
 
 ## Missing-data confirmation validation
 
