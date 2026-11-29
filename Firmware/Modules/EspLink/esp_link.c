@@ -118,6 +118,24 @@ static uint8_t  UINT8_T__G__BatteryPercent = 100u;
 static bool     BOOL__G__LastInputPresent = true;
 static bool     BOOL__G__WifiBatCutoffLatched = false;
 /*
+ * [EN] INVALID-DATA CONTRACT (user report 2026-11-20: pack about
+ *      21.3 V, input dead, output dead, short green blink, regular buzzer,
+ *      ESP and CH_PD cycling). func__EspLink_Run used to start from
+ *      inputPresent = TRUE and overwrite it ONLY from a valid snapshot, so a
+ *      missing ADC frame was read as "mains present": it cleared the cutoff
+ *      latch, zeroed the battery idle timer, cancelled a pending power-off
+ *      grace and switched the ESP on - with no evidence at all. Two separate
+ *      facts are now kept apart and refreshed at the TOP of every Run, before
+ *      a single received byte is parsed:
+ *        - input presence: the real BSP input-detect signal, the same logical
+ *          signal Measurement publishes, so it does not depend on ADC validity;
+ *        - battery validity: the snapshot valid bit (NULL = not valid).
+ *      The stored percent is a CACHE, never a fresh measurement: while the
+ *      battery data is invalid the cutoff policy holds its last known-good
+ *      verdict instead of re-deciding from that cache.
+ */
+static bool     BOOL__G__BatteryDataValid = false;
+/*
  * [EN] CH_PD grace after a logical power-off: the pin drops ESPLINK_POWER_OFF_GRACE_MS
  * later so the LAST telemetry frame (the mains cut) still reaches the panel
  * and its state log writes the row before the chip dies (user order
@@ -2258,6 +2276,7 @@ void func__EspLink_HostTest_Reset(void)
     UINT8_T__G__BatteryPercent = 100u;
     BOOL__G__LastInputPresent = true;
     BOOL__G__WifiBatCutoffLatched = false;
+    BOOL__G__BatteryDataValid = true;
 }
 /* ==================== EspLink_HostTest_FeedByte ==================== */
 void func__EspLink_HostTest_FeedByte(uint8_t uint8_t__byte)
@@ -2420,6 +2439,12 @@ void func__EspLink_Init(void)
     UINT8_T__G__BatteryPercent = 100u;
     BOOL__G__LastInputPresent = true;
     BOOL__G__WifiBatCutoffLatched = false;
+    /*
+ * [EN] 2026-11-20: no measurement has arrived yet at boot, so the cutoff policy
+     *      starts blind. The first Run reads the input-detect pin and the
+     *      snapshot validity; the boot power-on below is unchanged.
+ */
+    BOOL__G__BatteryDataValid = false;
     func__EspLink_Power(true);
 }
 /* ==================== EspLink_DriveChPd ==================== */
@@ -2539,19 +2564,50 @@ uint32_t func__EspLink_GetBatteryIdleElapsedMs(void)
 {
     return UINT32_T__G__BatteryIdleElapsedMs;
 }
+/* ==================== EspLink_BatteryCutoffBlind ==================== */
+/**
+ * @brief  [EN] TRUE when the low-battery cutoff policy has NO usable evidence
+ *              this cycle: the real input-detect signal says "on battery" and
+ *              no valid battery measurement arrived. A blind policy must not
+ *              wake the ESP, must not clear the cutoff latch and must not
+ *              treat the cached percent as a fresh reading.
+ *              Cutoff == 0 keeps its documented meaning (the panel disabled
+ *              the policy), so blindness does not apply then; mains on the pin
+ *              and an active manual test mode are handled by the caller as the
+ *              explicit exceptions they already were.
+ * @return bool TRUE = no battery evidence, hold the last known-good verdict /
+ */
+static bool func__EspLink_BatteryCutoffBlind(void)
+{
+    bool bool__policyDisabled = (UINT32_T__G__WifiBatCutoffPct == 0u);
+    bool bool__mainsOnPin = (BOOL__G__LastInputPresent != false);
+    if ((bool__policyDisabled != false) || (bool__mainsOnPin != false))
+    {
+        return false;
+    }
+    return (BOOL__G__BatteryDataValid == false);
+}
 /* ==================== EspLink_NotifyWifiClientState ==================== */
 /**
  * @brief  [EN] Record the latest Wi-Fi client connection state reported by
- *              the ESP or inferred from an interactive user command.
+ *              the ESP or inferred from an interactive user command. A
+ *              connection is refused while the cutoff policy is blind (no
+ *              mains on the pin and no valid battery measurement), so a panel
+ *              request or a UART command cannot be the back door around the
+ *              invalid-data rule. An active manual test mode still brings the
+ *              ESP up on the PowerSaveTick of the same cycle, unchanged.
  * @param  bool__connected [EN] true when a user is connected, false when idle /
  */
 void func__EspLink_NotifyWifiClientState(bool bool__connected)
 {
     if (bool__connected != false)
     {
-        if ((BOOL__G__LastInputPresent == false) &&
+        bool bool__cutoffRefuses =
+            (BOOL__G__LastInputPresent == false) &&
             ((BOOL__G__WifiBatCutoffLatched != false) ||
-             ((uint32_t)UINT8_T__G__BatteryPercent < UINT32_T__G__WifiBatCutoffPct)))
+             ((uint32_t)UINT8_T__G__BatteryPercent < UINT32_T__G__WifiBatCutoffPct));
+        if ((func__EspLink_BatteryCutoffBlind() != false) ||
+            (bool__cutoffRefuses != false))
         {
             BOOL__G__WifiClientConnected = false;
             UINT32_T__G__ClientActiveHoldMs = 0u;
@@ -2613,15 +2669,29 @@ uint8_t func__EspLink_GetBatteryPercent(void)
  *                stays ON for the configured initial low-power window
  *                (default 30 minutes = 1800000 ms), then cycles OFF/ON
  *                (default 2 minutes OFF / 1 minute ON).
- * @param  bool__inputPresent [EN] true if mains input is present /
- * @param  uint32_t__stepMs   [EN] Elapsed step in milliseconds /
+ *              - On battery with NO valid battery measurement this cycle
+ *                (blind, see func__EspLink_BatteryCutoffBlind): the policy
+ *                HOLDS. The cutoff latch is neither set nor cleared, the
+ *                cached percent is not used, the idle timer is neither zeroed
+ *                nor advanced, the ESP is not switched on, and a pending
+ *                power-off grace above still runs to completion. Missing data
+ *                is never a reason to wake the ESP or to cancel a shutdown.
+ * @param  bool__inputPresent    [EN] true if mains input is present, read from
+ *                                   the real BSP input-detect signal /
+ * @param  bool__batteryDataValid [EN] true when this cycle brought a valid
+ *                                   battery measurement; false = blind /
+ * @param  uint32_t__stepMs      [EN] Elapsed step in milliseconds /
  */
 void func__EspLink_PowerSaveTick(bool bool__inputPresent,
+                                 bool bool__batteryDataValid,
                                  uint32_t uint32_t__stepMs)
 {
     bool bool__manualActive = false;
     bool bool__clientActive;
+    bool bool__cutoffBlind;
+    bool bool__explicitOn;
     BOOL__G__LastInputPresent = bool__inputPresent;
+    BOOL__G__BatteryDataValid = bool__batteryDataValid;
     /*
  * [EN] Apply a pending power-off once the grace has elapsed. During the
  * grace the pin is still up, so EspLink_Run keeps sending telemetry.
@@ -2637,16 +2707,32 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
             func__EspLink_DriveChPd(false);
         }
     }
-#if MODULE_CHARGER && !defined(ESPLINK_HOST_TEST)
+#if MODULE_CHARGER
+    /*
+ * [EN] 2026-11-20: no longer compiled out of the host build - the manual test
+     *      exception is part of the policy, so the host test answers the same
+     *      call and proves the path instead of skipping it.
+ */
     bool__manualActive = func__Charger_IsManualTestModeActive();
 #endif
-    if ((bool__inputPresent != false) ||
-        (bool__manualActive != false) ||
-        (UINT32_T__G__WifiBatCutoffPct == 0u))
+    bool__explicitOn = ((bool__inputPresent != false) ||
+                        (bool__manualActive != false) ||
+                        (UINT32_T__G__WifiBatCutoffPct == 0u));
+    /*
+ * [EN] Blindness never overrides an explicit exception: mains on the pin and
+     *      an active manual test keep exactly the behaviour they had before.
+ */
+    bool__cutoffBlind = ((func__EspLink_BatteryCutoffBlind() != false) &&
+                         (bool__explicitOn == false));
+    if (bool__explicitOn != false)
     {
+        /*
+ * [EN] Explicit exceptions: mains on the pin, an active manual test, or
+         *      the cutoff policy disabled from the panel. Unchanged.
+ */
         BOOL__G__WifiBatCutoffLatched = false;
     }
-    else
+    else if (bool__cutoffBlind == false)
     {
         if ((uint32_t)UINT8_T__G__BatteryPercent < UINT32_T__G__WifiBatCutoffPct)
         {
@@ -2667,16 +2753,35 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
         else
         {
         }
-        if (BOOL__G__WifiBatCutoffLatched != false)
+    }
+    else
+    {
+        /*
+ * [EN] Blind: the latch keeps the verdict the last valid measurement
+         *      produced. Re-deciding from the cached percent is what let a
+         *      missing ADC frame look like a recovered battery.
+ */
+    }
+    if (BOOL__G__WifiBatCutoffLatched != false)
+    {
+        BOOL__G__WifiClientConnected = false;
+        UINT32_T__G__ClientActiveHoldMs = 0u;
+        if (BOOL__G__EspPowerOn != false)
         {
-            BOOL__G__WifiClientConnected = false;
-            UINT32_T__G__ClientActiveHoldMs = 0u;
-            if (BOOL__G__EspPowerOn != false)
-            {
-                func__EspLink_Power(false);
-            }
-            return;
+            func__EspLink_Power(false);
         }
+        return;
+    }
+    if (bool__cutoffBlind != false)
+    {
+        /*
+ * [EN] Blind and not latched: HOLD the last known-good verdict. No wake-up
+         *      (that is what switched the ESP on with no evidence), no idle
+         *      timer movement in either direction, and the power-off grace
+         *      handled above keeps running. Explicitly defined for the OFF
+         *      phase of the power-saving cycle too: missing data never ends it.
+ */
+        return;
     }
     if (UINT32_T__G__ClientActiveHoldMs > uint32_t__stepMs)
     {
@@ -2734,26 +2839,41 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
 }
 /* ==================== EspLink_Run ==================== */
 /**
- * @brief  [EN] Consume every received byte (each complete command frame is
+ * @brief  [EN] Read the input-detect pin and the battery validity FIRST, then
+ *              consume every received byte (each complete command frame is
  *              applied immediately), update the hybrid Wi-Fi power-saving
  *              state machine, and send one TLM_LIVE telemetry frame while
  *              the ESP is powered. Called once per communication task period.
-* @param measurement_snapshot_t__snap Snapshot /
+ *              The evidence is published before the UART loop on purpose: a
+ *              command frame (client connect, parameter write) must never act
+ *              on the previous cycle's state.
+* @param measurement_snapshot_t__snap Snapshot, NULL or valid==false = no
+*                                     battery evidence this cycle /
 * @param fault_mask_t__faults Fault bits /
  */
 void func__EspLink_Run(const measurement_snapshot_t *measurement_snapshot_t__snap,
                        fault_mask_t fault_mask_t__faults)
 {
     uint8_t uint8_t__byte;
-    bool bool__inputPresent = true;
+    bool bool__inputPresent;
+    bool bool__batteryDataValid;
+    /*
+ * [EN] 2026-11-20: input presence comes from the logical BSP input-detect signal
+     *      - the same source Measurement publishes in the snapshot - so it
+     *      stays available while the ADC delivers nothing. Was: a hardcoded
+     *      TRUE that only a valid snapshot could correct.
+ */
+    bool__inputPresent = func__BspGpio_Read(BSP_GPIO_INPUT_24V_PRESENT);
+    BOOL__G__LastInputPresent = bool__inputPresent;
+    bool__batteryDataValid = ((measurement_snapshot_t__snap != NULL) &&
+                              (measurement_snapshot_t__snap->valid != false));
+    BOOL__G__BatteryDataValid = bool__batteryDataValid;
     while (func__BspUart_ReadByte(&uint8_t__byte) != false)
     {
         func__EspLink_ParseByte(uint8_t__byte);
     }
-    if ((measurement_snapshot_t__snap != NULL) &&
-        (measurement_snapshot_t__snap->valid != false))
+    if (bool__batteryDataValid != false)
     {
-        bool__inputPresent = (measurement_snapshot_t__snap->input_present != false);
 #if MODULE_UI && !defined(ESPLINK_HOST_TEST)
         func__EspLink_SetBatteryPercent(
             func__Ui_BatteryVoltageToPercent(measurement_snapshot_t__snap->v_bat24_mv));
@@ -2775,7 +2895,9 @@ void func__EspLink_Run(const measurement_snapshot_t *measurement_snapshot_t__sna
         }
 #endif
     }
-    func__EspLink_PowerSaveTick(bool__inputPresent, APP_CONFIG.comm_period_ms);
+    func__EspLink_PowerSaveTick(bool__inputPresent,
+                                bool__batteryDataValid,
+                                APP_CONFIG.comm_period_ms);
     /*
  * [EN] v1.111: the handshake timeout is advanced on the same fixed comm
      *      cadence as the power policy - no RTOS clock call, so the host test

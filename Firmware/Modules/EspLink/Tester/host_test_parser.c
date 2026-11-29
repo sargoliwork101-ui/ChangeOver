@@ -1,12 +1,23 @@
 /*
  * @file    host_test_parser.c
- * @brief   [EN] Host regression test for the production EspLink parser.
- * Host regression test for the production EspLink byte parser and the
- * one-shot LUT_RESET authorization predicate. The production esp_link.c is
- * compiled directly; only its host probes replace the UART/module graph.
+ * @brief   [EN] Host regression test for the production EspLink parser and the
+ *              Wi-Fi power policy, driven through the real func__EspLink_Run.
+ * Host regression test for the production EspLink byte parser, the one-shot
+ * LUT_RESET authorization predicate and the ESP power policy. The production
+ * esp_link.c is compiled directly; only the module graph around it (UART byte
+ * source, measurement globals, charger/imbalance/CalLut/NVM calls) is stubbed.
+ * The logical BSP input-detect read and the charger manual-test call stay REAL
+ * calls that this file answers, so neither edge is compiled out of the policy.
  */
 #include "esp_link.h"
+#include "esp_link_nvm.h"
 #include "app_config.h"
+#include "bsp_gpio.h"
+#include "bsp_uart.h"
+#include "measurement.h"
+#include "charger.h"
+#include "imbalance.h"
+#include "cal_lut.h"
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -49,6 +60,37 @@ static uint16_t frame_crc(uint8_t version,
     }
     return crc;
 }
+/*
+ * [EN] Byte source for the REAL func__EspLink_Run. In queue mode feed_frame
+ *      pushes the frame into the buffer that func__BspUart_ReadByte serves, so
+ *      a command reaches the policy through the production parse loop of Run
+ *      instead of through a host probe. Outside queue mode the bytes go to the
+ *      parser probe exactly as before.
+ */
+static uint8_t g_rxQueue[128];
+static uint16_t g_rxQueueLen;
+static uint16_t g_rxQueuePos;
+static bool g_rxQueueMode;
+static void emit_byte(uint8_t byte)
+{
+    if (g_rxQueueMode)
+    {
+        if (g_rxQueueLen < (uint16_t)sizeof(g_rxQueue))
+        {
+            g_rxQueue[g_rxQueueLen] = byte;
+            g_rxQueueLen++;
+        }
+    }
+    else
+    {
+        func__EspLink_HostTest_FeedByte(byte);
+    }
+}
+static void rx_queue_reset(void)
+{
+    g_rxQueueLen = 0u;
+    g_rxQueuePos = 0u;
+}
 static void feed_frame(uint8_t type,
                        const uint8_t *payload,
                        uint16_t length,
@@ -62,19 +104,18 @@ static void feed_frame(uint8_t type,
                     (uint8_t)(length >> 8),
                     payload,
                     length);
-    func__EspLink_HostTest_FeedByte((uint8_t)ESPLINK_SOF_BYTE0);
-    func__EspLink_HostTest_FeedByte((uint8_t)ESPLINK_SOF_BYTE1);
-    func__EspLink_HostTest_FeedByte((uint8_t)ESPLINK_PROTOCOL_VERSION);
-    func__EspLink_HostTest_FeedByte(type);
-    func__EspLink_HostTest_FeedByte((uint8_t)(length & 0xFFu));
-    func__EspLink_HostTest_FeedByte((uint8_t)(length >> 8));
+    emit_byte((uint8_t)ESPLINK_SOF_BYTE0);
+    emit_byte((uint8_t)ESPLINK_SOF_BYTE1);
+    emit_byte((uint8_t)ESPLINK_PROTOCOL_VERSION);
+    emit_byte(type);
+    emit_byte((uint8_t)(length & 0xFFu));
+    emit_byte((uint8_t)(length >> 8));
     for (index = 0u; index < length; index++)
     {
-        func__EspLink_HostTest_FeedByte(payload[index]);
+        emit_byte(payload[index]);
     }
-    func__EspLink_HostTest_FeedByte((uint8_t)((crc & 0xFFu) ^
-                                              (corruptCrc ? 1u : 0u)));
-    func__EspLink_HostTest_FeedByte((uint8_t)(crc >> 8));
+    emit_byte((uint8_t)((crc & 0xFFu) ^ (corruptCrc ? 1u : 0u)));
+    emit_byte((uint8_t)(crc >> 8));
 }
 /*
  * [EN] v1.111 handshake stubs: the ACK leaves through the UART port, so the
@@ -94,6 +135,98 @@ bool func__BspUart_Write(const uint8_t *uint8_t__data, uint16_t uint16_t__length
     }
     return true;
 }
+/*
+ * [EN] Module graph around func__EspLink_Run. Measurement publishes its
+ *      results as volatile globals that the telemetry frame reads; the host
+ *      build defines them here instead of linking measurement.c. The two BSP
+ *      edges the policy really uses - the UART byte source and the logical
+ *      input-detect signal - are answered from test state, and so is the
+ *      charger manual-test flag, so none of the three paths is compiled out.
+ */
+volatile bool BOOL__G__MeasDataValid = false;
+volatile uint32_t UINT32_T__G__MeasInputVoltageMv = 0u;
+volatile uint32_t UINT32_T__G__MeasBattery24Mv = 0u;
+volatile uint32_t UINT32_T__G__MeasBattery12Mv = 0u;
+volatile uint32_t UINT32_T__G__MeasBatteryLowMv = 0u;
+volatile uint32_t UINT32_T__G__MeasBatteryHighMv = 0u;
+volatile uint32_t UINT32_T__G__MeasVddaMv = 0u;
+volatile uint32_t UINT32_T__G__MeasVinRawCounts = 0u;
+volatile uint32_t UINT32_T__G__MeasV24RawCounts = 0u;
+volatile uint32_t UINT32_T__G__MeasV12RawCounts = 0u;
+volatile uint32_t UINT32_T__G__MeasVrefintRawCounts = 0u;
+volatile uint32_t UINT32_T__G__MeasCurrent1Ma = 0u;
+volatile uint32_t UINT32_T__G__MeasCurrent2Ma = 0u;
+volatile uint32_t UINT32_T__G__MeasCurrent1RawCounts = 0u;
+volatile uint32_t UINT32_T__G__MeasCurrent1ShuntUv = 0u;
+volatile uint32_t UINT32_T__G__MeasCurrent1MaUnfiltered = 0u;
+volatile uint32_t UINT32_T__G__MeasCurrent2RawCounts = 0u;
+volatile uint32_t UINT32_T__G__MeasCurrent2ShuntUv = 0u;
+volatile uint32_t UINT32_T__G__MeasCurrent2MaUnfiltered = 0u;
+volatile uint32_t UINT32_T__G__ChargerDiag[CHG_DIAG_COUNT] = {0u};
+volatile uint32_t UINT32_T__G__ChargerIest1Ma = 0u;
+volatile uint32_t UINT32_T__G__ChargerIest2Ma = 0u;
+static imbalance_outputs_t g_imbalanceOutputs;
+static bool g_input24vPresent;
+static bool g_manualTestModeActive;
+static uint32_t g_manualTestModeCalls;
+/* ==================== BSP stubs ==================== */
+bool func__BspUart_ReadByte(uint8_t *uint8_t__byte)
+{
+    if (g_rxQueuePos >= g_rxQueueLen)
+    {
+        return false;
+    }
+    *uint8_t__byte = g_rxQueue[g_rxQueuePos];
+    g_rxQueuePos++;
+    return true;
+}
+/*
+ * [EN] The logical input-detect signal (board reference: PB4, active high).
+ *      The power policy reads it directly, so this stub is the seam that
+ *      proves the policy follows the PIN and not the ADC validity bit.
+ */
+bool func__BspGpio_Read(bsp_gpio_id_t bsp_gpio_id_t__id)
+{
+    if (bsp_gpio_id_t__id == BSP_GPIO_INPUT_24V_PRESENT)
+    {
+        return g_input24vPresent;
+    }
+    return false;
+}
+/* ==================== Module stubs ==================== */
+bool func__Charger_IsManualTestModeActive(void)
+{
+    g_manualTestModeCalls++;
+    return g_manualTestModeActive;
+}
+bool func__Charger_GetChannelEspEnable(uint8_t uint8_t__channelIndex)
+{
+    (void)uint8_t__channelIndex;
+    return false;
+}
+bool func__Charger_IsAnyChannelInThermalRest(void)
+{
+    return false;
+}
+uint8_t func__Charger_DeadMask(void)
+{
+    return 0u;
+}
+uint32_t func__Charger_DeadElapsedSeconds(uint8_t uint8_t__channelIndex)
+{
+    (void)uint8_t__channelIndex;
+    return 0u;
+}
+void func__Imbalance_GetOutputs(imbalance_outputs_t *imbalance_outputs_t__outputs)
+{
+    *imbalance_outputs_t__outputs = g_imbalanceOutputs;
+}
+void func__CalLut_Tick(void)
+{
+}
+void func__EspLink_NvmTick(void)
+{
+}
 const app_config_t APP_CONFIG =
 {
     .ui_selftest_led_ms   = 500u,
@@ -102,6 +235,52 @@ const app_config_t APP_CONFIG =
     .protection_period_ms = 5u,
     .comm_period_ms       = 100u
 };
+/* ==================== Power-policy helpers ==================== */
+/*
+ * [EN] Pack voltages on the host percent scale compiled into esp_link.c
+ *      (21000 mV = 0 %, 29000 mV = 100 %): 21300 mV is the voltage the user
+ *      measured on the failing device and lands on 3 %.
+ */
+#define TEST_BAT_MV_3PCT    21300u
+#define TEST_BAT_MV_19PCT   22520u
+#define TEST_BAT_MV_21PCT   22680u
+#define TEST_BAT_MV_22PCT   22760u
+#define TEST_BAT_MV_50PCT   25000u
+#define TEST_STEP_MS        100u   /* APP_CONFIG.comm_period_ms of this build */
+static measurement_snapshot_t g_snapshot;
+static fault_mask_t g_faults;
+static void snapshot_set(bool valid, bool inputPresent, uint32_t bat24Mv)
+{
+    g_snapshot.v_in_mv = (inputPresent != false) ? 24000u : 0u;
+    g_snapshot.v_bat24_mv = bat24Mv;
+    g_snapshot.v_bat12_mv = bat24Mv / 2u;
+    g_snapshot.v_bat_low_mv = bat24Mv / 2u;
+    g_snapshot.v_bat_high_mv = bat24Mv / 2u;
+    g_snapshot.i_ch1_ma = 0u;
+    g_snapshot.i_ch2_ma = 0u;
+    g_snapshot.input_present = inputPresent;
+    g_snapshot.valid = valid;
+}
+static void run_once(void)
+{
+    func__EspLink_Run(&g_snapshot, g_faults);
+}
+static void run_repeat(unsigned int count)
+{
+    unsigned int index;
+    for (index = 0u; index < count; index++)
+    {
+        run_once();
+    }
+}
+static void run_null_repeat(unsigned int count)
+{
+    unsigned int index;
+    for (index = 0u; index < count; index++)
+    {
+        func__EspLink_Run(NULL, g_faults);
+    }
+}
 int main(void)
 {
     uint8_t crcPayload = 0u;
@@ -194,28 +373,28 @@ int main(void)
     CHECK(func__EspLink_IsPowerOn() == true);
     CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
     /* Mains input present -> stays ON, idle timer 0 */
-    func__EspLink_PowerSaveTick(true, 600000u);
+    func__EspLink_PowerSaveTick(true, true, 600000u);
     CHECK(func__EspLink_IsPowerOn() == true);
     CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
     /* On battery, no client: 29 minutes 59.9 seconds -> still in first 30 min (ON) */
-    func__EspLink_PowerSaveTick(false, 1799900u);
+    func__EspLink_PowerSaveTick(false, true, 1799900u);
     CHECK(func__EspLink_IsPowerOn() == true);
     CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 1799900u);
     /* Reach exactly 30 minutes (1800000 ms) -> enters 2-minute OFF window */
-    func__EspLink_PowerSaveTick(false, 100u);
+    func__EspLink_PowerSaveTick(false, true, 100u);
     CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 1800000u);
     CHECK(func__EspLink_IsPowerOn() == false);
     /* After 119.9 seconds in OFF window -> still OFF */
-    func__EspLink_PowerSaveTick(false, 119900u);
+    func__EspLink_PowerSaveTick(false, true, 119900u);
     CHECK(func__EspLink_IsPowerOn() == false);
     /* At 120 seconds after 30-min mark -> enters 1-minute ON window */
-    func__EspLink_PowerSaveTick(false, 100u);
+    func__EspLink_PowerSaveTick(false, true, 100u);
     CHECK(func__EspLink_IsPowerOn() == true);
     /* After 59.9 seconds in ON window -> still ON */
-    func__EspLink_PowerSaveTick(false, 59900u);
+    func__EspLink_PowerSaveTick(false, true, 59900u);
     CHECK(func__EspLink_IsPowerOn() == true);
     /* At 180 seconds after 30-min mark (end of 1-min ON window) -> next 2-min OFF window */
-    func__EspLink_PowerSaveTick(false, 100u);
+    func__EspLink_PowerSaveTick(false, true, 100u);
     CHECK(func__EspLink_IsPowerOn() == false);
     /* Client connects via 0x33 frame [1] -> wakes immediately, resets 30-min timer */
     {
@@ -231,11 +410,11 @@ int main(void)
         feed_frame((uint8_t)ESPLINK_MSG_WIFI_CLIENT_STATE, &disconnectedPayload, 1u, false);
     }
     CHECK(func__EspLink_IsWifiClientConnected() == false);
-    func__EspLink_PowerSaveTick(false, 600000u);
+    func__EspLink_PowerSaveTick(false, true, 600000u);
     CHECK(func__EspLink_IsPowerOn() == true);
     CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 600000u);
     /* Mains input returns -> timer resets to 0 and stays ON */
-    func__EspLink_PowerSaveTick(true, 100u);
+    func__EspLink_PowerSaveTick(true, true, 100u);
     CHECK(func__EspLink_IsPowerOn() == true);
     CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
     /* Battery < 20% cutoff on battery power:
@@ -246,10 +425,10 @@ int main(void)
     func__EspLink_HostTest_Reset();
     func__EspLink_SetBatteryPercent(20u);
     CHECK(func__EspLink_GetBatteryPercent() == 20u);
-    func__EspLink_PowerSaveTick(false, 1000u);
+    func__EspLink_PowerSaveTick(false, true, 1000u);
     CHECK(func__EspLink_IsPowerOn() == true);
     func__EspLink_SetBatteryPercent(19u);
-    func__EspLink_PowerSaveTick(false, 100u);
+    func__EspLink_PowerSaveTick(false, true, 100u);
     CHECK(func__EspLink_IsPowerOn() == false);
     /* v1.108: the LOGICAL off is immediate (the policy is unchanged), but the
        physical CH_PD stays up for ESPLINK_POWER_OFF_GRACE_MS so the last
@@ -257,27 +436,27 @@ int main(void)
        write the row before the chip dies (user order 2026-10-24: "the log must
        be complete"). */
     CHECK(func__EspLink_IsPinPowered() == true);
-    func__EspLink_PowerSaveTick(false, 200u);
+    func__EspLink_PowerSaveTick(false, true, 200u);
     CHECK(func__EspLink_IsPinPowered() == true);
-    func__EspLink_PowerSaveTick(false, 250u);
+    func__EspLink_PowerSaveTick(false, true, 250u);
     CHECK(func__EspLink_IsPinPowered() == false);
     /* +2% hysteresis: rebounding to 20% or 21% on battery stays OFF until 22% */
     func__EspLink_SetBatteryPercent(20u);
-    func__EspLink_PowerSaveTick(false, 100u);
+    func__EspLink_PowerSaveTick(false, true, 100u);
     CHECK(func__EspLink_IsPowerOn() == false);
     func__EspLink_SetBatteryPercent(21u);
-    func__EspLink_PowerSaveTick(false, 100u);
+    func__EspLink_PowerSaveTick(false, true, 100u);
     CHECK(func__EspLink_IsPowerOn() == false);
     func__EspLink_NotifyWifiClientState(true);
     CHECK(func__EspLink_IsPowerOn() == false);
     CHECK(func__EspLink_IsWifiClientConnected() == false);
     func__EspLink_SetBatteryPercent(22u);
-    func__EspLink_PowerSaveTick(false, 100u);
+    func__EspLink_PowerSaveTick(false, true, 100u);
     CHECK(func__EspLink_IsPowerOn() == true);
     func__EspLink_SetBatteryPercent(19u);
-    func__EspLink_PowerSaveTick(false, 100u);
+    func__EspLink_PowerSaveTick(false, true, 100u);
     CHECK(func__EspLink_IsPowerOn() == false);
-    func__EspLink_PowerSaveTick(true, 100u);
+    func__EspLink_PowerSaveTick(true, true, 100u);
     CHECK(func__EspLink_IsPowerOn() == true);
     /* Configurable Wi-Fi parameters 143..146 via ApplyParam / GetParam */
     {
@@ -305,7 +484,7 @@ int main(void)
         CHECK(func__EspLink_GetParam(ESPLINK_PARAM_WIFI_CYCLE_OFF_MS, &readBack) == true && readBack == 90000u);
         CHECK(func__EspLink_GetParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT, &readBack) == true && readBack == 35u);
         func__EspLink_SetBatteryPercent(30u);
-        func__EspLink_PowerSaveTick(false, 100u);
+        func__EspLink_PowerSaveTick(false, true, 100u);
         CHECK(func__EspLink_IsPowerOn() == false);
     }
     /* v1.110 boot contract (user symptom 2026-10-25: "board on, ESP dead, no
@@ -416,7 +595,7 @@ int main(void)
         /* Mains present first, so the client-state path is genuinely armed
            (below cutoff / latched would just swallow the call and hide the
            regression we are guarding). */
-        func__EspLink_PowerSaveTick(true, 100u);
+        func__EspLink_PowerSaveTick(true, true, 100u);
         {
             uint8_t disconnectedPayload = 0u;
             feed_frame((uint8_t)ESPLINK_MSG_WIFI_CLIENT_STATE, &disconnectedPayload, 1u, false);
@@ -433,7 +612,7 @@ int main(void)
                                     ESPLINK_FRAME_CHECKSUM_SIZE));
         CHECK(g_tx[3] == (uint8_t)ESPLINK_MSG_HELLO_ACK);
         /* ... and the battery schedule still advances after a HELLO. */
-        func__EspLink_PowerSaveTick(false, 1000u);
+        func__EspLink_PowerSaveTick(false, true, 1000u);
         CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 1000u);
         CHECK(func__EspLink_HostTest_ClientHoldMs() == 0u);
         CHECK(func__EspLink_HostTest_WifiClientConnected() == false);
@@ -464,6 +643,245 @@ int main(void)
         CHECK(func__EspLink_IsHandshakeOk() == false);
         CHECK(func__EspLink_HostTest_HandleHello(hello, 8u) == true);
         CHECK(func__EspLink_IsHandshakeOk() == true);
+    }
+    /* ==================================================================
+       INVALID MEASUREMENT DATA (2026-11-20) - driven through the REAL Run().
+       User report 2026-11-20: pack about 21.3 V, input dead, output dead,
+       short green blink, regular buzzer, ESP and CH_PD cycling. Run() used
+       to start from inputPresent = TRUE and only overwrite it from a VALID
+       snapshot, so a missing ADC frame was read as "mains present": it
+       cleared the low-battery cutoff latch, zeroed the battery idle timer,
+       cancelled a pending power-off grace and switched the ESP on.
+       Every scenario below reads the input from the BSP seam (g_input24vPresent)
+       and the battery validity from the snapshot, exactly like the board.
+       ================================================================== */
+    /* A) Weak pack, valid data -> cutoff latches. Then the ADC drops frames
+          while the voltage does not move: the latch must survive, the ESP must
+          not wake, the stored percent must not pass for a measurement, and the
+          pending power-off grace must still run to completion. */
+    {
+        uint32_t bootWrites;
+        func__EspLink_HostTest_Reset();
+        rx_queue_reset();
+        g_input24vPresent = false;
+        g_manualTestModeActive = false;
+        func__EspLink_Init();
+        bootWrites = func__EspLink_HostTest_ChPdHighWrites();
+        CHECK(bootWrites == 1u);
+        snapshot_set(true, false, TEST_BAT_MV_3PCT);
+        run_once();
+        CHECK(func__EspLink_GetBatteryPercent() == 3u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        snapshot_set(false, false, TEST_BAT_MV_3PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_GetBatteryPercent() == 3u);
+        /* 3 more invalid cycles: 4 x 100 ms = the 400 ms grace, pin drops. */
+        run_repeat(3u);
+        CHECK(func__EspLink_IsPinPowered() == false);
+        CHECK(func__EspLink_HostTest_ChPdHighWrites() == bootWrites);
+    }
+    /* B) A NULL snapshot is "no evidence" as well, not "mains present". */
+    {
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        snapshot_set(true, false, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        run_null_repeat(1u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        run_null_repeat(4u);
+        CHECK(func__EspLink_IsPinPowered() == false);
+    }
+    /* C) The battery idle timer must neither be zeroed nor re-armed by missing
+          data: the policy HOLDS the last known-good verdict and resumes the
+          same schedule when the measurement returns. */
+    {
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        snapshot_set(true, false, TEST_BAT_MV_50PCT);
+        run_repeat(10u);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == (10u * TEST_STEP_MS));
+        CHECK(func__EspLink_IsPowerOn() == true);
+        snapshot_set(false, false, TEST_BAT_MV_50PCT);
+        run_once();
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == (10u * TEST_STEP_MS));
+        run_repeat(4u);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == (10u * TEST_STEP_MS));
+        CHECK(func__EspLink_IsPowerOn() == true);
+        snapshot_set(true, false, TEST_BAT_MV_50PCT);
+        run_once();
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == (11u * TEST_STEP_MS));
+    }
+    /* D) The reported symptom: validity alternating at a CONSTANT 21.3 V.
+          Twenty cycles must not produce one single false wake-up. */
+    {
+        uint32_t writesAfterBoot;
+        unsigned int index;
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        writesAfterBoot = func__EspLink_HostTest_ChPdHighWrites();
+        for (index = 0u; index < 20u; index++)
+        {
+            snapshot_set((index % 2u) == 0u, false, TEST_BAT_MV_3PCT);
+            run_once();
+            CHECK(func__EspLink_IsPowerOn() == false);
+        }
+        CHECK(func__EspLink_IsPinPowered() == false);
+        CHECK(func__EspLink_GetBatteryPercent() == 3u);
+        CHECK(func__EspLink_HostTest_ChPdHighWrites() == writesAfterBoot);
+    }
+    /* E) Neither a UART command parsed inside Run() nor a direct notify call
+          may bypass the rule: with no mains on the pin and no valid battery
+          measurement there is no evidence a user connection may wake on. */
+    {
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        snapshot_set(true, false, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        snapshot_set(false, false, TEST_BAT_MV_19PCT);
+        run_once();
+        {
+            uint8_t connectedPayload = 1u;
+            rx_queue_reset();
+            g_rxQueueMode = true;
+            feed_frame((uint8_t)ESPLINK_MSG_WIFI_CLIENT_STATE,
+                       &connectedPayload, 1u, false);
+            g_rxQueueMode = false;
+        }
+        run_once();
+        CHECK(func__EspLink_IsWifiClientConnected() == false);
+        CHECK(func__EspLink_HostTest_ClientHoldMs() == 0u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
+        func__EspLink_NotifyWifiClientState(true);
+        CHECK(func__EspLink_IsWifiClientConnected() == false);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        rx_queue_reset();
+    }
+    /* F) Mains really returning on the pin is an explicit exception, even while
+          the ADC delivers nothing: the ESP comes back and the idle timer resets. */
+    {
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        snapshot_set(true, false, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        snapshot_set(false, false, TEST_BAT_MV_19PCT);
+        run_repeat(4u);
+        CHECK(func__EspLink_IsPinPowered() == false);
+        g_input24vPresent = true;
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_IsPinPowered() == true);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
+        /* The percent is still the stale 19 %; the pin decision ignored it. */
+        CHECK(func__EspLink_GetBatteryPercent() == 19u);
+    }
+    /* G) An active manual test mode is the other explicit exception, and the
+          host build must really ask the charger for it (the call used to be
+          compiled out here, so the test proved nothing about that path). */
+    {
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        g_manualTestModeActive = true;
+        g_manualTestModeCalls = 0u;
+        func__EspLink_Init();
+        snapshot_set(true, false, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(g_manualTestModeCalls > 0u);
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
+        snapshot_set(false, false, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == true);
+        g_manualTestModeActive = false;
+        snapshot_set(true, false, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+    }
+    /* H) Cutoff = 0 keeps its documented meaning (policy disabled by the
+          panel). Missing data then follows the normal battery schedule
+          instead of freezing it. */
+    {
+        uint32_t applied = 0u;
+        func__EspLink_HostTest_Reset();
+        CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT,
+                                       0u, &applied) == true);
+        CHECK(applied == 0u);
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        snapshot_set(false, false, TEST_BAT_MV_3PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == TEST_STEP_MS);
+    }
+    /* I) Boot contract through Run(): one CH_PD high write at Init, no
+          re-drive afterwards, telemetry path alive while the pin is up. */
+    {
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = true;
+        func__EspLink_Init();
+        CHECK(func__EspLink_HostTest_ChPdHighWrites() == 1u);
+        snapshot_set(true, true, TEST_BAT_MV_50PCT);
+        run_repeat(5u);
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_IsPinPowered() == true);
+        CHECK(func__EspLink_HostTest_ChPdHighWrites() == 1u);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
+        CHECK(func__EspLink_GetBatteryPercent() == 50u);
+    }
+    /* J) The +2 % hysteresis is untouched when the data is valid. */
+    {
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        snapshot_set(true, false, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        snapshot_set(true, false, TEST_BAT_MV_21PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        snapshot_set(true, false, TEST_BAT_MV_22PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_GetBatteryPercent() == 22u);
+    }
+    /* K) The power-saving cycle with valid data, and missing data inside its
+          OFF phase: the schedule holds, no false wake-up, and the ON phase
+          still arrives once the measurement is back. */
+    {
+        uint32_t applied = 0u;
+        func__EspLink_HostTest_Reset();
+        CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_IDLE_LOW_POWER_MS,
+                                       1000u, &applied) == true);
+        CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_CYCLE_OFF_MS,
+                                       2000u, &applied) == true);
+        CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_CYCLE_ON_MS,
+                                       5000u, &applied) == true);
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        snapshot_set(true, false, TEST_BAT_MV_50PCT);
+        run_repeat(10u);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 1000u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        snapshot_set(false, false, TEST_BAT_MV_50PCT);
+        run_repeat(10u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_IsPinPowered() == false);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 1000u);
+        snapshot_set(true, false, TEST_BAT_MV_50PCT);
+        run_repeat(10u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        run_repeat(10u);
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 3000u);
     }
     printf("checks: %u, failures: %u\n", g_checks, g_failures);
     return (g_failures == 0u) ? 0 : 1;

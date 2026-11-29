@@ -146,6 +146,10 @@
  *        - Whenever mains input is present OR a user is connected (with
  *          battery >= cutoff): ESP stays continuously ON at maximum antenna
  *          TX power, and the 30-minute battery idle timer resets.
+ *        - On battery with NO valid battery measurement (a missing ADC frame
+ *          says nothing about the pack): the policy holds its last known-good
+ *          verdict. It never wakes the ESP, never clears the cutoff latch,
+ *          never moves the idle timer and never cancels a pending power-off.
  */
 #define ESPLINK_MSG_WIFI_CLIENT_STATE       0x33u
 #define ESPLINK_WIFI_IDLE_LOW_POWER_MS      1800000u
@@ -591,7 +595,11 @@ bool func__EspLink_GetParam(uint8_t uint8_t__paramId, uint32_t *uint32_t__value)
  *              app_state field - the panel derives the system face from
  *              voltages + fault/flag bits - so no state parameter exists
  *              (the dead one was removed, full-program audit 2026-09-26).
-* @param measurement_snapshot_t__snap Snapshot /
+ *              Input presence is read from the logical BSP input-detect signal
+ *              and battery validity from the snapshot BEFORE any received byte
+ *              is parsed, so a command frame can never act on stale evidence.
+* @param measurement_snapshot_t__snap Snapshot, NULL or valid==false means no
+*                                     battery evidence this cycle /
 * @param fault_mask_t__faults Fault bits /
  */
 void func__EspLink_Run(const measurement_snapshot_t *measurement_snapshot_t__snap,
@@ -641,7 +649,10 @@ uint32_t func__EspLink_HandshakeCount(void);
 uint32_t func__EspLink_GetBatteryIdleElapsedMs(void);
 /**
  * @brief  [EN] Record the latest Wi-Fi client connection state reported by
- *              the ESP or inferred from an interactive user command.
+ *              the ESP or inferred from an interactive user command. Refused
+ *              while the cutoff policy is blind (no mains on the input-detect
+ *              pin and no valid battery measurement), so neither a panel
+ *              request nor a UART command can bypass the invalid-data rule.
  * @param  bool__connected [EN] true when a user is connected, false when idle /
  */
 void func__EspLink_NotifyWifiClientState(bool bool__connected);
@@ -671,10 +682,21 @@ uint8_t func__EspLink_GetBatteryPercent(void);
  *                stays ON for the configured initial low-power window
  *                (default 30 minutes = 1800000 ms), then cycles OFF/ON
  *                (default 2 minutes OFF / 1 minute ON).
- * @param  bool__inputPresent [EN] true if mains input is present /
- * @param  uint32_t__stepMs   [EN] Elapsed step in milliseconds /
+ *              - On battery with NO valid battery measurement (bool__batteryDataValid
+ *                false): the policy HOLDS its last known-good verdict. The
+ *                cutoff latch is neither set nor cleared, the cached percent is
+ *                not used as a reading, the idle timer is neither zeroed nor
+ *                advanced, the ESP is not switched on, and a pending power-off
+ *                grace still completes. Mains on the input-detect pin and an
+ *                active manual test mode stay explicit exceptions.
+ * @param  bool__inputPresent    [EN] true if mains input is present, from the
+ *                                   logical BSP input-detect signal /
+ * @param  bool__batteryDataValid [EN] true when this cycle brought a valid
+ *                                   battery measurement /
+ * @param  uint32_t__stepMs      [EN] Elapsed step in milliseconds /
  */
 void func__EspLink_PowerSaveTick(bool bool__inputPresent,
+                                 bool bool__batteryDataValid,
                                  uint32_t uint32_t__stepMs);
 #ifdef ESPLINK_HOST_TEST
 /* [EN] Host-only probes for the production parser and LUT-reset handshake. */
