@@ -2755,19 +2755,35 @@ static bool func__EspLink_BatteryCutoffBlind(void)
  *              connection is refused while the cutoff policy is blind (no
  *              mains on the pin and no valid battery measurement), so a panel
  *              request or a UART command cannot be the back door around the
- *              invalid-data rule. An active manual test mode still brings the
- *              ESP up on the PowerSaveTick of the same cycle, unchanged.
+ *              invalid-data rule, and it is refused while the cutoff latch is
+ *              CLOSED whatever the input pin happens to read, so a command
+ *              cannot ride a short pin blip past the stable-input gate. An
+ *              active manual test mode still brings the ESP up on the
+ *              PowerSaveTick of the same cycle, unchanged.
  * @param  bool__connected [EN] true when a user is connected, false when idle /
  */
 void func__EspLink_NotifyWifiClientState(bool bool__connected)
 {
     if (bool__connected != false)
     {
+        /*
+         * [EN] Bench defect 1 (reported 2026-11-20): this refusal used to be
+         *      gated on "the pin reads on battery", so ONE short high sample on
+         *      the input-detect pin made a client notification look legitimate:
+         *      it drove CH_PD high while the latch was still closed and zeroed
+         *      the idle timer, postponing the shutdown for as long as the frames
+         *      kept arriving. The latch is therefore refused on its own, with no
+         *      pin term - only its three recovery gates may open it, and a
+         *      notification is evidence about the USER, never about the mains or
+         *      the pack. The percent term keeps its pin condition, because with
+         *      nothing latched a real mains sample is still an immediate ON.
+         */
+        bool bool__latchRefuses = (BOOL__G__WifiBatCutoffLatched != false);
         bool bool__cutoffRefuses =
             (BOOL__G__LastInputPresent == false) &&
-            ((BOOL__G__WifiBatCutoffLatched != false) ||
-             ((uint32_t)UINT8_T__G__BatteryPercent < UINT32_T__G__WifiBatCutoffPct));
+            ((uint32_t)UINT8_T__G__BatteryPercent < UINT32_T__G__WifiBatCutoffPct);
         if ((func__EspLink_BatteryCutoffBlind() != false) ||
+            (bool__latchRefuses != false) ||
             (bool__cutoffRefuses != false))
         {
             BOOL__G__WifiClientConnected = false;
@@ -3065,14 +3081,15 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
 }
 /* ==================== EspLink_Run ==================== */
 /**
- * @brief  [EN] Read the input-detect pin and the battery validity FIRST, then
- *              consume every received byte (each complete command frame is
- *              applied immediately), update the hybrid Wi-Fi power-saving
- *              state machine, and send one TLM_LIVE telemetry frame while
- *              the ESP is powered. Called once per communication task period.
- *              The evidence is published before the UART loop on purpose: a
- *              command frame (client connect, parameter write) must never act
- *              on the previous cycle's state.
+ * @brief  [EN] Read the input-detect pin, the battery validity AND the battery
+ *              percent/voltage of this cycle FIRST, then consume every received
+ *              byte (each complete command frame is applied immediately),
+ *              update the hybrid Wi-Fi power-saving state machine, and send one
+ *              TLM_LIVE telemetry frame while the ESP is powered. Called once
+ *              per communication task period. The whole evidence set is
+ *              published before the UART loop on purpose: a command frame
+ *              (client connect, parameter write) must never act on the previous
+ *              cycle's state.
 * @param measurement_snapshot_t__snap Snapshot, NULL or valid==false = no
 *                                     battery evidence this cycle /
 * @param fault_mask_t__faults Fault bits /
@@ -3094,10 +3111,6 @@ void func__EspLink_Run(const measurement_snapshot_t *measurement_snapshot_t__sna
     bool__batteryDataValid = ((measurement_snapshot_t__snap != NULL) &&
                               (measurement_snapshot_t__snap->valid != false));
     BOOL__G__BatteryDataValid = bool__batteryDataValid;
-    while (func__BspUart_ReadByte(&uint8_t__byte) != false)
-    {
-        func__EspLink_ParseByte(uint8_t__byte);
-    }
     if (bool__batteryDataValid != false)
     {
 #if MODULE_UI && !defined(ESPLINK_HOST_TEST)
@@ -3124,6 +3137,19 @@ void func__EspLink_Run(const measurement_snapshot_t *measurement_snapshot_t__sna
                                           measurement_snapshot_t__snap->v_bat24_mv);
         }
 #endif
+    }
+    /*
+ * [EN] Bench defect 2 (reported 2026-11-20): the receive loop used to run BEFORE
+     *      this publication, so every frame was judged against the PREVIOUS
+     *      cycle's battery percent. A fresh 3 % sample arriving together with a
+     *      client-connect frame was accepted on the old healthy percent, powered
+     *      the ESP, and the policy then asked for the shutdown in the same cycle.
+     *      All four facts a command can be judged by - pin, validity, percent and
+     *      pack voltage - are published first, then the bytes are parsed.
+ */
+    while (func__BspUart_ReadByte(&uint8_t__byte) != false)
+    {
+        func__EspLink_ParseByte(uint8_t__byte);
     }
     func__EspLink_PowerSaveTick(bool__inputPresent,
                                 bool__batteryDataValid,

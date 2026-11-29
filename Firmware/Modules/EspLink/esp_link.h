@@ -629,8 +629,12 @@ bool func__EspLink_GetParam(uint8_t uint8_t__paramId, uint32_t *uint32_t__value)
  *              voltages + fault/flag bits - so no state parameter exists
  *              (the dead one was removed, full-program audit 2026-09-26).
  *              Input presence is read from the logical BSP input-detect signal
- *              and battery validity from the snapshot BEFORE any received byte
- *              is parsed, so a command frame can never act on stale evidence.
+ *              and battery validity, percent and pack voltage from the snapshot
+ *              BEFORE any received byte is parsed, so a command frame can never
+ *              act on stale evidence (bench defect 2, 2026-11-20: the percent
+ *              used to be published after the receive loop, so a connect frame
+ *              was judged against the previous cycle's healthy percent while the
+ *              fresh sample already said 3 %).
 * @param measurement_snapshot_t__snap Snapshot, NULL or valid==false means no
 *                                     battery evidence this cycle /
 * @param fault_mask_t__faults Fault bits /
@@ -685,7 +689,10 @@ uint32_t func__EspLink_GetBatteryIdleElapsedMs(void);
  *              the ESP or inferred from an interactive user command. Refused
  *              while the cutoff policy is blind (no mains on the input-detect
  *              pin and no valid battery measurement), so neither a panel
- *              request nor a UART command can bypass the invalid-data rule.
+ *              request nor a UART command can bypass the invalid-data rule, and
+ *              refused while the cutoff latch is CLOSED whatever the input pin
+ *              reads, so a command cannot ride a short pin blip past the
+ *              ESPLINK_WIFI_INPUT_STABLE_MS gate (bench defect 1, 2026-11-20).
  * @param  bool__connected [EN] true when a user is connected, false when idle /
  */
 void func__EspLink_NotifyWifiClientState(bool bool__connected);

@@ -1231,6 +1231,84 @@ int main(void)
         CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT,
                                        20u, &applied) == true);
     }
+    /* Q) Bench report 2026-11-20, defect 1: weak battery, ESP off, and the input
+          pin present for ONE 100 ms cycle with a client-connect frame arriving in
+          that same cycle. The refusal inside NotifyWifiClientState was gated on
+          "the pin reads on battery", so the blip made the frame look legitimate:
+          it drove CH_PD high while the cutoff latch was still closed, and it
+          zeroed the idle timer, so repeating the frame kept postponing the
+          shutdown. A closed latch may only be opened by its own three gates. */
+    {
+        unsigned int index;
+        uint32_t writesAfterGrace;
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        rx_queue_reset();
+        snapshot_set(true, false, TEST_BAT_MV_3PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        /* Let the 400 ms CH_PD grace run out, so any later high write is a new one. */
+        run_repeat(5u);
+        CHECK(func__EspLink_IsPinPowered() == false);
+        writesAfterGrace = func__EspLink_HostTest_ChPdHighWrites();
+        for (index = 0u; index < 10u; index++)
+        {
+            uint8_t connectedPayload = 1u;
+            g_input24vPresent = true;
+            snapshot_set(true, true, TEST_BAT_MV_3PCT);
+            g_rxQueueMode = true;
+            feed_frame((uint8_t)ESPLINK_MSG_WIFI_CLIENT_STATE,
+                       &connectedPayload, 1u, false);
+            g_rxQueueMode = false;
+            run_once();
+            CHECK(func__EspLink_IsPowerOn() == false);
+            CHECK(func__EspLink_IsPinPowered() == false);
+            CHECK(func__EspLink_IsWifiClientConnected() == false);
+            CHECK(func__EspLink_HostTest_ChPdHighWrites() == writesAfterGrace);
+            g_input24vPresent = false;
+        }
+        rx_queue_reset();
+    }
+    /* R) Bench report 2026-11-20, defect 2: Run published the pin and the data
+          validity BEFORE the receive loop but the battery percent only AFTER it,
+          so a frame was judged against the PREVIOUS cycle's percent. A fresh 3 %
+          sample arrived together with a client-connect frame; the frame was
+          accepted on the old healthy percent and powered the ESP, and the policy
+          asked for the shutdown again in the same cycle. The battery evidence has
+          to be published before any command is parsed, like the pin already was. */
+    {
+        uint32_t writesInOffPhase;
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        rx_queue_reset();
+        /* Healthy pack, no user connected: the 30 minute window expires and the
+           schedule enters its 2 minute OFF phase, so the ESP is legitimately off
+           with a healthy cached percent and an OPEN latch. */
+        snapshot_set(true, false, TEST_BAT_MV_50PCT);
+        run_repeat(18005u);
+        CHECK(func__EspLink_GetBatteryPercent() == 50u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_IsPinPowered() == false);
+        writesInOffPhase = func__EspLink_HostTest_ChPdHighWrites();
+        /* One cycle: the fresh sample says 3 % and a connect frame arrives in the
+           same pass. It must be judged against 3 %, not against the cached 50 %. */
+        {
+            uint8_t connectedPayload = 1u;
+            snapshot_set(true, false, TEST_BAT_MV_3PCT);
+            g_rxQueueMode = true;
+            feed_frame((uint8_t)ESPLINK_MSG_WIFI_CLIENT_STATE,
+                       &connectedPayload, 1u, false);
+            g_rxQueueMode = false;
+        }
+        run_once();
+        CHECK(func__EspLink_GetBatteryPercent() == 3u);
+        CHECK(func__EspLink_IsWifiClientConnected() == false);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_HostTest_ChPdHighWrites() == writesInOffPhase);
+        rx_queue_reset();
+    }
     printf("checks: %u, failures: %u\n", g_checks, g_failures);
     return (g_failures == 0u) ? 0 : 1;
 }
