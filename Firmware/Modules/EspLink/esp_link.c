@@ -2909,9 +2909,23 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
     bool__mainsStable =
         (UINT32_T__G__InputPresentHoldMs >=
          (uint32_t)ESPLINK_WIFI_INPUT_STABLE_MS);
+    /*
+     * [EN] The percent gate matters because the two numbers come from different
+     *      panel fields: the cutoff percent (id 146, this module) and the rest
+     *      floor (id 165, Changeover). Nothing stops the user from setting the
+     *      cutoff ABOVE the voltage the rest floor stands for, and then a rest
+     *      floor alone would open a latch that the very next cycle closes again
+     *      - a flap with the hold time as its period. Requiring the fresh
+     *      percent to be back at/above the cutoff too makes the stricter of the
+     *      two settings govern, so the latch can never open into an immediate
+     *      re-close. The valid-data term keeps the percent a fresh verdict and
+     *      not the cached one.
+     */
     bool__batteryRecovered =
-        ((UINT32_T__G__WifiRestPeakMv >= func__EspLink_RecoverRestFloorMv()) &&
-         (UINT32_T__G__WifiHealthyHoldMs >= func__EspLink_RecoverHoldMs()));
+        ((bool__batteryDataValid != false) &&
+         (UINT32_T__G__WifiRestPeakMv >= func__EspLink_RecoverRestFloorMv()) &&
+         (UINT32_T__G__WifiHealthyHoldMs >= func__EspLink_RecoverHoldMs()) &&
+         ((uint32_t)UINT8_T__G__BatteryPercent >= UINT32_T__G__WifiBatCutoffPct));
     if (BOOL__G__WifiBatCutoffLatched != false)
     {
         /*

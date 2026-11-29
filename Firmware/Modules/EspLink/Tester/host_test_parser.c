@@ -278,12 +278,14 @@ const app_config_t APP_CONFIG =
  *      is ESPLINK_WIFI_RECOVER_MIN_MV = 21200 mV and the rest floor is the live
  *      Changeover id 165 = 25000 mV, which splits the pack into three zones:
  *        - DIP   : below the healthy floor, breaks the unbroken hold;
- *        - MID   : healthy but under the rest floor, must NOT recover - the
- *                  existing TEST_BAT_MV_19PCT/21PCT/22PCT sit in this zone;
+ *        - MID   : healthy and above the cutoff percent, but under the rest
+ *                  floor - must NOT recover on the factory numbers;
  *        - RESTED: at/above the rest floor, recovers after the full hold.
  */
 #define TEST_BAT_MV_DIP     21000u
+#define TEST_BAT_MV_MID     23000u
 #define TEST_BAT_MV_RESTED  25500u
+#define TEST_BAT_MV_HIGH    26500u
 /* [EN] Host percent map of esp_link.c: 21000 mV = 0 %, 80 mV per percent. */
 #define TEST_MV_FROM_PCT(pct) (21000u + ((uint32_t)(pct) * 80u))
 #define TEST_STEP_MS        100u   /* APP_CONFIG.comm_period_ms of this build */
@@ -1119,13 +1121,18 @@ int main(void)
         run_once();
         CHECK(func__EspLink_IsPowerOn() == false);
         CHECK(func__EspLink_HostTest_RestPeakMv() == 0u);
-        /* 22520 mV rests above the lowered floor and stays healthy, so the
-           shortened hold window opens the latch on its 10th unbroken cycle. */
+        /* 23000 mV is 25 % on the host map: above the lowered rest floor AND
+           above the 20 % cutoff, so the shortened hold window opens the latch on
+           its 10th unbroken cycle. */
+        snapshot_set(true, false, TEST_BAT_MV_MID);
         run_repeat(9u);
-        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_19PCT);
+        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_MID);
+        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 900u);
         CHECK(func__EspLink_IsPowerOn() == false);
         run_once();
         CHECK(func__EspLink_IsPowerOn() == true);
+        /* And the same numbers under the FACTORY rest floor prove the read is
+           live in both directions: 23000 mV no longer rests high enough. */
         g_changeoverRestFloorMv = 25000u;
         g_changeoverHealthyHoldMs = 10000u;
     }
@@ -1175,6 +1182,51 @@ int main(void)
         CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT,
                                        0u, &applied) == true);
         run_once();
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT,
+                                       20u, &applied) == true);
+    }
+    /* P) The cutoff percent (id 146, this module) and the rest floor (id 165,
+          Changeover) are two separate panel fields, so a user CAN set the cutoff
+          above the voltage the rest floor stands for. Rest evidence alone must
+          not open the latch then: the next cycle would close it again and the ESP
+          would flap with the hold time as its period. The stricter of the two
+          settings has to govern. */
+    {
+        unsigned int index;
+        uint32_t applied = 0u;
+        uint32_t writesAfterBoot;
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        writesAfterBoot = func__EspLink_HostTest_ChPdHighWrites();
+        CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT,
+                                       60u, &applied) == true);
+        CHECK(applied == 60u);
+        /* 25500 mV is 56 %: under the raised cutoff, so the latch closes, even
+           though it is above the 25000 mV rest floor. */
+        snapshot_set(true, false, TEST_BAT_MV_RESTED);
+        run_once();
+        CHECK(func__EspLink_GetBatteryPercent() == 56u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        /* 300 cycles = 30 s = three full hold windows with the rest floor
+           satisfied the whole time: no wake-up, and not one extra CH_PD write,
+           so there was no flap even for a single cycle. */
+        for (index = 0u; index < 300u; index++)
+        {
+            run_once();
+            CHECK(func__EspLink_IsPowerOn() == false);
+        }
+        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_RESTED);
+        CHECK(func__EspLink_HostTest_HealthyHoldMs() > 10000u);
+        CHECK(func__EspLink_HostTest_ChPdHighWrites() == writesAfterBoot);
+        /* 26500 mV is 68 %: above BOTH gates, and the hold window is long since
+           earned, so the latch opens on this very cycle - and stays open. */
+        snapshot_set(true, false, TEST_BAT_MV_HIGH);
+        run_once();
+        CHECK(func__EspLink_GetBatteryPercent() == 68u);
+        CHECK(func__EspLink_IsPowerOn() == true);
+        run_repeat(50u);
         CHECK(func__EspLink_IsPowerOn() == true);
         CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT,
                                        20u, &applied) == true);
