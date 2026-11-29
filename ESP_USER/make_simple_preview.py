@@ -524,14 +524,18 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     return JSON.stringify({ range: range, count: time.length, pct: pct, vin: vin, vpack: vpack, time: time });
   }
 
-  var workBase=null,workRevision=0;
+  var workBase=null,workRevision=0,packOrigin=null;
+  function initPackOrigin(){
+    if(sim.linkUp&&!packOrigin)packOrigin={upper:counters.chargeCountCh1,lower:counters.chargeCountCh2};
+  }
   function diagJson() {
+    initPackOrigin();
     var now = counters.boardTime;
     var workCharge=counters.totalChargeSec+uptimeSec()-86400,workUptime=uptimeSec();
     if(sim.linkUp&&!workBase){workBase={charge:workCharge,uptime:workUptime};workRevision++;}
     return JSON.stringify({
       valid: sim.linkUp ? 1 : 0,
-      workPeriod:{valid:sim.linkUp&&workBase?1:0,charge:workBase?workCharge-workBase.charge:0,uptime:workBase?workUptime-workBase.uptime:0,revision:workRevision},
+      workPeriod:{valid:sim.linkUp&&workBase?1:0,charge:workBase?workCharge-workBase.charge:0,uptime:workBase?workUptime-workBase.uptime:0,revision:workRevision,packValid:sim.linkUp&&packOrigin?1:0,upper:packOrigin?counters.chargeCountCh1-packOrigin.upper:0,lower:packOrigin?counters.chargeCountCh2-packOrigin.lower:0},
       totalChargeSec: counters.totalChargeSec + uptimeSec() - 86400,
       chargeCount: counters.chargeCount, chargeCountCh1: counters.chargeCountCh1,
       chargeCountCh2: counters.chargeCountCh2, chargeSecCh1: counters.chargeSecCh1,
@@ -593,7 +597,9 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
       return jsonResponse('{"ok":1}',200);
     }
     if (path === 'pack') {
-      var up=counters.chargeCountCh1-packReview.upper,down=counters.chargeCountCh2-packReview.lower;
+      initPackOrigin();
+      var origin=packReview.at?packReview:packOrigin||{upper:0,lower:0};
+      var up=counters.chargeCountCh1-origin.upper,down=counters.chargeCountCh2-origin.lower;
       var valid=sim.linkUp&&up>=0&&down>=0,count=valid?Math.max(up,down):0;
       var progress=packReview.limit?Math.min(1000,Math.floor(count*1000/packReview.limit)):0;
       return jsonResponse(JSON.stringify({valid:valid?1:0,state:!sim.linkUp?0:!valid?1:!packReview.limit?2:progress>=1000?5:progress>=800?4:3,count:count,progress:progress,replaced:packReview.at?1:0}));
@@ -668,7 +674,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
       if(method!=='POST')return jsonResponse('{"ok":0}',405);
       if(mock.role!==1)return jsonResponse('{"ok":0,"e":"admin"}',403);
       if(bodyJson(options).confirm!=='ERASE_ESP')return jsonResponse('{"ok":0,"e":"confirm"}',400);
-      workBase=null;workRevision=0;
+      workBase=null;workRevision=0;packOrigin=null;
       packReview={limit:PACK_DEFAULT_LIMIT,upper:0,lower:0,at:0,revision:0};
       mock.deletedFiles=[];mock.historyClearedAt=counters.boardTime+1;
       evtRows=[];evtHasPrev=false;evtLastRowOk=false;evtBooted=false;evtPersist();

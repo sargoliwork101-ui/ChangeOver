@@ -39,7 +39,7 @@ int main()
         if(scenario==0)next.limit=900u;
         else if(scenario==1) {next.upper=280u;next.lower=340u;next.replacedAt+=100u;}
         else next=previous;
-        SimpleWorkPeriod nextWork={900u,1500u,3u,2u};
+        SimpleWorkPeriod nextWork={900u,1500u,3u,2u,280u,340u,true};
         const String nextWorkBytes=func__Simple_WorkEncode(nextWork);
         const String replacement=func__Simple_PackEncode(next);
         bool finished=false;
@@ -59,7 +59,11 @@ int main()
             String workBytes=readFile(SIMPLE_WORK_PERIOD_FILE);
             check(BOOL__G__WorkActive&&(workBytes==priorWorkBytes||(scenario==2&&workBytes==nextWorkBytes)),"work-period power cut recovers a whole old or new offset pair");
             check(SIMPLE_WORK__G__Period.charge==(workBytes==priorWorkBytes?600u:900u)&&SIMPLE_WORK__G__Period.uptime==(workBytes==priorWorkBytes?1000u:1500u),"work-period RAM reload matches both committed offsets");
-            if(scenario==2&&code==0)check(workBytes==nextWorkBytes,"successful work-period commit survives remount");
+            if(scenario==2){
+                bool isNew=workBytes==nextWorkBytes;
+                check(SIMPLE_WORK__G__Period.packReady==isNew&&SIMPLE_WORK__G__Period.packUpper==(isNew?280u:0u)&&SIMPLE_WORK__G__Period.packLower==(isNew?340u:0u),"factory origin flag and both channel offsets recover atomically with clocks");
+                if(code==0)check(workBytes==nextWorkBytes,"successful work-period commit survives remount");
+            }
             check(readFile(SIMPLE_USERS_FILE)==users&&readFile("/evt-20261105.csv")=="history sentinel"&&readFile(SIMPLE_CHARGE_HISTORY_FILE)=="charge history sentinel","power cut never changes credentials or history");
             check(SIMPLE_PACK__G__Review.limit==(recovered==committed?previous.limit:next.limit),"reloaded RAM agrees with committed threshold");
             check(SIMPLE_PACK__G__Review.upper==(recovered==committed?previous.upper:next.upper)&&SIMPLE_PACK__G__Review.lower==(recovered==committed?previous.lower:next.lower),"reloaded baselines remain a matched pair");
@@ -70,5 +74,23 @@ int main()
     }
     printf("REAL LITTLEFS PACK POWER-CUT PASS: scenarios=%u interrupted_commits=%u, physical_image=65536 bytes\n",completed-1u,cuts);
     printf("REAL LITTLEFS WORK PERIOD POWER-CUT PASS: scenarios=1 interrupted_commits=%u, physical_image=65536 bytes\n",workCuts);
+    reboot(baseline);check(LittleFS.remove(SIMPLE_WORK_PERIOD_FILE),"erase period to test first factory-origin creation");
+    uint8_t emptyOrigin[65536];memcpy(emptyOrigin,medium,sizeof(medium));
+    SimpleWorkPeriod factory={600u,1000u,3u,1u,270u,330u,true};
+    const String factoryBytes=func__Simple_WorkEncode(factory);unsigned factoryCuts=0;bool finished=false;
+    for(stopAt=1;stopAt<=128;stopAt++){
+        reboot(emptyOrigin);snapshot->operations=0;memcpy(snapshot->image,emptyOrigin,sizeof(medium));
+        pid_t pid=fork();check(pid>=0,"fork initial factory-origin writer");
+        if(pid==0){afterFlashOp=cutAfterOperation;bool saved=func__Simple_WorkSave(factory);afterFlashOp=nullptr;memcpy(snapshot->image,medium,sizeof(medium));_exit(saved?0:74);}
+        int result;check(waitpid(pid,&result,0)==pid&&WIFEXITED(result),"initial writer exits at a defined boundary");
+        int code=WEXITSTATUS(result);check(code==0||code==73,"factory origin saved or physically interrupted");reboot(snapshot->image);
+        if(LittleFS.exists(SIMPLE_WORK_PERIOD_FILE)){
+            check(BOOL__G__WorkActive&&readFile(SIMPLE_WORK_PERIOD_FILE)==factoryBytes&&SIMPLE_WORK__G__Period.packReady&&SIMPLE_WORK__G__Period.packUpper==270&&SIMPLE_WORK__G__Period.packLower==330,"first factory origin recovers only the complete saved pair");
+        }else check(!BOOL__G__WorkActive&&BOOL__G__WorkAuto&&!func__Simple_OriginValid(),"interrupted first creation waits for live retry, never uses a half origin");
+        check(readFile(SIMPLE_USERS_FILE)==users&&readFile("/evt-20261105.csv")=="history sentinel","initial-origin cut preserves unrelated credentials and history");
+        if(code==0){check(readFile(SIMPLE_WORK_PERIOD_FILE)==factoryBytes,"successful first origin survives reboot");finished=true;break;}factoryCuts++;
+    }
+    check(finished,"all first-origin flash cut boundaries enumerated");
+    printf("REAL LITTLEFS FACTORY ORIGIN POWER-CUT PASS: scenarios=1 interrupted_commits=%u, physical_image=65536 bytes\n",factoryCuts);
     lfs_unmount(&flash);munmap(snapshot,sizeof(CutSnapshot));return 0;
 }

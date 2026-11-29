@@ -1603,13 +1603,14 @@ setTxt('stChargeTime', fmtSecLive(g_diagBase.charge+Math.floor(g_diagChargeAccum
 }
 function renderDiag(j){
 if(!j) return;
-if(!j.valid || (j.workPeriod && !j.workPeriod.valid)){
+let period=j.workPeriod,periodOk=j.valid&&period&&period.valid;
+if(!periodOk){
 g_diagBase=null;
 g_diagChargeAccumMs=0;
 setTxt('stChargeTime', '--'); setTxt('stUptime', '--');
 } else {
 let now=Date.now();
-g_diagBase={at:now, charge:(j.workPeriod?j.workPeriod.charge:j.totalChargeSec)||0, uptime:(j.workPeriod?j.workPeriod.uptime:j.uptimeSec)||0};
+g_diagBase={at:now, charge:period.charge||0, uptime:period.uptime||0};
 g_diagChargeAccumMs=0;
 g_diagChargeTickAt=now;
 tickDiagClocks();
@@ -1617,7 +1618,9 @@ tickDiagClocks();
 let panelTxt=(j.panelTime && j.panelTime>1000000000) ? fmtTime(j.panelTime) : 'نامعلوم';
 let boardTxt=(j.boardTime && j.boardTime>1000000000) ? fmtTime(j.boardTime) : 'نامعلوم';
 setTxt('boardTimeSet', 'پنل: '+panelTxt+' | برد: '+boardTxt);
-let ch1Count=j.chargeCountCh1||0, ch2Count=j.chargeCountCh2||0;
+let packPeriod=j.workPeriod;
+let ch1Count=packPeriod&&packPeriod.packValid?packPeriod.upper:'--';
+let ch2Count=packPeriod&&packPeriod.packValid?packPeriod.lower:'--';
 let elHighCount=document.getElementById('batHighChargeCount'); let elLowCount=document.getElementById('batLowChargeCount');
 if(elHighCount) elHighCount.textContent=ch1Count;
 if(elLowCount) elLowCount.textContent=ch2Count;
@@ -1627,7 +1630,7 @@ if(!j.errors || j.errors.length==0) errDiv.textContent='خطایی ثبت نشد
 else { let html=''; for(let i=0;i<j.errors.length;i++){ let e=j.errors[i]; let fTxt=faultText(e.fault); let vInfo=''; if(e.vin||e.vpack){ vInfo='<br><span class="mu">Vin:'+(e.vin||0)+'mV Vpack:'+(e.vpack||0)+'mV Vlow:'+(e.vlow||0)+'mV Vhigh:'+(e.vhigh||0)+'mV</span>'; } html+='<div class=row><b>'+fmtTime(e.ts)+'</b><br>'+fTxt+' <span class="mu">('+e.fault+')</span>'+vInfo+'<br>کانال۱: '+stateText(e.s1)+' کانال۲: '+stateText(e.s2)+'</div>'; } errDiv.innerHTML=html; }
 }
 let info=document.getElementById('boardInfo');
-if(info){ info.innerHTML='زمان کل شارژ: '+fmtSecLive(j.totalChargeSec)+'<br>کارکرد: '+fmtSecLive(j.uptimeSec)+'<br>ساعت برد: '+(j.boardTime?fmtTime(j.boardTime):'--'); }
+if(info){ info.innerHTML='زمان کل شارژ: '+(periodOk?fmtSecLive(period.charge):'--')+'<br>کارکرد: '+(periodOk?fmtSecLive(period.uptime):'--')+'<br>ساعت برد: '+(j.boardTime?fmtTime(j.boardTime):'--'); }
 if(j.chargeHistory){
 window._lastChargeHistory=j.chargeHistory;
 drawChargeHistory(j.chargeHistory, chartRanges.charge);

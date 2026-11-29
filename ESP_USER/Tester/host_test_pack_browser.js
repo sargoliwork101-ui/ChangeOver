@@ -70,8 +70,9 @@ async function login(page){await page.evaluate(()=>admOpen());await page.locator
   page.once('dialog',d=>d.accept());await page.locator('#workPeriodReset').click();
   await page.waitForFunction(()=>document.getElementById('admCardMsg').textContent==='شروع دورهٔ جدید در برد ذخیره شد.');
   const workRecord=fs.readFileSync(periodPath,'utf8'),rawAfter=await page.evaluate(async()=>await(await fetch('/diag')).json());
-  check(workRecord!==periodBefore&&workRecord.startsWith('WP1,')&&rawAfter.workPeriod.revision===rawBefore.workPeriod.revision+1,'work-period save message matches a new committed native record');
+  check(workRecord!==periodBefore&&workRecord.startsWith('WP2,')&&rawAfter.workPeriod.revision===rawBefore.workPeriod.revision+1,'work-period save message matches a new committed native record');
   check(rawAfter.totalChargeSec>=rawBefore.totalChargeSec&&rawAfter.uptimeSec>=rawBefore.uptimeSec&&rawAfter.workPeriod.charge<=2&&rawAfter.workPeriod.uptime<=2,'both period deltas start near zero without resetting raw board clocks');
+  check(await page.evaluate(d=>{renderDiag(d);return document.getElementById('boardInfo').textContent.startsWith('زمان کل شارژ: '+fmtSecLive(d.workPeriod.charge)+'کارکرد: '+fmtSecLive(d.workPeriod.uptime));},rawAfter),'technical board details use the same newly committed period as the public clocks');
   navigating=true;await page.reload();navigating=false;await page.waitForFunction(()=>typeof pollDiag==='function');await login(page);
   check(fs.readFileSync(periodPath,'utf8')===workRecord,'page reload cannot reset the persisted work period');
   await page.waitForFunction(async()=>{const data=await(await fetch('/diag')).json();return data.chargeHistory.every(event=>event.status!=='charging');});
@@ -137,7 +138,11 @@ async function login(page){await page.evaluate(()=>admOpen());await page.locator
   const cutAfter=await page.evaluate(async()=>{const d=await(await fetch('/diag')).json();return {up:d.chargeCountCh1,down:d.chargeCountCh2,history:d.chargeHistory};});
   check(JSON.stringify(cutBefore)===JSON.stringify(cutAfter)&&fs.readFileSync(path.join(root,'pack_review.txt'),'utf8')===recordBeforeCut,'PATH_CUT rendering changes neither real session history, lifetime counters nor saved pack settings');
   navigating=true;await page.reload();navigating=false;await page.evaluate(()=>showTab(1));
-  await page.waitForFunction(()=>document.querySelector('.wear-number').textContent==='۰').catch(async error=>{console.error('Reload diagnosis:',await page.evaluate(async()=>({pack:await(await fetch('/pack')).json(),diag:await(await fetch('/diag')).json(),text:document.querySelector('.wear-number').textContent})));throw error;});
+  // The autonomous board may complete a new charge during layout checks; reload must retain its true delta, not freeze at zero.
+  await page.waitForFunction(async()=>{const p=await(await fetch('/pack')).json(),text=document.querySelector('.wear-number').textContent.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));return p.valid===1&&Number(text)===p.count;});
+  const reloadWork=await page.evaluate(async()=>({pack:await(await fetch('/pack')).json(),diag:await(await fetch('/diag')).json()}));
+  const savedOffsets=record.split(',').slice(2,4).map(Number);
+  check(reloadWork.pack.count===Math.max(reloadWork.diag.chargeCountCh1-savedOffsets[0],reloadWork.diag.chargeCountCh2-savedOffsets[1])&&fs.readFileSync(path.join(root,'pack_review.txt'),'utf8')===record,'reload keeps the saved origin and any genuine new charge instead of inventing another zero');
   check(!await page.locator('#previewReplaceBattery').isVisible(),'reload does not unlock private controls');
   await login(page);check(await page.locator('#previewReplacedAt').textContent()===date,'replacement date survives reload');await page.evaluate(()=>admLogout());
   navigating=true;await page.close();await stop();await start(port,true);
@@ -146,6 +151,7 @@ async function login(page){await page.evaluate(()=>admOpen());await page.locator
   check(fs.readFileSync(periodPath,'utf8')===workRecord,'native ESP process restart retains both work offsets exactly');
   await reboot.evaluate(()=>pollDiag());
   check(await reboot.locator('#stChargeTime').textContent()==='--'&&await reboot.locator('#stUptime').textContent()==='--','disconnected reboot shows unknown period clocks, never saved raw totals or fake zeros');
+  check((await reboot.locator('#boardInfo').textContent()).startsWith('زمان کل شارژ: --کارکرد: --'),'disconnected process restart cannot resurrect lifetime times inside board details');
   check(await reboot.locator('.wear-number').textContent()==='—','restart with UART disconnected never treats restored counters as fresh');
   await login(reboot);check(await reboot.locator('#previewReplacedAt').textContent()===date&&await reboot.locator('#previewSavedLimit').textContent()==='۳۰۰ شارژ کامل','private date and limit survive process restart independently of browser storage');
   await reboot.evaluate(()=>admLogout());

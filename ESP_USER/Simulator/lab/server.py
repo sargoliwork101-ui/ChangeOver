@@ -45,6 +45,8 @@ FINDINGS_MD = os.path.join(LAB_DIR, "FINDINGS.md")
 SESSION_COOKIE = "co_sess"
 SESSION_TOKEN = "0" * 64
 SESSION_TIMEOUT_S = 1800
+with open(os.path.join(ESP_USER_DIR, "simple_config.h"), encoding="utf-8") as config_file:
+    PACK_DEFAULT_LIMIT = int(re.search(r"#define\s+SIMPLE_PACK_DEFAULT_LIMIT\s+(\d+)u", config_file.read())[1])
 # ==================== panel page ====================
 def panel_literal_bytes():
     """Return the byte length of the panel HTML that the firmware really compiles.
@@ -105,7 +107,7 @@ class Board:
         self.board_uptime = 9 * 3600
         self.board_time = int(time.time())
         self.rows = {}
-        self.pack_review = dict(limit=0, upper=0, lower=0, at=0, revision=0)
+        self.pack_review = dict(limit=PACK_DEFAULT_LIMIT, upper=0, lower=0, at=0, revision=0)
         self.deleted_files = set()
         self.chart = {"1d": [], "7d": [], "1m": [], "3m": []}
         self.errors = []
@@ -121,6 +123,19 @@ class Board:
         self.logs_seeded = False
         self.single_session = False
         self.seed()
+        self.panel_origin()
+    def panel_origin(self):
+        """Start the illustrative panel clocks and pack origin without altering model board counts."""
+        self.work_period = dict(charge=self.total_charge_s, uptime=self.board_uptime, revision=1,
+                                upper=self.charge_counts[0], lower=self.charge_counts[1])
+
+    def work_public(self):
+        """Return independent panel-period deltas; the lab is always connected and has no real flash."""
+        origin = self.work_period
+        return dict(valid=1, charge=self.total_charge_s-origin["charge"], uptime=self.board_uptime-origin["uptime"],
+                    revision=origin["revision"], packValid=1, upper=self.charge_counts[0]-origin["upper"],
+                    lower=self.charge_counts[1]-origin["lower"])
+
     # ==================== 3 months of history ====================
     # The owner asked to see the panel with a long series of data. Everything
     # below is deterministic: the same day always shows the same numbers, so a
@@ -753,13 +768,24 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(text_bytes(load_pack_js(), mime="application/javascript; charset=utf-8"))
         if path == "/pack" and method == "GET":
             record = BOARD.pack_review
-            upper = BOARD.charge_counts[0] - record["upper"]
-            lower = BOARD.charge_counts[1] - record["lower"]
+            origin = record if record["at"] else BOARD.work_period
+            upper = BOARD.charge_counts[0] - origin["upper"]
+            lower = BOARD.charge_counts[1] - origin["lower"]
             valid = upper >= 0 and lower >= 0
             count = max(upper, lower) if valid else 0
             progress = min(1000, count * 1000 // record["limit"]) if record["limit"] else 0
             state = 1 if not valid else 2 if not record["limit"] else 5 if progress >= 1000 else 4 if progress >= 800 else 3
             return self.send(json_bytes(dict(valid=int(valid), state=state, count=count, progress=progress, replaced=int(bool(record["at"])))))
+        if path == "/work/reset" and method == "POST":
+            if not self.session_ok():
+                return self.send(json_bytes({"ok": 0, "e": "admin"}, 403))
+            if args.get("confirm") != "START_WORK_PERIOD":
+                return self.send(json_bytes({"ok": 0, "e": "confirm"}, 400))
+            if args.get("revision") != str(BOARD.work_period["revision"]):
+                return self.send(json_bytes({"ok": 0, "e": "revision"}, 409))
+            BOARD.work_period.update(charge=BOARD.total_charge_s, uptime=BOARD.board_uptime,
+                                     revision=BOARD.work_period["revision"]+1)
+            return self.send(json_bytes({"ok": 1}))
         if path in ("/pack/settings", "/pack/replace"):
             if not self.session_ok():
                 return self.send(json_bytes({"ok": 0, "e": "admin"}, 403))
@@ -814,7 +840,7 @@ class Handler(BaseHTTPRequestHandler):
             }))
         if path == "/diag":
             return self.send(json_bytes({
-                "valid": 1, "totalChargeSec": BOARD.total_charge_s,
+                "valid": 1, "workPeriod": BOARD.work_public(), "totalChargeSec": BOARD.total_charge_s,
                 "chargeCount": BOARD.charge_count,
                 "chargeCountCh1": BOARD.charge_counts[0], "chargeCountCh2": BOARD.charge_counts[1],
                 "chargeSecCh1": BOARD.charge_secs[0], "chargeSecCh2": BOARD.charge_secs[1],
@@ -937,7 +963,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.session_ok() or BOARD.session.get("role") != 1:
                 return self.send(json_bytes({"ok": 0, "e": "admin"}, 403))
             name = args.get("name", "")
-            if name in {"/pack_review.txt", "/pack_review.txt.tmp"}:
+            if name in {"/pack_review.txt", "/pack_review.txt.tmp", "/work_period.txt", "/work_period.txt.tmp"}:
                 return self.send(json_bytes({"ok": 0, "e": "protected"}, 409))
             if (len(name.encode()) > 255 or not re.fullmatch(r"/[^/\\\x00-\x1f]+", name)
                     or name in ("/.", "/..")):
@@ -958,7 +984,8 @@ class Handler(BaseHTTPRequestHandler):
             # Erase panel state only; live board values and calibration stay untouched.
             BOARD.rows = {}
             BOARD.deleted_files.clear()
-            BOARD.pack_review = dict(limit=0, upper=0, lower=0, at=0, revision=0)
+            BOARD.pack_review = dict(limit=PACK_DEFAULT_LIMIT, upper=0, lower=0, at=0, revision=0)
+            BOARD.panel_origin()
             BOARD.errors = []
             BOARD.power = []
             BOARD.charge_history = []

@@ -78,7 +78,7 @@ int main(int argc,char**argv){
     const std::string users=[](){File f=LittleFS.open(SIMPLE_USERS_FILE,"r");return std::string(f.readString().c_str());}();
     SimplePackReview maintenance={500u,270u,330u,1793836800u,1u};
     check(func__Simple_PackSave(maintenance),"initial maintenance record");
-    SimpleWorkPeriod work={600u,1000u,3u,1u};
+    SimpleWorkPeriod work={600u,1000u,3u,1u,270u,330u,true};
     check(func__Simple_WorkSave(work),"work period shares the existing settings quota on real 64 KiB");
     unsigned blocked=0,observations=0;
     unsigned long realStart;{timeval tv;gettimeofday(&tv,nullptr);realStart=(unsigned long)tv.tv_sec*1000+tv.tv_usec/1000;}

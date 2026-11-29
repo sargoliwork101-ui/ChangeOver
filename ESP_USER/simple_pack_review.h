@@ -100,13 +100,14 @@ static String func__Simple_PackPublic(void)
     bool fresh = func__Simple_PackFresh();
     bool invalid = !BOOL__G__FsOk || BOOL__G__PackReviewInvalid || (SIMPLE_PACK__G__Review.replacedAt &&
         (UINT32_T__G__ChargeCountCh1 < SIMPLE_PACK__G__Review.upper || UINT32_T__G__ChargeCountCh2 < SIMPLE_PACK__G__Review.lower));
-    bool valid = fresh && !invalid;
+    bool replaced = SIMPLE_PACK__G__Review.replacedAt != 0u;
+    bool valid = fresh && !invalid && (replaced || func__Simple_OriginValid());
     uint32_t count = 0u, progress = 0u;
-    uint8_t state = !fresh ? 0u : invalid ? 1u : !SIMPLE_PACK__G__Review.limit ? 2u : 3u;
+    uint8_t state = !fresh ? 0u : invalid ? 1u : !valid ? 0u : !SIMPLE_PACK__G__Review.limit ? 2u : 3u;
     if (valid)
     {
-        uint32_t upper = UINT32_T__G__ChargeCountCh1 - SIMPLE_PACK__G__Review.upper;
-        uint32_t lower = UINT32_T__G__ChargeCountCh2 - SIMPLE_PACK__G__Review.lower;
+        uint32_t upper = UINT32_T__G__ChargeCountCh1 - (replaced ? SIMPLE_PACK__G__Review.upper : SIMPLE_WORK__G__Period.packUpper);
+        uint32_t lower = UINT32_T__G__ChargeCountCh2 - (replaced ? SIMPLE_PACK__G__Review.lower : SIMPLE_WORK__G__Period.packLower);
         count = upper > lower ? upper : lower;
         if (SIMPLE_PACK__G__Review.limit)
         {

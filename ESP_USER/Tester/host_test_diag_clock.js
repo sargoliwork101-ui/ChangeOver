@@ -27,7 +27,8 @@ setTimeout(() => {
         function chargeText() { return win.document.getElementById('stChargeTime').textContent; }
         function uptimeText() { return win.document.getElementById('stUptime').textContent; }
         function diag(charge, uptime) {
-            const j = { valid: 1, totalChargeSec: charge, uptimeSec: uptime,
+            const j = { valid: 1, totalChargeSec: charge+90000, uptimeSec: uptime+90000,
+                        workPeriod:{valid:1,charge,uptime},
                         chargeCount: 0, resetCount: 0, errors: [], power: [] };
             win.eval('renderDiag(' + JSON.stringify(j) + ')');
         }
@@ -41,8 +42,8 @@ setTimeout(() => {
         diag(600, 1000);
         tlm(false);
         tick();
-        check(chargeText() === '10 دقیقه 0 ثانیه', 'در بی‌کاری، زمان شارژ از عدد برد شروع می‌شود');
-        check(uptimeText() === '16 دقیقه 40 ثانیه', 'کارکرد برد از عدد برد شروع می‌شود');
+        check(chargeText() === '10 دقیقه 0 ثانیه', 'در بی‌کاری، زمان شارژ از آمار دوره شروع می‌شود');
+        check(uptimeText() === '16 دقیقه 40 ثانیه', 'کارکرد از آمار دوره شروع می‌شود');
         advance(1000); tlm(false); tick();
         check(chargeText() === '10 دقیقه 0 ثانیه', 'پس از ۱ ثانیه بی‌کاری، زمان شارژ جلو نمی‌رود');
         check(uptimeText() === '16 دقیقه 41 ثانیه', 'پس از ۱ ثانیه بی‌کاری، کارکرد برد جلو می‌رود');
@@ -65,10 +66,16 @@ setTimeout(() => {
         check(chargeText() === '10 دقیقه 6 ثانیه', 'با لینک قطع، زمان شارژ جلو نمی‌رود');
         win.eval('renderDiag({valid:1,totalChargeSec:9999,uptimeSec:99999,workPeriod:{valid:1,charge:0,uptime:0}})');
         check(chargeText()==='0 ثانیه'&&uptimeText()==='0 ثانیه','هر دو زمان دوره از مبنای ذخیره‌شده صفر نمایش داده می‌شوند، نه عدد خام برد');
+        check(win.document.getElementById('boardInfo').textContent==='زمان کل شارژ: 0 ثانیهکارکرد: 0 ثانیهساعت برد: --','اطلاعات برد نیز پس از خام‌کردن صفر است، نه کارکرد قدیمی برد');
         win.eval('renderDiag({valid:1,totalChargeSec:9999,uptimeSec:99999,workPeriod:{valid:1,charge:60,uptime:120}})');
         check(chargeText()==='1 دقیقه 0 ثانیه'&&uptimeText()==='2 دقیقه 0 ثانیه','زمان‌های دوره مستقل از مجموع خام نمایش داده می‌شوند');
+        check(win.document.getElementById('boardInfo').textContent==='زمان کل شارژ: 1 دقیقه 0 ثانیهکارکرد: 2 دقیقه 0 ثانیهساعت برد: --','اطلاعات برد فقط با کارکرد تازه جلو می‌رود');
         win.eval('renderDiag({valid:1,totalChargeSec:9999,uptimeSec:99999,workPeriod:{valid:0,charge:0,uptime:0}})');
         check(chargeText()==='--'&&uptimeText()==='--','دوره نامعتبر عدد صفر ساختگی نمایش نمی‌دهد');
+        check(win.document.getElementById('boardInfo').textContent==='زمان کل شارژ: --کارکرد: --ساعت برد: --','دوره نامعتبر در اطلاعات برد هم عدد قدیمی یا صفر ساختگی ندارد');
+        win.eval('renderDiag({valid:1,totalChargeSec:9999,uptimeSec:99999,boardTime:1793836800})');
+        check(chargeText()==='--'&&uptimeText()==='--'&&win.document.getElementById('boardInfo').textContent.startsWith('زمان کل شارژ: --کارکرد: --'),'نبود مبنای دوره در هیچ نمایی به عدد مادام‌عمر برنمی‌گردد');
+        check(win.document.getElementById('boardInfo').textContent.endsWith('ساعت برد: '+win.fmtTime(1793836800)),'ساعت واقعی برد با آمار کار اشتباه گرفته و صفر نمی‌شود');
         win.eval('renderDiag({valid:0})');
         check(chargeText() === '--', 'بدون دیاگ معتبر، زمان شارژ خط تیره می‌شود');
         check(uptimeText() === '--', 'بدون دیاگ معتبر، کارکرد برد خط تیره می‌شود');

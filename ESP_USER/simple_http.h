@@ -1,5 +1,5 @@
-#include "simple_pack_review.h"
 #include "simple_work_period.h"
+#include "simple_pack_review.h"
 #include "about_content.h"
 #include "about_footer.h"
 #include "charge_calendar.h"
@@ -385,8 +385,11 @@ static void func__Simple_HttpWorkReset(void)
     { SIMPLE_WEB_SERVER_T__G__Server.send(409, "application/json", "{\"ok\":0,\"e\":\"revision\"}"); return; }
     if (!func__Simple_WorkFresh())
     { SIMPLE_WEB_SERVER_T__G__Server.send(409, "application/json", "{\"ok\":0,\"e\":\"data\"}"); return; }
-    SimpleWorkPeriod record = {UINT32_T__G__TotalChargeSec, UINT32_T__G__UptimeSec, UINT32_T__G__ResetCount,
-        SIMPLE_WORK__G__Period.revision + 1u};
+    SimpleWorkPeriod record = SIMPLE_WORK__G__Period;
+    record.charge = UINT32_T__G__TotalChargeSec;
+    record.uptime = UINT32_T__G__UptimeSec;
+    record.reset = UINT32_T__G__ResetCount;
+    record.revision++;
     bool ok = func__Simple_WorkSave(record);
     SIMPLE_WEB_SERVER_T__G__Server.send(ok ? 200 : 503, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0,\"e\":\"storage\"}");
 }
