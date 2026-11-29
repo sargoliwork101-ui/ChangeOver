@@ -364,8 +364,6 @@ padding:8px 14px;background:#16203a;border-top:1px solid #35507f;box-shadow:0 -6
 #sbar.on{display:flex}
 #sbar b{color:#ffb020}
 #sbst{color:#9fb0cc;direction:rtl;text-align:right;max-width:100%;max-height:25vh;overflow:auto;overflow-wrap:anywhere}
-/* v1.70: کارت نتیجهٔ ارسال — #sbar با خالی‌شدن صف پنهان می‌شد و پیام موفقیت
-   همان لحظه گم می‌شد؛ این کارت تا بسته نشود می‌ماند. */
 #sres{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(5,8,14,.62)}
 #sres.on{display:flex}
 #sres .rb{max-width:560px;width:calc(100% - 28px);max-height:80vh;overflow:auto;background:#121a2c;border:1px solid #35507f;border-radius:16px;padding:16px;direction:rtl;text-align:right}
@@ -374,6 +372,7 @@ padding:8px 14px;background:#16203a;border-top:1px solid #35507f;box-shadow:0 -6
 #sres.ok #srst{color:var(--ok)}#sres.warn #srst{color:#ffb020}#sres.bad #srst{color:#e5484d}
 #srsm{font-size:13px;color:#c7d3e6;line-height:1.9}#srsm ul{margin:6px 0;padding-inline-start:18px}#srsm code{direction:rtl;display:inline;white-space:normal;overflow-wrap:anywhere}
 #srsa{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#sres .rb{display:flex;flex-direction:column;overflow:hidden;max-width:680px}#srst,#srsa{flex-shrink:0}#srsm{min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:break-word;word-break:normal}#srnotice{padding:10px;border-radius:8px;background:var(--in);margin:10px 0}#srsm .srfilters{display:flex;gap:6px;position:sticky;top:0;background:#121a2c;z-index:1}#srsm .srfilters button{flex:1;min-width:0;border:1px solid var(--ln);background:var(--in);border-radius:10px;padding:8px 3px;font-size:11px}#srsm .srfilters strong{display:block;font-size:22px;line-height:1.3}#srsm [data-kind=confirmed]{color:var(--ok)}#srsm [data-kind=different]{color:var(--er)}#srsm [data-kind=unknown]{color:var(--wa)}#srsm .srfilters [aria-pressed=true]{border-color:currentColor;background:var(--rs)}#srsm h3{font-size:13px;margin:10px 0}#srsm .srgroup ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}#srsm .sritem{display:grid;gap:6px;padding:12px;background:var(--in);border:1px solid var(--ln);border-inline-start:3px solid currentColor;border-radius:10px;min-width:0}#srsm .sritem>b{color:var(--tx);unicode-bidi:plaintext}#srsm .srstatus,#srnotice{font-size:12px}#srsm .srvalues{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12px;color:var(--tx)}#srsm .srvalues>span{white-space:nowrap}#srsm bdi{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}#srsm .srnote{font-size:12px;color:var(--mu)}#srsa button{white-space:normal;min-height:40px}
 #pmod{position:fixed;inset:0;z-index:95;display:none;align-items:center;justify-content:center;background:rgba(5,8,14,.62)}
 #pmod.on{display:flex}
 #pmod .pmb{max-width:520px;width:calc(100% - 28px);max-height:80vh;overflow:auto;background:#121a2c;border:1px solid #35507f;border-radius:16px;padding:16px;direction:rtl;text-align:right;color:#c7d3e6;box-shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -451,7 +450,7 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 <button class="sb sb2" onclick="pundo()">لغو و برگرداندن از برد</button>
 <span id="sbst"></span></div>
 <div id="sres" role="dialog" aria-modal="true"><div class="rb"><b id="srst"></b><div id="srsm"></div><div id="srsa"></div></div></div>
-<header><h1>پنل ChangeOver</h1><span class="bs" id="bs">build da869f4</span><div class="lk" id="lk"><span id="lt">در حال اتصال…</span><i></i></div></header>
+<header><h1>پنل ChangeOver</h1><span class="bs" id="bs">build 99c4d66</span><div class="lk" id="lk"><span id="lt">در حال اتصال…</span><i></i></div></header>
 <nav><button class="a" data-t="0">پنل</button><button data-t="1">داده‌برداری بنچ</button><button data-t="2">تنظیمات</button></nav>
 <div class="wn gb" id="mb"><div class="mx"><div><b>مود تست دستی فعال است</b> — شارژر خودکار و محافظت‌های باتری متوقف‌اند. <span id="ka"></span></div><button class="sb stp2" id="mx">خروج از مود دستی</button></div></div>
 <main>
@@ -1097,7 +1096,7 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 <label class="sb pby" style="cursor:pointer" aria-label="بازگردانی پشتیبان" title="بازگردانی پشتیبان">📤 بازگردانی پشتیبان<input type="file" id="xim" accept=".json,application/json" style="display:none"></label>
 <span class="lb" id="xst"></span>
 </div>
-<div class="sx">پشتیبان تنظیمات اعمال‌شده، تغییرهای در صف و نمونه‌های خام calibration است. LUT یعنی جدول تبدیل جریان زنجیره و توان باتری از readback برد. بازگردانی فقط روی پنل آماده می‌کند؛ ارسال به برد با «ارسال همه» است و LUT خودکار اعمال نمی‌شود.</div>
+<div class="sx">بستهٔ ZIP: فایل‌های قابل‌بازیابی در restore و جدول‌ها و لاگ‌های مخصوص رایانه در archive هستند. ZIP را روی رایانه باز کنید؛ تنظیمات از اینجا و نمونه‌ها از بخش کالیبراسیون بازخوانی می‌شوند. بازخوانی چیزی به برد نمی‌فرستد.</div>
 
 </div>
 </div>
@@ -1144,31 +1143,17 @@ const v2=mv=>(mv/1000).toFixed(2),pc=pm=>(pm/10).toFixed(1)+'%';
 function send(id,v){const a=$('a'+id);if(a)a.textContent='… ارسال '+pname(id);fetch('/s?id='+id+'&v='+v,{method:'POST'}).then(r=>{if(!r.ok)throw 0;}).catch(()=>{if(a)a.textContent='خطا در ارسال '+pname(id);});}
 
 /* ==================== صف ارسال سراسری / Global send queue ==================== */
-/* [EN] v1.52 (user order 2026-10-05): edits are staged locally and ONE
-   button ships the batch; the panel then compares the board read-back and
-   answers "accepted and stored" or "the board clamped these".
-   [FA] تغییرات محلی صف می‌شوند و یک دکمه همه را می‌فرستد؛ پنل مقدار برگشتی برد
-   را مقایسه می‌کند و می‌گوید «نشست» یا «برد گیره زد». */
+/* [EN] Stage edits, send a fixed batch, then compare reported values. */
 var PEND={};
 /* [EN] Unsent edits belong to this page only; explicit backup import can stage them. */
 try{localStorage.removeItem('changeover-panel-pending-v1');}catch(e){}
 function pbar(){const n=Object.keys(PEND).length,b=$('sbar');if(!b)return;
  b.className=n?'on':'';$('sbn').textContent=n;
  document.body.style.paddingBottom=n?'52px':'';}
-/* [EN] q117/q127 are real checkboxes, not q-inputs. They still belong to the
-   same pending queue and must receive the same yellow affordance.
-   [‎FA] q117/q127‎ واقعاً checkbox هستند نه ‎q-input‎؛ اما آن‌ها هم عضو همین صف
-   معلق‌اند و باید همان نشانهٔ زرد را بگیرند. */
+/* [EN] Checkboxes share the pending queue and its highlight. */
 function pctrl(id){const e=$('q'+id);if(e)return e;return id===117?$('ib117'):id===127?$('db127'):id===147?$('cb147'):id===157?$('cb157'):null;}
 function qput(id,v){PEND[id]=v;const e=pctrl(id);if(e){e.classList.add('pq');if(e.type==='checkbox')e.checked=!!v;else e.value=v;}
  const a=$('a'+id);if(a)a.textContent='در صف';pbar();}
-/* [EN] Clear one pending value only after a board read-back. When an applied
-   value is supplied, put that value back into the visible control as well;
-   this is the rollback path for a firmware clamp/rejection and prevents the
-   requested number from masquerading as the live number.
-   [FA] مقدار صف‌شده فقط پس از بازخوانی برد پاک می‌شود. اگر مقدار اعمال‌شده
-   داده شده باشد همان را در کنترل دیداری هم می‌گذارد؛ این مسیر rollback گیره یا
-   رد فرم‌ور است و نمی‌گذارد عدد درخواستی جای عدد واقعی دیده شود. */
 function pclr(id,applied){delete PEND[id];const e=pctrl(id);if(e){e.classList.remove('pq');
  const n=Number(applied);if(Number.isFinite(n)){if(e.type==='checkbox')e.checked=!!n;else e.value=n;}}
  if(typeof EVWANT!=='undefined'&&EVWANT[id]!=null){if(Number(applied)===Number(EVWANT[id]))delete EVWANT[id];}
@@ -1180,14 +1165,9 @@ function pundo(){for(const id of Object.keys(PEND)){const e=pctrl(+id);
 
 
 /* ==================== قوانین بین‌فیلدی / Cross-field rules ==================== */
-/* [EN] Cross-field advice only: the browser never repairs or vetoes; the
-   owning Firmware setter clamps its dependents and the read-back is
-   authoritative. Per-field HTML/EVB ranges are the only pre-POST hard check.
-   [FA] رابطه‌های بین‌فیلدی فقط توصیه‌اند؛ مرورگر اصلاح یا وتو نمی‌کند و مقدار
-   بازخوانی‌شده مرجع است. */
+/* [EN] Cross-field rules are advisory; per-field ranges gate POST. */
 const MINGAP=100;
-/* [EN] v: id->value map of the WHOLE picture (boxes + board). Returns the
-   list of fixes as [id, from, to]. [FA] فهرست اصلاح‌ها را برمی‌گرداند. */
+/* [EN] Return fixes for the full value snapshot. */
 function fixrules(v){
  /* Cross-field relationships are advisory only. The owning Firmware setter is
     the sole authority for dependent clamps; sendall() must transmit the
@@ -1196,15 +1176,9 @@ function fixrules(v){
     deliberately performs no panel-side mutation. */
  return [];
 }
-/* [EN] Snapshot of every id the rules touch: the staged value if there is
-   one, else the box, else what the board reported.
-   [FA] عکس لحظه‌ای هر شناسه: مقدار صف‌شده، وگرنه کادر، وگرنه مقدار برد. */
+/* [EN] Prefer pending values, then controls, then board reports. */
 const RIDS=[40,41,42,43,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,62,63,64,65,66,67,68,69,74,75,77,78,119,120,121,122,137,138,139,140,141,142,147,148,149,150,151,152,153,154,155,156,157];
-/* [EN] v1.75 audit finding: an untouched id (no pending, no frame, empty
-   box) used to read as ZERO and the joint rules "repaired" it into a send.
-   The fallback is the factory default now.
-   [FA] شناسه‌ای که هیچ خبری از آن نیست قبلاً صفر خوانده و «درست» می‌شد؛
-   حالا پیش‌فرض کارخانه خوانده می‌شود. */
+/* [EN] Unknown untouched values use defaults, never implicit zero. */
 function rknown(id){
  if(id in PEND)return true;
  if(D&&D.p&&D.p[id]!=null)return true;
@@ -1213,10 +1187,9 @@ function rknown(id){
 function rsnap(){const v={};RIDS.forEach(id=>{
  const d=pdflt(id);
  v[id]=(id in PEND)?PEND[id]:c4v(id,(D&&D.p&&D.p[id]!=null)?D.p[id]:(d!=null?d:0));});return v;}
-/* v1.70: نمایش نتیجهٔ ارسال؛ ‎retry=1‎ یعنی چیزی نرسیده و هنوز در PEND است. */
+/* [EN] Shared send-result dialog. */
 const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-/* [FA] پیام‌ها و تأییدها در کادر همین پنل نمایش داده می‌شوند، نه کادر پیش‌فرض مرورگر.
-   Enter = تأیید، Esc = انصراف؛ پیام‌ها یکی‌یکی نشان داده می‌شوند. */
+/* [EN] Queue in-panel prompts; Enter confirms, Escape cancels. */
 let PMQ=Promise.resolve();
 function pmShow(msg,withCancel,filename,importing){
  return new Promise(res=>{
@@ -1260,26 +1233,47 @@ function sdlg(kind,head,body,retry){const w=$('sres');if(!w)return;
  $('srsa').innerHTML=(retry?'<button class="sb brun" onclick="sdlgx();sendall()">دوباره بفرست</button>':'')
   +'<button class="sb sb2" onclick="sdlgx()">باشه، بستن</button>';}
 const sdlgl=a=>'<ul>'+a.map(x=>'<li><code>'+esc(x)+'</code></li>').join('')+'</ul>';
-/* [EN] Names are display-only; protocol ids and values remain unchanged. */
 function pname(id){return (PX[id]&&PX[id][0])||xlabel(id)||'پارامتر ناشناخته';}
 const pnames=ids=>ids.map(pname).join('، ');
-function sendresult(batch,sent,echo,fix=[],sentReport=[],bad=[]){
- let confirmed=0,review=bad.length>0;
- const ids=Object.keys(batch),rows=ids.map(id=>{
-  const posted=Object.prototype.hasOwnProperty.call(sent,id),r=sentReport.find(r=>r.id===id),back=r?r.back:echo&&posted&&D&&D.p?D.p[id]:null;
-  let status=!posted?'ارسال تأیید نشد':back==null?'ارسال شد؛ تأیید برد نرسید':+back===+batch[id]?'به‌روزرسانی تأیید شد':'بازخورد متفاوت؛ مقدار درخواستی تأیید نشد';
-  if(posted&&back!=null&&+back===+batch[id])confirmed++;else review=true;
-  if(id in PEND)status+=PEND[id]!==batch[id]?'؛ ویرایش تازه در صف: '+PEND[id]:'؛ هنوز در صف';
-  return pname(id)+' — '+status+'؛ درخواست: '+batch[id]+(back!=null?'؛ مقدار برد: '+back:'');
- });
- Object.keys(PEND).filter(id=>!(id in batch)).forEach(id=>rows.push(pname(id)+' — هنوز ارسال نشده؛ در صف: '+PEND[id]));
- const pending=Object.keys(PEND).length,prefix=confirmed===ids.length?'✅ همه نشست':!Object.keys(sent).length?'⛔ هیچ‌کدام ارسال نشد':Object.keys(sent).length<ids.length?'⚠ ارسال ناقص':'⚠ نیازمند بررسی',head=prefix+' · تأییدشده: '+confirmed+' از '+ids.length+' متغیر'+(pending?' · در صف: '+pending+' متغیر':'');
- stxt('sbst',head+' · '+rows.join(' · '));
- sdlg(review||pending?'warn':'ok',head,sdlgl(rows)+(fix.length?'<br>اصلاح پیش از ارسال:'+sdlgl(fix):''),pending?1:0);
+let SEND_REPORT=null;
+function sendRetryIds(){return SEND_REPORT?Object.keys(SEND_REPORT.batch).filter(id=>!SEND_REPORT.confirmed.includes(id)&&PEND[id]===SEND_REPORT.batch[id]):[];}
+function sendRetry(){if(CAL_BUSY||W.run||W.opening)return;const ids=sendRetryIds();if(ids.length){sdlgx();return sendall(ids);}}
+async function sendRecheck(){
+ if(!SEND_REPORT||CAL_BUSY||W.run||W.opening)return;
+ const report=SEND_REPORT,seq=D&&D.seq;CAL_BUSY=true;lupd();
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),5000);
+ const buttons=[...$('srsa').querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
+ try{
+  const r=await fetch('/t',{cache:'no-store',signal:c.signal});if(!r.ok)throw Error();const d=await r.json();
+  if(!d.on||!d.p||!Number.isFinite(+d.seq)||seq==null||+d.seq===+seq)throw Error();
+  const rows=Object.keys(report.batch).map(id=>({id,back:d.p[id]}));
+  for(const row of rows){if(row.back!=null&&+row.back===+report.batch[row.id]&&PEND[row.id]===report.batch[row.id])pclr(row.id,+row.back);}
+  D=d;pbar();sendresult(report.batch,report.sent,true,report.fix,rows);
+ }catch(e){const n=$('srnotice');if(n)n.textContent='نتیجه خوانده نشد؛ چیزی ارسال نشد و گزارش قبلی حفظ شد. دوباره بررسی کنید.';}
+ finally{clearTimeout(timer);buttons.forEach(b=>b.disabled=false);CAL_BUSY=false;lupd();}
 }
-/* [EN] Shared min/max contract for manual/import pending values; metadata
-   only, never a board write. [FA] قرارداد مشترک ‎min/max‎ برای تغییر دستی و
-   import صف‌شده؛ فقط شناسنامه، بدون نوشتن روی برد. */
+function sendFilter(key){document.querySelectorAll('#srsm [data-group]').forEach(e=>e.hidden=e.dataset.group!==key);document.querySelectorAll('#srsm [data-filter]').forEach(e=>e.setAttribute('aria-pressed',String(e.dataset.filter===key)));}
+function sendresult(batch,sent,echo,fix=[],sentReport=[]){
+ const groups={different:[],unknown:[],confirmed:[],queued:[]},confirmed=[];
+ const row=(id,status,want,back,note='',kind='queued')=>'<li data-kind="'+kind+'" class="sritem" data-id="'+esc(String(id))+'"><b>'+esc(pname(id))+'</b><span class="srstatus">'+esc(status)+'</span><div class="srvalues"><span>انتخاب شما: <bdi>'+esc(String(want))+'</bdi></span><span>آخرین مقدار برد: <bdi>'+esc(back==null?'—':String(back))+'</bdi></span></div>'+(note?'<span class="srnote">'+esc(note)+'</span>':'')+'</li>';
+ for(const id of Object.keys(batch)){
+  const posted=Object.prototype.hasOwnProperty.call(sent,id),r=sentReport.find(r=>String(r.id)===id),back=r?r.back:echo&&posted&&D&&D.p?D.p[id]:null;
+  const matched=back!=null&&+back===+batch[id],kind=matched?'confirmed':back==null?'unknown':'different';
+  if(matched)confirmed.push(id);
+  const note=id in PEND?(PEND[id]!==batch[id]?'ویرایش تازه در صف: '+PEND[id]:'منتظر روشن‌شدن نتیجه'):'';
+  groups[kind].push(row(id,matched?'مقدار برد مطابق درخواست است':back==null?(posted?'پاسخ برد نرسیده؛ نتیجه معلوم نیست':'ارسال تأیید نشده؛ نتیجه معلوم نیست'):'مقدار برد با درخواست فرق دارد',batch[id],back,note,kind));
+ }
+ Object.keys(PEND).filter(id=>!(id in batch)).forEach(id=>groups.queued.push(row(id,'هنوز به برد فرستاده نشده',PEND[id],null)));
+ SEND_REPORT={batch:{...batch},sent:{...sent},fix:fix.slice(),confirmed};
+ const total=Object.keys(batch).length,remaining=total-confirmed.length,head='تأییدشده: '+confirmed.length+' از '+total+' متغیر';
+ const labels={confirmed:'تأیید شد',different:'مطابقت ندارد',unknown:'نامشخص',queued:'ارسال نشده'},keys=Object.keys(groups),active=groups.different.length?'different':groups.unknown.length?'unknown':'confirmed';
+ const help={confirmed:'آخرین مقدار گزارش‌شدهٔ برد با درخواست شما برابر است؛ ارسال دوباره لازم نیست. این برابری، ماندگاری پس از خاموشی را ثابت نمی‌کند.',different:'مقدار خوانده‌شده با درخواست شما فرق دارد. ابتدا «بررسی دوبارهٔ نتیجه» را بزنید؛ اگر متفاوت ماند، دوباره بفرستید.',unknown:'هنوز نمی‌دانیم این تنظیم اعمال شده یا نه. ابتدا نتیجه را دوباره بررسی کنید؛ نرسیدن پاسخ یعنی نتیجه نامعلوم است، نه اینکه حتماً اعمال نشده.',queued:'این تنظیم‌ها جزو ارسال قبلی نبودند. ارسال مجدد شامل آن‌ها نیست؛ برای فرستادنشان «ارسال همه» را بزنید.'};
+ const tabs=keys.filter(k=>k!=='queued'||groups[k].length).map(k=>'<button data-filter="'+k+'" data-kind="'+k+'" aria-pressed="'+(k===active)+'" onclick="sendFilter(this.dataset.filter)"><strong>'+groups[k].length+'</strong>'+labels[k]+'</button>').join('');
+ const body='<div class="srfilters" role="group" aria-label="وضعیت تنظیم‌ها">'+tabs+'</div><p id="srnotice" role="status">'+(remaining?'روی شمارنده‌ها بزنید تا موارد هر دسته را ببینید. ابتدا نتیجه را دوباره بررسی کنید؛ این کار چیزی به برد نمی‌فرستد.':'آخرین مقدارهای برد با درخواست شما برابرند.')+'</p>'+keys.map(k=>'<section class="srgroup" data-group="'+k+'"'+(k!==active?' hidden':'')+'><h3>'+labels[k]+' ('+groups[k].length+')</h3><p>'+help[k]+'</p><ul>'+groups[k].join('')+'</ul></section>').join('')+'<p>ارسال مجدد فقط موارد تأییدنشدهٔ همین ارسال را که تغییر نداده‌اید می‌فرستد؛ موارد تأییدشده، لغوشده و ویرایش‌های تازه را نمی‌فرستد.</p>'+(fix.length?'<details><summary>اصلاح پیش از ارسال</summary>'+sdlgl(fix)+'</details>':'');
+ stxt('sbst',head+(remaining?' · نیازمند بررسی: '+remaining:''));
+ sdlg(remaining||Object.keys(PEND).length?'warn':'ok',head,body,0);
+ $('srsa').innerHTML=(remaining?'<button class="sb sb2" onclick="sendRecheck()">بررسی دوبارهٔ نتیجه</button>':'')+(sendRetryIds().length?'<button class="sb brun" onclick="sendRetry()">ارسال دوبارهٔ موارد تأییدنشده</button>':'')+'<button class="sb sb2" onclick="sdlgx()">بستن</button>';
+}
 function pmeta(id){
  const n=+id,e=pctrl(n),schema=(typeof P!=='undefined'&&P[n])?P[n]:null;
  let lo=null,hi=null,unit=schema?schema[1]:'';
@@ -1292,34 +1286,29 @@ function pmeta(id){
  if(!unit&&e&&e.closest){const l=e.closest('label'),m=l&&l.textContent.match(/\((ms|mV|mA|٪|‰)/);if(m)unit=m[1];}
  return {id:n,name,unit,lo,hi};}
 function prange(v){return (Number.isFinite(v.lo)?v.lo:'؟')+' تا '+(Number.isFinite(v.hi)?v.hi:'؟')+(v.unit?' '+v.unit:'');}
-/* [EN] Block the first POST /s and report the raw pending value.
-   [FA] پیش از اولین ‎POST /s‎ متوقف کن و مقدار خام صف را گزارش بده. */
 function pvalidate(ids){return ids.map(id=>{
  const m=pmeta(id),raw=PEND[id],n=Number(raw);
  if(!m)return null;
  if(!Number.isFinite(n)||n<m.lo||n>m.hi)
-  return m.name+'؛ مقدار واردشده: '+String(raw)+'؛ بازهٔ مجاز: '+prange(m)+'؛ برد این مقدار خارج از بازه را نمی‌پذیرد و روی برد نمی‌نشیند (ممکن است آن را clamp کند یا اصلاً اعمال نکند).';
+  return m.name+'؛ مقدار واردشده: '+String(raw)+'؛ بازهٔ مجاز: '+prange(m)+'؛ مقدار خارج از بازه است.';
  return null;}).filter(Boolean);}
-/* نگهبان سخت چشمک سبز: خاموشیِ شناسهٔ ۶۷ نباید از دورهٔ شناسهٔ ۶۶ بزرگ‌تر
-   شود، وگرنه سبز روی برد ثابت می‌ماند؛ پنل چنین ترکیبی را نمی‌فرستد. فقط
-   وقتی یکی از این دو در صف است چک می‌شود تا ترکیب قدیمیِ برد قفل نکند. */
 function pgreenguard(ids){
  if(!ids.some(id=>+id===66||+id===67))return null;
  const a=ap();
  if(a.u67>a.u66)
   return 'حداقل خاموشی سبز '+a.u67+' میلی‌ثانیه از دورهٔ چشمک سبز ('+a.u66+' میلی‌ثانیه) بزرگ‌تر است؛ یا خاموشی را کم کنید یا دوره را زیاد کنید.';
  return null;}
-/* کلید ‎Ctrl+Enter (‎روی ‎Mac: Cmd+Enter)‎ همان دکمهٔ ارسال همهٔ تغییرات را اجرا می‌کند؛ کنترل‌های sendall همچنان اعمال می‌شوند. */
 document.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key==='Enter'&&!ev.altKey){ev.preventDefault();sendall();}});
-async function sendall(){
- if(W.run||W.opening||CAL_BUSY){stxt('sbst','⛔ یک تراکنش کالیبراسیون یا جدول در جریان است؛ ارسال عمومی فعلاً متوقف شد.');return;}
+async function sendall(only=null){
+ if(W.run||W.opening||CAL_BUSY){stxt('sbst','⛔ عملیات دیگری در جریان است؛ پس از پایان دوباره بفرستید.');return;}
  if(!Object.keys(PEND).length)return;
- const queued=Object.keys(PEND);
+ const queued=Object.keys(PEND).filter(id=>!Array.isArray(only)||only.includes(id));
+ if(!queued.length)return;
  const rangeErrors=pvalidate(queued);
  if(rangeErrors.length){
   const head='⛔ ارسال متوقف شد — مقدار خارج از بازهٔ مجاز است';
-  const body='هیچ POST /s برای این دسته ارسال نشد. مقدارهای زیر را اصلاح کنید؛ سپس همین دکمهٔ ارسال سراسری را بزنید.'+
-   sdlgl(rangeErrors)+'<br>در صف: '+esc(pnames(queued))+'<br>تا اصلاح همهٔ موارد، کل صف دست‌نخورده می‌ماند و چیزی خودکار روی برد نوشته نمی‌شود.';
+  const body='چیزی ارسال نشد؛ موارد زیر را اصلاح و دوباره ارسال کنید.'+
+   sdlgl(rangeErrors)+'<br>در صف: '+esc(pnames(queued))+'<br>کل صف محفوظ است؛ ارسال خودکار نداریم.';
   stxt('sbst',head+' · '+rangeErrors.length+' مورد نیاز به اصلاح دارد');
   sdlg('bad',head,body,0);return;
  }
@@ -1327,27 +1316,22 @@ async function sendall(){
  if(greenError){
   const head='⛔ ارسال متوقف شد — ترکیب چشمک سبز نامعتبر است';
   stxt('sbst',head);
-  sdlg('bad',head,'هیچ درخواستی به برد ارسال نشد؛ مورد زیر را اصلاح و دوباره ارسال کنید.'+sdlgl([greenError])+'<br>در صف: '+esc(pnames(queued))+'<br>کل صف دست‌نخورده ماند.',0);return;
+  sdlg('bad',head,'چیزی ارسال نشد؛ مورد زیر را اصلاح کنید.'+sdlgl([greenError])+'<br>در صف: '+esc(pnames(queued))+'<br>کل صف دست‌نخورده ماند.',0);return;
  }
- /* v1.56: رابطه‌های مشترک فقط توصیه‌اند؛ هیچ repair پیش از POST انجام نمی‌شود.
-    مقدار ارسال‌شده همان PEND است و ‎setter/readback‎ برد مرجع نهایی است. */
  const v=rsnap(),fixed=fixrules(v).filter(f=>rknown(f[0])),fixtxt=[];
  fixed.forEach(f=>{const id=f[0];qput(id,v[id]);const e=$('q'+id);if(e)e.value=v[id];
   fixtxt.push(pname(id)+': '+f[1]+'→'+f[2]);});
- const batch={...PEND},ids=Object.keys(batch);
+ const batch=Object.fromEntries(queued.map(id=>[id,PEND[id]])),ids=Object.keys(batch);
  const sent={};let ok=0;
  const seqBefore=(D&&Number.isFinite(+D.seq))?+D.seq:null;
  CAL_BUSY=true;lupd();try{
  for(const [i,id] of ids.entries()){const v=batch[id];
-  stxt('sbst','… در حال ارسال: '+pname(id)+(i?' · منتظر بازخورد: '+pnames(Object.keys(sent)):'')+(i+1<ids.length?' · نوبت بعد: '+pnames(ids.slice(i+1)):''));
-  try{const r=await fetch('/s?id='+id+'&v='+v,{method:'POST'});if(r.ok){ok++;sent[id]=v;}}catch(e){}
+  stxt('sbst','… '+(i+1)+' از '+ids.length+' — '+pname(id)+(i+1<ids.length?' · بعدی: '+pname(ids[i+1]):''));
+  const c=new AbortController(),timer=setTimeout(()=>c.abort(),5000);
+  try{const r=await fetch('/s?id='+id+'&v='+v,{method:'POST',signal:c.signal});if(r.ok){ok++;sent[id]=v;}}catch(e){}finally{clearTimeout(timer);}
   await sl(60);}
  if(ok===0){sendresult(batch,sent,false,fixtxt);return;}
- /* [EN] Do not inspect the old telemetry frame: wait for a newer seq so a
-    multi-parameter batch is judged against one real board echo.
-    [FA] فریم قدیمی را بررسی نکن؛ تا seq تازه صبر کن تا کل دسته با یک echo
-    واقعی برد سنجیده شود. */
- stxt('sbst','… منتظر تأیید برد: '+pnames(Object.keys(sent))+(ok<ids.length?' · ارسال تأییدنشده: '+pnames(ids.filter(id=>!(id in sent))):''));
+ stxt('sbst','… منتظر تأیید برد: '+ok+' متغیر');
  let fresh=false;
  for(let k=0;k<25;k++){await sl(200);if(D&&D.p&&(seqBefore==null||+D.seq!==seqBefore)){fresh=true;break;}}
  if(!fresh&&seqBefore!==null){sendresult(batch,sent,false,fixtxt);return;}
@@ -1358,8 +1342,7 @@ async function sendall(){
   if(back==null){bad.push(report);sentReport.push(report);continue;}
   if(+back!==+sent[id])bad.push(report);
   sentReport.push(report);
-  /* [EN] An old acknowledgement cannot consume a newer unsent edit. */
-  if(back!=null&&(!(id in PEND)||PEND[id]===sent[id]))pclr(id,+back);}
+  if(back!=null&&+back===+sent[id]&&(!(id in PEND)||PEND[id]===sent[id]))pclr(id,+back);}
  pbar();
  if(typeof afresh==='function')afresh();if(typeof sall==='function')sall();if(typeof qgraph==='function'){qgraph();}
  sendresult(batch,sent,true,fixtxt,sentReport,bad);
@@ -1604,14 +1587,8 @@ function qchk(){const w=[],a=qv(20).v,e=qv(21).v,o=qv(22).v,f=qv(23).v,r=qv(24).
  if(bad(im,100,2950))w.push({ids:[25],msg:'جریان Bulk باید ۱۰۰..۲۹۵۰ باشد (۵۰ کمتر از سقف Hard fault)'});
  if(bad(tp,10,Math.min(1475,im)))w.push({ids:[26,25],msg:'Taper باید ۱۰..Bulk max باشد (≤ '+Math.min(1475,im)+')'});
  return w.map(x=>Object.assign({advisory:x.ids.length>1},x));}
-/* ===== v1.25 (دستور کاربر ۲۰۲۶-۰۹-۲۹): در «!» هر بخش، خودِ پارامترها هم
-   توضیح داده شوند — هرکدام چیست و چه کار می‌کند.
-   یک جدول و یک پاس، نه ۸ بلوک HTML دستی: بلوک‌های دستی همان چیزی‌اند که در این
-   پروژه بارها کهنه شده‌اند، پس متن از یک جا می‌آید و دکمه‌ها فقط شناسه‌هایشان را
-   با ‎data-p‎ اعلام می‌کنند.
-   v1.25: explain each PARAMETER inside its section's "!" bubble. One table and
-   one pass rather than eight hand-written HTML blobs - hand-written copies are
-   exactly what has gone stale here before. */
+
+
 const PX={
  9:['بازده کانال ۱','بازده مبدل بر حسب پرمیل برای تخمین جریان ورودی از توان باتری؛ صفر یعنی بدون تصحیح.'],
  10:['بازده کانال ۲','همان محاسبه برای کانال دوم؛ فقط روی عدد تخمینی جریان ورودی اثر دارد، نه روی شارژ.'],
@@ -2772,12 +2749,9 @@ function sall(){
    مقدار را پاک یا وتو نمی‌کنند. */
 for(const id of AIDS){const e=$('q'+id);if(!e||id===70)continue;e.onchange=()=>{const v=parseInt(e.value,10);if(isNaN(v))return;
  qput(id,v);};e.oninput=()=>{if(id>=83)pchk();else afresh();if(typeof qgraph==='function'){qgraph();}};}
-/* [EN] Settings backup and restore schema. [FA] شمای پشتیبان و بازگردانی تنظیمات. */
+/* [EN] Settings backup schema. */
 const XIDS=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,20,21,22,23,24,25,26];AIDS.forEach(id=>{if(id!==70&&id!==72&&id!==73&&id!==76)XIDS.push(id);});
-/* [EN] Bench sample files retain their build stamp for traceability; settings
-   backups below deliberately do not use it as a compatibility decision.
-   [FA] فایل نمونه‌های بنچ برای ردیابی مهر بیلد را نگه می‌دارند؛ پشتیبان تنظیمات
-   در ادامه عمداً از آن برای تصمیم سازگاری استفاده نمی‌کند. */
+/* [EN] Sample build stamps trace origin, not settings compatibility. */
 const xbuild=()=>{const e=$('bs');return e?e.textContent.replace('build ','').trim():'?';};
 
 function xlabel(id){
@@ -2785,15 +2759,7 @@ function xlabel(id){
  if(!l)return '';
  return Array.from(l.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).filter(Boolean).join(' ');
 }
-/* [EN] Some signed calibration offsets and enable bits are intentionally
-   rendered by a specialised control rather than a q-input, so their limits
-   cannot be read from the DOM. Keep this small authoritative bridge beside
-   the identity builder; without it a changed offset range would be invisible
-   during restore.
-   [FA] چند آفست کالیبراسیون علامت‌دار و بیت فعال‌سازی عمداً با کنترل تخصصی
-   رسم می‌شوند نه ‎q-input‎، پس محدوده‌شان از DOM خوانده نمی‌شود. این پل کوچک
-   کنار سازندهٔ شناسنامه نگه داشته می‌شود تا تغییر محدودهٔ آفست در بازگردانی
-   نامرئی نماند. */
+/* [EN] Bounds for supported settings without standard DOM controls. */
 const XBOUND={4:[-5000,5000,1,'mV','signed'],5:[-5000,5000,1,'mV','signed'],
  6:[-5000,5000,1,'mV','signed'],11:[0,1,1,'','boolean'],12:[0,1,1,'','boolean'],
  117:[0,1,1,'','boolean'],127:[0,1,1,'','boolean']};
@@ -2827,17 +2793,75 @@ function xdiff(schema){
 function xnumber(v){return typeof v==='number'&&Number.isFinite(v);}
 function xpending(){const out={};for(const id in PEND)if(xnumber(PEND[id]))out[id]=PEND[id];return out;}
 function xsamples(raw){return Array.isArray(raw)?raw.map(calnorm).filter(Boolean):[];}
-function xlutpack(r){const src=r&&r.ready?r:null;if(!src||!Array.isArray(src.T)||src.T.length!==2)return null;const T=src.T.map(t=>({X:t.X.slice(),Y:t.Y.slice()}));if(T.some(t=>t.X.length!==t.Y.length))return null;return {ready:1,T:T};}
-async function xexp(){const x=$('xst');if(!D||!D.p){if(x)x.textContent='هنوز داده‌ای از برد نرسیده';return;}
-let lut=xlutpack(typeof LUT_LAST_AFTER!=='undefined'&&LUT_LAST_AFTER)||xlutpack(typeof LAT!=='undefined'&&LAT)||xlutpack(typeof LBT!=='undefined'&&LBT);
- if(!lut&&D.on==1&&!CAL_BUSY&&!(typeof W!='undefined'&&W.run)&&typeof lread==='function'){if(x)x.textContent='… جدول LUT فعلی برای پشتیبان خوانده می‌شود';try{lut=xlutpack(await lread());}catch(e){lut=null;}}
- const o={app:'ChangeOver-settings',v:4,ids:XIDS.length,saved:new Date().toISOString(),schema:xschema(),params:{},pending:xpending(),benchSamples:xsamples(typeof CALS!=='undefined'?CALS:[]),benchView:calview(),lut:lut,lutRole:'audit-only'};
- if(!o.benchView){if(x)x.textContent='⚠ انتخاب نقطه‌ها معتبر نیست؛ فایل ساخته نشد.';return;}
- XIDS.forEach(id=>{o.params[id]=D.p[id];});
- if(!await filesave('changeover-settings-'+o.saved.slice(0,10)+'.json',JSON.stringify(o,null,1),'application/json'))return false;
- if(x)x.textContent='⬇ پشتیبان '+XIDS.filter(id=>o.params[id]!=null).length+'/'+Object.keys(o.pending).length+' pending/'+o.benchSamples.length+' نمونه · '+(lut?'جدول فقط سندِ بازبینی است؛ بازیابی مستقیم ندارد':'بدون سند جدول');return true;}
-/* [EN] Clamp one imported number to that parameter's own range.
-   [FA] محدودکردن یک عدد واردشده به بازهٔ خود همان پارامتر. */
+/* [EN] Browser-side ZIP STORE; no library, temporary flash file or restore commands. */
+function xutf(s){return Uint8Array.from(unescape(encodeURIComponent(s)),c=>c.charCodeAt(0));}
+function xzip(files){
+ const parts=[],central=[];let offset=0,size=0;
+ const head=n=>new Uint8Array(n),put=(b,p,v,n=4)=>{for(let i=0;i<n;i++)b[p+i]=(v>>>i*8)&255;};
+ for(const f of files){const name=xutf(f.name),data=xutf(f.text),crc=lcrc(data),h=head(30),c=head(46);
+ put(h,0,0x04034b50);put(h,4,20,2);put(h,6,2048,2);put(h,12,33,2);put(h,14,crc);put(h,18,data.length);put(h,22,data.length);put(h,26,name.length,2);
+ put(c,0,0x02014b50);put(c,4,20,2);put(c,6,20,2);put(c,8,2048,2);put(c,14,33,2);put(c,16,crc);put(c,20,data.length);put(c,24,data.length);put(c,28,name.length,2);put(c,42,offset);
+ parts.push(h,name,data);central.push(c,name);offset+=h.length+name.length+data.length;size+=c.length+name.length;
+ }
+ const end=head(22);put(end,0,0x06054b50);put(end,8,files.length,2);put(end,10,files.length,2);put(end,12,size);put(end,16,offset);
+ const out=head(offset+size+22);let p=0;for(const b of [...parts,...central,end]){out.set(b,p);p+=b.length;}return out;
+}
+/* [EN] Timeout covers response body consumption, unlike the shared history helper. */
+async function xread(url,json=false,method='GET'){
+ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),5000);
+ try{const r=await fetch(url,{method,cache:'no-store',signal:ac.signal});if(!r.ok)throw Error(url+' · '+r.status);
+ const text=await r.text(),src=r.headers&&r.headers.get('X-Log-Fs');
+ if(src&&src!=='1')throw Error(url+' · حافظهٔ تاریخچه سالم نیست');
+ return json?JSON.parse(text):text;
+ }finally{clearTimeout(tm);}
+}
+let XBACKUP=false;
+async function xexp(safety=false){
+ const x=$('xst');if(XBACKUP||W.run||W.opening||(CAL_BUSY&&!safety))return false;
+ if(!D||!D.p){if(x)x.textContent='هنوز داده‌ای از برد نرسیده';return false;}
+ const own=!CAL_BUSY;XBACKUP=true;CAL_BUSY=true;lupd();let complete=false;
+ try{
+ const saved=new Date().toISOString(),tag=evtDaySh(evtToday()).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c))+'_'+saved.slice(11,19).replace(/:/g,'');
+ const settings={app:'ChangeOver-settings',v:5,saved,schema:xschema(),params:{},pending:xpending()};XIDS.forEach(id=>settings.params[id]=D.p[id]??null);
+ const samples={app:'ChangeOver-bench-samples',v:2,saved,build:xbuild(),view:calview(),samples:xsamples(CALS)};
+ if(!samples.view||samples.samples.length!==CALS.length)throw Error('نمونه‌ها یا انتخاب نقطه‌ها معتبر نیستند');
+ const copy=o=>JSON.parse(JSON.stringify(o)),state=copy({telemetry:D,benchRows:W.K||[],controls:[...document.querySelectorAll('input,select')].filter(e=>e.id&&e.type!=='file').map(e=>({id:e.id,value:e.value,checked:e.checked}))});
+ const tables=[calbuild(1),calbuild(2)],cached=copy({before:LBT,after:LAT,lastBefore:LUT_LAST_BEFORE,lastAfter:LUT_LAST_AFTER,proposal:LUT_LAST_PROPOSAL,pending:LUT_PENDING});
+ let code='';if(CALR.length){calcode();code=$('calcd').value;}
+ const files=[],errors=[],absent=[],add=(folder,prefix,text)=>files.push({name:folder+'/'+prefix.replace(/(\.[^.]+)$/,'_'+tag+'$1'),text:typeof text==='string'?text:JSON.stringify(text,null,1)});
+ add('restore','settings.json',settings);add('restore','samples.json',samples);add('archive','session.json',state);add('archive','tables_cached.json',cached);
+ const csv=T=>'battery,counts,current_mA\n'+T.map((t,n)=>t.X.map((v,i)=>[n+1,v,t.Y[i]].join(',')).join('\n')).filter(Boolean).join('\n')+'\n';
+ if(samples.samples.length){add('archive','tables_generated.json',tables);add('archive','tables_generated.csv',csv(tables));if(code)add('archive','tables_generated.h',code);
+ tables.forEach((t,i)=>{if(t.bad)(calsel(i+1).length?errors:absent).push('جدول محاسبه‌شدهٔ باتری '+(i+1)+': '+t.bad);});if(!code)absent.push('خروجی کد آماده نیست؛ نمونه‌ها برای محاسبهٔ بعدی محفوظ‌اند');
+ }else absent.push('نمونه و جدول محاسبه‌شده‌ای در این مرورگر نیست');
+ if(XIDS.some(id=>settings.params[id]===null))errors.push('بعضی تنظیم‌ها هنوز از برد خوانده نشده‌اند');
+ if(D.on!==1)errors.push('برد آفلاین است؛ تنظیمات از آخرین گزارش‌اند');
+ const ok=await filesave('changeover-package-'+tag+'.zip',async()=>{
+ if(x)x.textContent='در حال جمع‌آوری فایل‌های بسته…';
+ const collect=async(label,fn)=>{try{await fn();}catch(e){errors.push(label+': '+String(e.message||e));}};
+ await collect('جدول برد',async()=>{
+ if(state.telemetry.on!==1)throw Error('برد آفلاین است؛ فقط جدول‌های قبلاً خوانده‌شده در آرشیو هستند');
+ const q=await xread('/lut/read',true,'POST');if(q.ok!==1)throw Error('درخواست بازخوانی پذیرفته نشد');
+ for(let i=0;i<30;i++){await sl(150);const j=await xread('/lut',true);if(j.read&&j.read.error)throw Error('بازخوانی ناقص');if(j.read&&j.read.ready===1){const r=j.read;if([1,2].some(n=>!Array.isArray(r['r'+n])||r['r'+n].length!==r['n'+n]||r['n'+n]>24||r['n'+n]===1||r['r'+n].some(q=>!Array.isArray(q)||q.length!==2||q.some(v=>!Number.isInteger(v)||v<0||v>4294967295))))throw Error('ساختار جدول نامعتبر');const t=ldecode(j);add('archive','tables_board.json',j.read);add('archive','tables_board.csv',csv(t.T));return;}}
+ throw Error('مهلت بازخوانی تمام شد');});
+ await collect('بنچ',async()=>{const j=await xread('/benchlog?i=1',true);if(j.fs!==1)throw Error('حافظه در دسترس نیست');add('archive','bench_info.json',j);if(j.size===0)absent.push('لاگ بنچ خالی است؛ فایل آن فقط سرستون دارد');const t=await xread('/benchlog');if(!t.startsWith('# cols:'))throw Error('قالب بنچ نامعتبر');add('archive','bench.csv',t);});
+ await collect('سهم حافظه',async()=>{const j=await xread('/evt/pct',true);if(!Number.isInteger(j.p)||j.p<40||j.p>100)throw Error('پاسخ نامعتبر');add('archive','history_share.json',j);});
+ await collect('تاریخچه',async()=>{const text=await xread('/evt/days'),days=text.trim()?text.trim().split(/\s+/):[];
+ if(days.length>32||days.some(d=>!/^\d{8}$/.test(d))||new Set(days).size!==days.length)throw Error('فهرست روزها نامعتبر است');
+ if(!days.length)absent.push('فایل تاریخچهٔ روزانه‌ای موجود نیست');
+ for(const d of days)await collect('روز '+d,async()=>{const t=await xread('/evt/dl?day='+d);if(!t.startsWith('# epoch,'))throw Error('قالب تاریخچه نامعتبر');add('archive','history_'+d+'.csv',t);if(/^# WARNING:/m.test(t))throw Error('دانلود هشدار خرابی یا خواندن ناقص دارد');});});
+ await collect('آخرین ردیف‌ها',async()=>{const t=await xread('/evt');if(!t.trim())absent.push('آخرین ردیف‌های تاریخچه موجود نیست');add('archive','history_tail.txt',t);});
+ complete=!errors.length;
+ const notice=[!complete?'بسته ناقص است:\nخطاهای خواندن یا دادهٔ نامعتبر:\n'+errors.join('\n'):'',absent.length?'اطلاعات ناموجود یا خالی:\n'+absent.join('\n'):''].filter(Boolean).join('\n\n');
+ if(notice&&!await pmConfirm(notice+'\n\n'+(!complete?'فایل‌های در دسترس با برچسب ناقص ذخیره شوند؟':'بقیهٔ اطلاعات ذخیره شوند؟')))throw Error('ذخیرهٔ بسته لغو شد');
+ const manifest={app:'ChangeOver-package',v:1,saved,finished:new Date().toISOString(),build:xbuild(),complete,errors,absent,unknownSettings:XIDS.filter(id=>settings.params[id]===null),files:files.map(f=>({path:f.name,bytes:xutf(f.text).length,crc32:lcrc(xutf(f.text)).toString(16).padStart(8,'0')}))};
+ files.push({name:'manifest.json',text:JSON.stringify(manifest,null,1)});return xzip(files);
+ },'application/zip');
+ if(x)x.textContent=ok?(complete?'بسته برای دانلود آماده شد.':'بستهٔ ناقص برای دانلود آماده شد؛ جزئیات در manifest.json است.'):'بسته ذخیره نشد.';
+ return !!ok&&(!safety||complete);
+ }catch(e){if(x)x.textContent='بسته ساخته نشد: '+String(e.message||e);return false;}
+ finally{XBACKUP=false;if(own)CAL_BUSY=false;lupd();}
+}
 function xclamp(id,n){const e=$('q'+id);
  if(e){const lo=+e.min,hi=+e.max;
   if(e.min!==''&&Number.isFinite(lo))n=Math.max(lo,n);
@@ -2850,43 +2874,39 @@ async function ximp(f){const x=$('xst');let o;try{o=JSON.parse(await f.text());}
  if(!o||o.app!=='ChangeOver-settings'){if(x)x.textContent='⚠ این فایل پشتیبان پنل ChangeOver نیست';return;}
  if(CAL_BUSY||(typeof W!=='undefined'&&W&&(W.run||W.opening))){if(x)x.textContent='⛔ داده‌برداری بنچ در جریان است؛ اول آن را تمام کنید.';return;}
  const ps=o.params===undefined?{}:o.params;
- if(!ps||typeof ps!=='object'||Array.isArray(ps)||(o.pending!==undefined&&(!o.pending||typeof o.pending!=='object'||Array.isArray(o.pending)))){if(x)x.textContent='⚠ ساختار تنظیمات فایل معتبر نیست؛ چیزی تغییر نکرد.';return;}
+ if(!ps||typeof ps!=='object'||Array.isArray(ps)||(o.pending!==undefined&&(!o.pending||typeof o.pending!=='object'||Array.isArray(o.pending)))){if(x)x.textContent='⚠ ساختار فایل نامعتبر است؛ تغییری نکرد.';return;}
  const fileSamples=xsamples(o.benchSamples),fileView=calview(o.benchView,fileSamples);
- if(!fileView||(o.benchSamples!==undefined&&(!Array.isArray(o.benchSamples)||fileSamples.length!==o.benchSamples.length))){if(x)x.textContent='⚠ نمونه یا انتخاب نقطه‌های فایل نامعتبر است؛ چیزی تغییر نکرد.';return;}
+ if(!fileView||(o.benchSamples!==undefined&&(!Array.isArray(o.benchSamples)||fileSamples.length!==o.benchSamples.length))){if(x)x.textContent='⚠ نمونه‌های فایل نامعتبرند؛ تغییری نکرد.';return;}
  const rawPending=o.pending&&typeof o.pending==='object'?o.pending:{};
  const pendingKeys=Object.keys(rawPending),validPending=pendingKeys.filter(k=>/^(0|[1-9][0-9]*)$/.test(k)&&XIDS.includes(+k)&&xnumber(rawPending[k]));
- /* --- شناسنامهٔ واقعی پارامترها: اختلاف دقیق را گزارش کن --- */
  const warn=[];
  const schemaWarnings=Array.isArray(o.schema)?xdiff(o.schema):[];
- if(!o.v||o.v<3||!Array.isArray(o.schema))warn.push('این فایل قدیمی است و شمای نام/واحد/محدودهٔ پارامترها را ندارد؛ مقدارها فقط با شناسه خوانده می‌شوند');
+ if(!o.v||o.v<3||!Array.isArray(o.schema))warn.push('فایل قدیمی است؛ مشخصات ندارد و با شناسه خوانده می‌شود.');
  if(schemaWarnings.length){
   const shown=schemaWarnings.slice(0,12);
-  warn.push('مشخصات پارامترها با پنل فعلی یکسان نیست:\n'+shown.join('\n')+
+  warn.push('مشخصات با پنل فعلی متفاوت است:\n'+shown.join('\n')+
     (schemaWarnings.length>shown.length?'\n… و '+(schemaWarnings.length-shown.length)+' تغییر دیگر':'') );
  }
  const outs=Object.keys(ps).filter(k=>!XIDS.includes(+k));
- if(outs.length)warn.push(outs.length+' پارامتر/شناسه در این پنل پشتیبانی نمی‌شود و نادیده گرفته می‌شود: '+outs.join('، '));
+ if(outs.length)warn.push(outs.length+' پارامتر پشتیبانی نمی‌شود: '+outs.join('، '));
  const pout=pendingKeys.filter(k=>!XIDS.includes(+k));
  if(pout.length)warn.push(pout.length+' pending با شناسهٔ نامعتبر نادیده گرفته شد: '+pout.join('، '));
- if(o.lut!=null)warn.push('جدول آمادهٔ داخل فایل فقط سند است و بازیابی نمی‌شود؛ جدول را از نمونه‌ها بسازید.');
- if(Object.keys(ps).some(k=>!xnumber(ps[k]))||pendingKeys.some(k=>!xnumber(rawPending[k])))warn.push('مقدار خالی یا غیرعددی به‌عنوان صفر بازیابی نمی‌شود.');
+ if(o.lut!=null)warn.push('جدول فقط سند است؛ از نمونه‌ها دوباره بسازید.');
+ if(Object.keys(ps).some(k=>!xnumber(ps[k]))||pendingKeys.some(k=>!xnumber(rawPending[k])))warn.push('مقدار غیرعددی بازیابی نمی‌شود.');
  let jobs=XIDS.filter(id=>xnumber(ps[id])).map(id=>[id,xclamp(id,Math.round(+ps[id]))]);
  validPending.forEach(k=>{const id=+k,val=xclamp(id,Math.round(+rawPending[k])),found=jobs.find(j=>j[0]===id);if(found)found[1]=val;else jobs.push([id,val]);});
  if(!jobs.length&&!Array.isArray(o.benchSamples)){if(x)x.textContent=o.lut!=null?'⚠ فایل فقط جدول آماده دارد؛ بازیابی مستقیم آن حذف شده است.':'⚠ مقدار یا نمونهٔ قابل بازیابی در فایل نیست';return;}
  const outr=jobs.filter(j=>{const source=xnumber(rawPending[j[0]])?rawPending[j[0]]:ps[j[0]];return Math.round(+source)!==j[1];});
- /* --- همان قوانین مشترک کلید ارسال (v1.56) روی مقادیر فایل --- */
  const v=rsnap();jobs.forEach(j=>{if(j[0] in v)v[j[0]]=j[1];});
  const fixed=fixrules(v);
  jobs=jobs.map(j=>[j[0],(j[0] in v)?v[j[0]]:j[1]]);
- const msg=jobs.length+' مقدار از فایل روی پنل مرحله‌بندی شود؟'+
+ const msg=jobs.length+' مقدار از فایل روی پنل آماده شود؟'+
   (validPending.length?'\n\n'+validPending.length+' pending بازیابی می‌شود.':'')+
   (fileSamples.length?'\n\n'+fileSamples.length+' نمونه در پنل ذخیره می‌شود.':'')+
   (warn.length?'\n\n⚠ '+warn.join('\n⚠ '):'')+
   (outr.length?'\n\n'+outr.length+' عدد به بازهٔ مجاز خودش محدود شد.':'')+
-  (fixed.length?'\n\n'+fixed.length+' عدد برای سازگاری با بقیه جور شد: '+fixed.map(z=>z[0]+': '+z[1]+'→'+z[2]).join(' · '):'');
- if(!await pmConfirm(msg.replace('روی برد نوشته شود؟','روی پنل آماده شود؟'))){if(x)x.textContent='بازخوانی لغو شد';return;}
- /* [EN] Stage locally; sendall is the only board-write path.
-    [FA] فقط در صف محلی بگذار؛ تنها sendall روی برد می‌نویسد. */
+  (fixed.length?'\n\n'+fixed.length+' عدد هماهنگ شد: '+fixed.map(z=>z[0]+': '+z[1]+'→'+z[2]).join(' · '):'');
+ if(!await pmConfirm(msg)){if(x)x.textContent='بازخوانی لغو شد';return;}
  if(CAL_BUSY||W.run||W.opening)return;
  const staged=jobs.filter(j=>!(D&&D.p&&D.p[j[0]]!=null&&+D.p[j[0]]===+j[1]));
  jobs.forEach(j=>{
@@ -2901,20 +2921,16 @@ async function ximp(f){const x=$('xst');let o;try{o=JSON.parse(await f.text());}
  if(x){
   const same=jobs.length-staged.length;
   const extra=(validPending.length?' pendingها بازیابی شدند.':'')+
-   (Array.isArray(o.benchSamples)?' '+fileSamples.length+' نمونه بازیابی شد.':'')+(o.lut!=null?' جدول آماده بازیابی نشد؛ فقط نمونه‌ها مبنای ساخت جدول‌اند.':'');
+   (Array.isArray(o.benchSamples)?' '+fileSamples.length+' نمونه بازیابی شد.':'')+(o.lut!=null?' جدول آماده بازیابی نشد؛ از نمونه‌ها بسازید.':'');
   x.textContent=staged.length?
-   '✅ '+staged.length+' تغییر روی پنل آماده شد؛ زردها هنوز روی برد نیستند؛ «ارسال همه» را بزنید.'+
+   '✅ '+staged.length+' تنظیم روی پنل آماده شد؛ هنوز به برد ارسال نشده. برای اعمال، «ارسال همه» را بزنید.'+
    (same?' '+same+' مقدار از قبل یکسان بود.':'')+extra:
-   'ℹ مقدار جدیدی برای ارسال نیست.'+extra;
+   'مقدارهای فایل با آخرین گزارش برد برابرند؛ ارسال تازه لازم نیست.'+extra;
  }
  const xi=$('xim');if(xi)xi.value='';}
 $('xim').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)ximp(f);};
-/* v1.27: سلامت لینک. تا پیش از این، اگر STM32 و ESP ناهماهنگ فلش می‌شدند پنل
-   فقط خالی می‌ماند و هیچ توضیحی نبود — همان حالتی که عیناً شبیه کابل قطع است.
-   حالا بایت نسخه در فریم هست و گیرنده ناهم‌نسخگی را می‌شمارد، پس می‌شود صریح گفت
-   چه اتفاقی افتاده. خطاهای CRC هم نمایش داده می‌شوند تا هارنس نویزی دیده شود.
-   v1.27: link health. A version-mismatched flash used to show an empty panel
-   with no explanation - identical in appearance to an unplugged cable. */
+
+
 let LINK_WARN_KEY='';
 let LINK_WARN_DISMISS='';
 function lnkDismiss(){const e=$('lnkw');if(!e)return;LINK_WARN_DISMISS=LINK_WARN_KEY;e.className='wbx';e.innerHTML='';}
@@ -3310,8 +3326,10 @@ function calpush(m,v,act,sc,duty,replace){
  const sample={sc:sc,d:duty,use:1,r1:m.a(0),r2:m.a(7),
   b1:act.includes(1)?v.b1:null,b2:act.includes(2)?v.b2:null,
   ts:Date.now()};
- const i=Number.isInteger(replace)&&replace>=0&&replace<CALS.length?replace:CALS.length;
- CALS[i]=sample;calinvalidate();calsave();caln();calsmp();calchk();return i;}
+ const i=Number.isInteger(replace)&&replace>=0&&replace<CALS.length?replace:CALS.length,old=CALS[i];
+ CALS[i]=sample;
+ [1,2].forEach(n=>{const r=n===1?'r1':'r2',touched=[old,sample].filter(z=>z&&calowns(z,n)&&Number.isFinite(z[r])).map(z=>Math.round(z[r]));CALCUT[n-1]=CALCUT[n-1].filter(c=>!touched.includes(c));});
+ calprune();calinvalidate(true);calsave();caln();calsmp();calchk();return i;}
 async function calclr(){if(CAL_BUSY||W.run||W.opening)return;if(!(await pmConfirm('همهٔ نمونه‌های جمع‌شده پاک شوند؟'))||CAL_BUSY||W.run||W.opening)return;CALS=[];calinvalidate();calsave();caln();calsmp();
  stxt('calst','نمونه‌ها پاک شدند.');}
 function caln(){stxt('caln',String(CALS.length));}
@@ -3351,7 +3369,7 @@ function calview(v,S=CALS){
  if(!Array.isArray(cuts)||cuts.length!==2||cuts.some(a=>!Array.isArray(a)||a.length>4096))return null;
  if(sc!==null&&(!Array.isArray(sc)||sc.length>3||sc.some(k=>typeof k!=='string'||!Object.keys(WSC).includes(k))))return null;
  for(let k=0;k<2;k++)for(const c of cuts[k]){
-  const owns=z=>!z.sc||WSC[z.sc].includes(k+1),matches=z=>owns(z)&&Number.isFinite(z[k?'r2':'r1'])&&Math.round(z[k?'r2':'r1'])===c;
+  const matches=z=>calowns(z,k+1)&&Number.isFinite(z[k?'r2':'r1'])&&Math.round(z[k?'r2':'r1'])===c;
   if(!Number.isInteger(c)||c<0||c>4095||!S.some(matches)||S.some(z=>z.use!==0&&matches(z)&&z.d===0))return null;
  }
  return {cuts:cuts.map(a=>[...new Set(a)]),scenarios:sc&&sc.slice()};
@@ -3458,7 +3476,7 @@ function calsync(){
  document.querySelectorAll('#calsl [data-csample]').forEach((row,i)=>{row.dataset.csample=i;row.children[1].textContent=i+1;const box=row.querySelector('input');box.id='calu'+i;box.checked=CALS[i].use!==0;box.setAttribute('aria-label','استفاده از نمونهٔ '+(i+1));});
  calallSync();
 }
-function calchanged(){calinvalidate(true);calsave();calsync();if(CAL_AUTO)calrun();else calchk();}
+function calchanged(){calprune();calinvalidate(true);calsave();calsync();if(CAL_AUTO)calrun();else calchk();}
 function calrow(event,row){if(event.target.closest('input,button,a,label'))return;const i=+row.dataset.csample;if(CALS[i])caluse(i,CALS[i].use===0);}
 function caluse(i,on){if(CAL_BUSY||W.run||W.opening){calsync();return;}if(CALS[i]){CALS[i].use=on?1:0;calchanged();}}
 function calpick(on){if(CAL_BUSY||W.run||W.opening){calsync();return;}CALS.forEach(z=>z.use=on?1:0);calchanged();}
@@ -3469,7 +3487,13 @@ function caldelete(i){
  (W.K||[]).forEach(k=>{if(k.savedSample===sample){delete k.savedSample;delete k.sample;}else if(k.savedSample)k.sample=CALS.indexOf(k.savedSample);});
  caln();calchanged();
 }
-function calsel(n){return CALS.filter(z=>z.use!==0&&(n==null||z.sc==null||WSC[z.sc]==null||WSC[z.sc].indexOf(n)>=0)&&(!n||!CALCUT[n-1].includes(Math.round(z[n===1?'r1':'r2']))));}
+/* ==================== Sample channel ownership ==================== */
+/* [EN] Return whether sample z owns channel n (1 or 2); legacy unscoped samples own both. */
+function calowns(z,n){return z.sc==null||WSC[z.sc]==null||WSC[z.sc].includes(n);}
+/* ==================== Point exclusion lifetime ==================== */
+/* [EN] Retain exclusions backed by source samples, except selected duty-zero groups. */
+function calprune(){CALCUT=CALCUT.map((a,k)=>a.filter(c=>{const r=k?'r2':'r1',S=CALS.filter(z=>calowns(z,k+1)&&Number.isFinite(z[r])&&Math.round(z[r])===c);return S.length&&!S.some(z=>z.use!==0&&z.d===0);}));}
+function calsel(n){return CALS.filter(z=>z.use!==0&&(n==null||calowns(z,n))&&(!n||!CALCUT[n-1].includes(Math.round(z[n===1?'r1':'r2']))));}
 
 function caltargets(){
  const keys=Object.keys(WSC),chosen=keys.filter(k=>{const e=$('wc'+k);return !e||e.checked;});
@@ -3616,7 +3640,7 @@ async function calexp(){if(!CALS.length){stxt('calst','نمونه‌ای برا�
 async function calimp(f){if(CAL_BUSY||W.run||W.opening)return;let o;try{o=JSON.parse(await f.text());}catch(e){stxt('calst','⚠ فایل JSON معتبر نیست');return;}
  if(!o||o.app!=='ChangeOver-bench-samples'||!Array.isArray(o.samples)||(o.v!==undefined&&![1,2].includes(o.v))||(o.v===2&&o.view===undefined)){stxt('calst','⚠ این فایل نمونه‌های بنچ نیست');return;}
  const add=o.samples.map(calnorm).filter(Boolean),bad=o.samples.length-add.length,view=calview(o.view,add);
- if(!view||(o.v===2&&bad)){stxt('calst','⚠ نمونه یا انتخاب نقطه‌های فایل نامعتبر است؛ چیزی تغییر نکرد.');return;}
+ if(!view||(o.v===2&&bad)){stxt('calst','⚠ نمونه‌های فایل نامعتبرند؛ تغییری نکرد.');return;}
  if(!add.length){stxt('calst','⚠ نمونهٔ معتبری در فایل نیست');return;}
  const mode=CALS.length?await pmSampleImport():'replace';if(!mode||CAL_BUSY||W.run||W.opening)return;
  const keep=mode==='append',combined=keep?CALS.concat(add):add;if(!calview(o.view,combined)){stxt('calst','⚠ انتخاب‌ها با نمونه‌های فعلی سازگار نیستند.');return;}
@@ -3639,7 +3663,7 @@ async function calmodalApply(){
  calmodalClose();
  CALP=jobs;CAL_BUSY=true;
  try{
-  const backedUp=await xexp();if(!backedUp){CALP=[];stxt('calst','اعمال لغو شد؛ فایل پشتیبان برای دانلود تأیید نشد.');return;}
+  const backedUp=await xexp(true);if(!backedUp){CALP=[];stxt('calst','اعمال لغو شد؛ فایل پشتیبان برای دانلود تأیید نشد.');return;}
 
   /* [EN] /s=200 only queues; setv() waits for matching board readback. */
   let ok=0,fail=0;
@@ -4240,16 +4264,8 @@ function evtCols(r){
         still drawn red.
    [FA] هر ردیف به یک خط فارسی و یک شدت تبدیل می‌شود: ۳ خطا، ۲ هشدار،
         ۱ برگشت به سلامتی، ۰ تغییر ساده. بالاترین شدت همان ردیف برنده است. */
-/*
- * [EN] v1.123 (user order: "replace every event state with one or two English
- *      words that mean the same thing"). The event column of the table is a tag
- *      list now, not a Persian sentence: one glance says WHAT happened, the
- *      columns next to it say HOW MUCH, and the severity - and with it the row
- *      colour - is unchanged from v1.95.
- * [FA] نسخهٔ ۱٫۱۲۳ (دستور کاربر): ستون «اتفاق» حالا فهرست تگ است، نه جملهٔ
- *      فارسی: یک نگاه می‌گوید چه شد و ستون‌های کنارش می‌گویند چقدر؛ شدت - و
- *      در نتیجه رنگ ردیف - همان نسخهٔ ۱٫۹۵ است.
- */
+
+
 function evtRowText(r){
   const chg=r.chg|0,mains=r.mains|0,c1=r.c1|0,c2=r.c2|0,fault=r.fault|0,f2=r.flags2|0,fl=r.fl|0;
   const parts=[];let lv=0;
@@ -4330,18 +4346,8 @@ function evtParse(line){
 const xiso=s=>String(s).replace(/[0-9A-Za-z][0-9A-Za-z.:%-]*/g,x=>'<span class="lt">'+x+'</span>');
 const xspr=(s,c,tip)=>s.split(' · ').map(x=>'<span class="'+c+'" title="'+
   esc(tip?tip(x):evtTip(x))+'">'+xiso(x)+'</span>').join('');
-/*
- * [EN] v1.121 (user report: "the morning rows are gone"). The board answers
- *      /evt with a TAIL of 30 rows, so a busy day looked as if its morning had
- *      been deleted. "Older" fetches the whole day file through the same
- *      /evt/dl the download key saves and pages it 30 rows at a time; "all"
- *      draws the day in one go. Nothing changed on the board side: its tail
- *      buffer stays 3600 bytes, all of this runs in the browser.
- * [FA] نسخهٔ ۱٫۱۲۱ (گزارش کاربر): برد همیشه فقط ۳۰ ردیف آخر را می‌دهد، پس
- *      صبحِ یک روز شلوغ دیده نمی‌شد. «قدیمی‌تر» کل فایل آن روز را از همان
- *      /evt/dl می‌گیرد و ۳۰ ردیف‌۳۰ ردیف نشان می‌دهد؛ «همهٔ ردیف‌ها» کل روز
- *      را یک‌جا. سمت برد هیچ‌چیز عوض نشد؛ بافرش همان ۳۶۰۰ بایت است.
- */
+
+
 let evtRows=[],evtFrom=0,evtWhole=false,evtAll=false,evtPicked=false;
 /* [EN] v1.127: the answer currently drawn (see evtRender).
    [FA] نسخهٔ ۱٫۱۲۷: پاسخی که همین حالا روی صفحه است. */
@@ -4363,24 +4369,8 @@ const EVT_COLS=[['ساعت','ساعت رویداد — از گوشی یا کام
  ['D۱ ٪','درصد فرمان PWM کانال ۱'],
  ['D۲ ٪','درصد فرمان PWM کانال ۲'],
 ];
-/* [EN] v1.129 (owner: "do what the industry does"). Keyed reconciliation, the
-        way React and every list-diff library do it:
-          1. a row is identified by the DATA it shows - the raw line - so two
-             rows that share a second are still two different rows;
-          2. an element that is still on screen is REUSED, not rebuilt, so the
-             selection, the phosphor cells and the reader's scroll all survive an
-             update by construction, with no re-finding and no key hunting;
-          3. only the difference is touched: a new row is inserted, the row that
-             fell off the window is removed, everything else is left alone.
-     [FA] نسخهٔ ۱٫۱۲۹ (دستور کاربر: «کار روز دنیا را بکن»). تطبیق کلیددار، همان
-        کاری که React و هر کتابخانهٔ diff فهرست می‌کند:
-          ۱. ردیف با دادهٔ خودش شناخته می‌شود - خط خام - پس دو ردیف هم‌ثانیه
-             هنوز دو ردیف متفاوت‌اند؛
-          ۲. عنصری که روی صفحه مانده بازاستفاده می‌شود نه بازساخته، پس انتخاب،
-             خانه‌های فسفری و اسکرول کاربر به‌خودی خود می‌مانند: نه جست‌وجوی
-             دوباره، نه شکار کلید؛
-          ۳. فقط تفاوت دست می‌خورد: ردیف تازه درج می‌شود، ردیفی که از پنجره
-             افتاده حذف می‌شود، بقیه دست‌نخورده می‌مانند. */
+
+
 const evtRowKey=r=>r.id||'';
 function evtRowEl(r){
   const t=evtRowText(r);
@@ -4428,20 +4418,8 @@ function evtPager(){
   if(nx)nx.disabled=(!evtWhole||evtRows.length<=EVT_PAGE);
   if(al)al.disabled=(!evtRows.length||evtAll);
 }
-/*
- * [EN] v1.125 (user order: "when I click a record, show me in phosphor what is
- *      different from the step below it"). The table is newest first, so the row
- *      BELOW a step is the one before it. Each numeric cell that differs gets the
- *      phosphor class, the old value in its tooltip and an arrow in the text, so
- *      the change is readable on a phone where a tooltip cannot be hovered. The
- *      comparison uses the parsed numbers, not the printed text: "24.00" and
- *      "24000" are the same reading.
- * [FA] نسخهٔ ۱٫۱۲۵ (دستور کاربر): ردیف‌ها از جدید به قدیم‌اند، پس ردیف پایین‌تر
- *      همان پلهٔ قبلی است. هر خانهٔ عددی که فرق داشته باشد کلاس فسفری می‌گیرد،
- *      مقدار قبلی‌اش در tooltip می‌آید و جهت تغییر با فلش در خودِ عدد نوشته
- *      می‌شود تا روی گوشی هم - که tooltip ندارد - خوانده شود. مقایسه با عدد
- *      انجام می‌شود نه با متنِ چاپ‌شده.
- */
+
+
 function evtPick(tr){
   if(!tr||!tr.parentNode)return 0;
   const body=tr.parentNode;
@@ -4540,18 +4518,8 @@ function evtDayLoad(text,day){
   evtPaint();
   return evtRows.length;
 }
-/*
- * [EN] v1.129 audit: decide first, then commit. The old pair changed evtAll and
- *      only afterwards asked whether the view could move at all, so a press that
- *      did nothing still left the state saying "a page" while the screen showed
- *      the whole day. From the whole-day view one press now lands on the last
- *      page, which is the page the reader was on before show-all.
- * [FA] ممیزی ۱٫۱۲۹: اول تصمیم، بعد تغییر. جفت قدیمی اول evtAll را عوض می‌کرد و
- *      بعد می‌پرسید آیا نما می‌تواند تکان بخورد؛ پس فشاری که کاری نمی‌کرد، وضعیت
- *      را «یک صفحه» می‌گذاشت در حالی که صفحه کل روز را نشان می‌داد. حالا از نمای
- *      همهٔ ردیف‌ها، یک فشار به صفحهٔ آخر می‌رسد - همان صفحه‌ای که پیش از
- *      «همهٔ ردیف‌ها» روی آن بود.
- */
+
+
 function evtPageOlder(){
   if(!evtWhole)return false;
   if(evtAll){
@@ -4771,19 +4739,8 @@ async function evtclr(){
     const box=$('evtfs');if(box&&box.style.display!=='none')await evtfs(0);
   }catch(e){if(st)st.textContent='پاک نشد: ارتباط با پنل قطع شد';}
 }
-/* [EN] v1.127 (user report: "I click a row or page back, and every few seconds
-        it jumps away"). The tick asked for /evt - a 30-row tail - and repainted
-        the card, so the turned page, the picked row and its phosphor cells were
-        lost every 10 s. v1.128 finishes the job: only a DAY FILE being browsed
-        makes the tick step back (the tail cannot describe that window at all),
-        and a picked row no longer freezes anything - evtPaint puts it back by
-        name, so the rows keep arriving AND the selection stays.
-   [FA] نسخهٔ ۱٫۱۲۷ (گزارش کاربر): تیک، /evt را می‌گرفت که ۳۰ ردیف آخر است و
-        کارت را از نو می‌ساخت؛ پس صفحهٔ ورق‌خورده، ردیف انتخاب‌شده و خانه‌های
-        فسفری هر ۱۰ ثانیه می‌رفت. نسخهٔ ۱٫۱۲۸ کار را تمام می‌کند: فقط وقتی
-        فایل یک روز ورق می‌خورد تیک کنار می‌کشد (تیل آن پنجره را نمی‌تواند
-        توصیف کند) و ردیف انتخاب‌شده دیگر چیزی را قفل نمی‌کند - evtPaint آن را با
-        نامش برمی‌گرداند؛ هم ردیف‌ها می‌رسند، هم انتخاب می‌ماند. */
+
+
 function evtBrowsing(){return evtWhole||evtAll;}
 async function evtTick(){
   if(document.hidden||evtBusy)return;

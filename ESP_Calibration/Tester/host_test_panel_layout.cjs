@@ -114,6 +114,27 @@ function check(ok,msg,detail){++checks;if(ok)console.log('  ok   '+msg);else{++f
   await page.evaluate(()=>{W.choose&&W.choose({a:'end'});});await pause(10);
   await page.evaluate(()=>{PEND={20:14500,25:700};D.p[20]=14400;sendresult({20:14400,21:14300},{20:14400,21:14300},true);});
   await fit(width+' named per-variable feedback');
+  await page.evaluate(()=>{sdlgx();PEND={};const batch={},sent={};XIDS.forEach((id,i)=>{batch[id]=pdflt(id)??0;sent[id]=batch[id];if(i<12){D.p[id]=batch[id]+1;qput(id,batch[id]);}else D.p[id]=batch[id];});sendresult(batch,sent,true);});
+  await fit(width+' large grouped restore report');
+  const reportLayout=await page.evaluate(()=>{
+   const box=document.querySelector('#sres .rb').getBoundingClientRect(),body=document.querySelector('#srsm'),actions=document.querySelector('#srsa').getBoundingClientRect();
+   const values=[...document.querySelectorAll('.srvalues>span')].filter(e=>e.getClientRects().length);
+   return {box:box.toJSON(),actions:actions.toJSON(),scrolls:body.scrollHeight>body.clientHeight,valuesFit:values.every(e=>e.scrollWidth<=e.clientWidth+1&&getComputedStyle(e).whiteSpace==='nowrap'),isolated:[...document.querySelectorAll('.srvalues bdi')].every(e=>getComputedStyle(e).direction==='ltr')};
+  });
+  check(reportLayout.box.top>=0&&reportLayout.box.bottom<=720&&reportLayout.actions.bottom<=720&&reportLayout.scrolls,width+' long report scrolls internally and keeps actions visible',reportLayout);
+  check(reportLayout.valuesFit&&reportLayout.isolated,width+' report numbers and labels remain unbroken and directionally isolated',reportLayout);
+  check(await page.locator('[data-group="different"]:visible').count()===1&&await page.locator('[data-group="confirmed"]:visible').count()===0,width+' restore report opens on unresolved settings only');
+  await page.locator('[data-filter="confirmed"]').click();await fit(width+' filtered successful settings');
+  check(await page.locator('[data-group="confirmed"]:visible .sritem').count()>0&&await page.locator('[data-group="different"]:visible').count()===0,width+' success filter shows matching settings without mixed unresolved rows');
+  await page.locator('[data-filter="unknown"]').click();await fit(width+' empty unknown filter');
+
+
+  await page.evaluate(()=>{PEND={30:7000,31:1000,32:1000};const batch={20:14400,21:14300,23:13500,24:12800,25:650,26:100,27:14800,28:150,29:6000};const rows=Object.entries(batch).map(([id,v],i)=>{if(i>=3)PEND[id]=v;return {id,back:i<3?v:i<6?v+1:null};});sendresult(batch,batch,true,[],rows);});
+  for(const kind of ['different','unknown','queued','confirmed']){
+   await page.locator('[data-filter="'+kind+'"]').click();await fit(width+' explained '+kind+' group');
+   check(await page.locator('[data-group="'+kind+'"]:visible .sritem').count()===3,width+' '+kind+' shows three settings with plain-language help');
+  }
+  check(await page.locator('#srsa [onclick="sendRetry()"]').isVisible()&&await page.locator('#srsa [onclick="sendRecheck()"]').isVisible(),width+' real retry and recheck remain visible with longer explanations');
   await page.evaluate(()=>{sdlgx();PEND={};pbar();});
 
  }
