@@ -147,9 +147,11 @@
  *          battery >= cutoff): ESP stays continuously ON at maximum antenna
  *          TX power, and the 30-minute battery idle timer resets.
  *        - On battery with NO valid battery measurement (a missing ADC frame
- *          says nothing about the pack): the policy holds its last known-good
- *          verdict. It never wakes the ESP, never clears the cutoff latch,
- *          never moves the idle timer and never cancels a pending power-off.
+ *          says nothing about the pack): the cutoff latch keeps the verdict the
+ *          last valid measurement produced and the schedule keeps running, but
+ *          nothing is switched ON. Missing data never wakes the ESP, never
+ *          resets the idle timer, never cancels a pending power-off and never
+ *          restarts the 400 ms grace.
  */
 #define ESPLINK_MSG_WIFI_CLIENT_STATE       0x33u
 #define ESPLINK_WIFI_IDLE_LOW_POWER_MS      1800000u
@@ -683,11 +685,13 @@ uint8_t func__EspLink_GetBatteryPercent(void);
  *                (default 30 minutes = 1800000 ms), then cycles OFF/ON
  *                (default 2 minutes OFF / 1 minute ON).
  *              - On battery with NO valid battery measurement (bool__batteryDataValid
- *                false): the policy HOLDS its last known-good verdict. The
- *                cutoff latch is neither set nor cleared, the cached percent is
- *                not used as a reading, the idle timer is neither zeroed nor
- *                advanced, the ESP is not switched on, and a pending power-off
- *                grace still completes. Mains on the input-detect pin and an
+ *                false): the cutoff latch is neither set nor cleared and the
+ *                cached percent is not used as a reading, but the schedule
+ *                keeps running (the idle timer advances, an OFF phase is
+ *                applied) so missing data never postpones the power-saving
+ *                cycle. Missing data never wakes the ESP, never resets the idle
+ *                timer, never cancels a pending power-off grace and never
+ *                restarts that grace. Mains on the input-detect pin and an
  *                active manual test mode stay explicit exceptions.
  * @param  bool__inputPresent    [EN] true if mains input is present, from the
  *                                   logical BSP input-detect signal /

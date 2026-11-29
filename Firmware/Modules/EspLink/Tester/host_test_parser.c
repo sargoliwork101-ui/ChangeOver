@@ -676,7 +676,15 @@ int main(void)
         run_once();
         CHECK(func__EspLink_IsPowerOn() == false);
         CHECK(func__EspLink_GetBatteryPercent() == 3u);
-        /* 3 more invalid cycles: 4 x 100 ms = the 400 ms grace, pin drops. */
+        /* The 400 ms grace: it must neither be cancelled nor restarted from
+           zero by a cycle that brought no data. 100 ms -> still up. */
+        CHECK(func__EspLink_IsPinPowered() == true);
+        run_repeat(2u);
+        /* 300 ms -> still up, so the grace was not re-armed either. */
+        CHECK(func__EspLink_IsPinPowered() == true);
+        run_once();
+        /* Exactly 4 x 100 ms after the logical off -> the pin drops. */
+        CHECK(func__EspLink_IsPinPowered() == false);
         run_repeat(3u);
         CHECK(func__EspLink_IsPinPowered() == false);
         CHECK(func__EspLink_HostTest_ChPdHighWrites() == bootWrites);
@@ -694,9 +702,9 @@ int main(void)
         run_null_repeat(4u);
         CHECK(func__EspLink_IsPinPowered() == false);
     }
-    /* C) The battery idle timer must neither be zeroed nor re-armed by missing
-          data: the policy HOLDS the last known-good verdict and resumes the
-          same schedule when the measurement returns. */
+    /* C) The battery idle timer must not be zeroed by missing data, and the
+          power-saving schedule must not be postponed by it either: the timer
+          keeps advancing while blind, the ESP is simply never switched on. */
     {
         func__EspLink_HostTest_Reset();
         g_input24vPresent = false;
@@ -707,13 +715,43 @@ int main(void)
         CHECK(func__EspLink_IsPowerOn() == true);
         snapshot_set(false, false, TEST_BAT_MV_50PCT);
         run_once();
-        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == (10u * TEST_STEP_MS));
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == (11u * TEST_STEP_MS));
         run_repeat(4u);
-        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == (10u * TEST_STEP_MS));
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == (15u * TEST_STEP_MS));
+        /* Still inside the 30-minute window: missing data does not switch the
+           ESP off either, it only forbids a wake-up. */
         CHECK(func__EspLink_IsPowerOn() == true);
         snapshot_set(true, false, TEST_BAT_MV_50PCT);
         run_once();
-        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == (11u * TEST_STEP_MS));
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == (16u * TEST_STEP_MS));
+        CHECK(func__EspLink_IsPowerOn() == true);
+    }
+    /* C2) A user session that was legitimately started (valid data) must not
+           become a way to keep re-zeroing the idle timer once the data stops:
+           while blind the hold decays and the schedule advances. */
+    {
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        snapshot_set(true, false, TEST_BAT_MV_50PCT);
+        run_once();
+        {
+            uint8_t connectedPayload = 1u;
+            rx_queue_reset();
+            g_rxQueueMode = true;
+            feed_frame((uint8_t)ESPLINK_MSG_WIFI_CLIENT_STATE,
+                       &connectedPayload, 1u, false);
+            g_rxQueueMode = false;
+        }
+        run_once();
+        CHECK(func__EspLink_IsWifiClientConnected() == true);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
+        CHECK(func__EspLink_IsPowerOn() == true);
+        snapshot_set(false, false, TEST_BAT_MV_50PCT);
+        run_repeat(5u);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == (5u * TEST_STEP_MS));
+        CHECK(func__EspLink_IsPowerOn() == true);
+        rx_queue_reset();
     }
     /* D) The reported symptom: validity alternating at a CONSTANT 21.3 V.
           Twenty cycles must not produce one single false wake-up. */
@@ -783,6 +821,29 @@ int main(void)
         CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
         /* The percent is still the stale 19 %; the pin decision ignored it. */
         CHECK(func__EspLink_GetBatteryPercent() == 19u);
+    }
+    /* F2) A snapshot field that CLAIMS mains present while the real pin says
+           "on battery" must not be believed. The pin is the source of the input
+           state; the snapshot field can be a cycle old (or meaningless when
+           valid == false), and believing it is exactly how a stale input state
+           used to open the cutoff latch again. */
+    {
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        snapshot_set(true, true, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(func__EspLink_GetBatteryPercent() == 19u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        func__EspLink_NotifyWifiClientState(true);
+        CHECK(func__EspLink_IsWifiClientConnected() == false);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        /* The other direction: the pin says mains, the snapshot does not. */
+        g_input24vPresent = true;
+        snapshot_set(true, false, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
     }
     /* G) An active manual test mode is the other explicit exception, and the
           host build must really ask the charger for it (the call used to be
@@ -854,8 +915,10 @@ int main(void)
         CHECK(func__EspLink_GetBatteryPercent() == 22u);
     }
     /* K) The power-saving cycle with valid data, and missing data inside its
-          OFF phase: the schedule holds, no false wake-up, and the ON phase
-          still arrives once the measurement is back. */
+          OFF phase: the schedule keeps advancing (it is never postponed by a
+          missing measurement), no false wake-up happens - not even when the ON
+          phase is reached while blind - and the ON phase is applied at once
+          once the measurement is back. */
     {
         uint32_t applied = 0u;
         func__EspLink_HostTest_Reset();
@@ -871,17 +934,27 @@ int main(void)
         run_repeat(10u);
         CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 1000u);
         CHECK(func__EspLink_IsPowerOn() == false);
+        /* Blind inside the OFF phase: the schedule advances, the ESP stays off. */
         snapshot_set(false, false, TEST_BAT_MV_50PCT);
         run_repeat(10u);
         CHECK(func__EspLink_IsPowerOn() == false);
         CHECK(func__EspLink_IsPinPowered() == false);
-        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 1000u);
-        snapshot_set(true, false, TEST_BAT_MV_50PCT);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 2000u);
+        /* Blind when the ON phase is reached (idle 3000 -> offset 2000):
+           reaching the ON phase without data is still not a wake-up reason. */
         run_repeat(10u);
-        CHECK(func__EspLink_IsPowerOn() == false);
-        run_repeat(10u);
-        CHECK(func__EspLink_IsPowerOn() == true);
         CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 3000u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_IsPinPowered() == false);
+        /* Valid data returns: the ON phase is applied on the very next cycle. */
+        snapshot_set(true, false, TEST_BAT_MV_50PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 3100u);
+        /* ... and the normal rhythm continues unchanged afterwards. */
+        run_repeat(9u);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 4000u);
+        CHECK(func__EspLink_IsPowerOn() == true);
     }
     printf("checks: %u, failures: %u\n", g_checks, g_failures);
     return (g_failures == 0u) ? 0 : 1;

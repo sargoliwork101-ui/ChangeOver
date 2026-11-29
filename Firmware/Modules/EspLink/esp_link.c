@@ -2670,12 +2670,14 @@ uint8_t func__EspLink_GetBatteryPercent(void)
  *                (default 30 minutes = 1800000 ms), then cycles OFF/ON
  *                (default 2 minutes OFF / 1 minute ON).
  *              - On battery with NO valid battery measurement this cycle
- *                (blind, see func__EspLink_BatteryCutoffBlind): the policy
- *                HOLDS. The cutoff latch is neither set nor cleared, the
- *                cached percent is not used, the idle timer is neither zeroed
- *                nor advanced, the ESP is not switched on, and a pending
- *                power-off grace above still runs to completion. Missing data
- *                is never a reason to wake the ESP or to cancel a shutdown.
+ *                (blind, see func__EspLink_BatteryCutoffBlind): the cutoff
+ *                latch is neither set nor cleared and the cached percent is
+ *                not used as a reading, but the SCHEDULE KEEPS RUNNING - the
+ *                idle timer advances and an OFF phase the schedule asks for is
+ *                applied - so missing data can never postpone the power-saving
+ *                cycle. What missing data can never do is WAKE the ESP, reset
+ *                the idle timer, cancel a pending power-off grace or restart
+ *                that 400 ms grace from zero.
  * @param  bool__inputPresent    [EN] true if mains input is present, read from
  *                                   the real BSP input-detect signal /
  * @param  bool__batteryDataValid [EN] true when this cycle brought a valid
@@ -2772,17 +2774,6 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
         }
         return;
     }
-    if (bool__cutoffBlind != false)
-    {
-        /*
- * [EN] Blind and not latched: HOLD the last known-good verdict. No wake-up
-         *      (that is what switched the ESP on with no evidence), no idle
-         *      timer movement in either direction, and the power-off grace
-         *      handled above keeps running. Explicitly defined for the OFF
-         *      phase of the power-saving cycle too: missing data never ends it.
- */
-        return;
-    }
     if (UINT32_T__G__ClientActiveHoldMs > uint32_t__stepMs)
     {
         UINT32_T__G__ClientActiveHoldMs -= uint32_t__stepMs;
@@ -2794,9 +2785,19 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
     }
     bool__clientActive = (BOOL__G__WifiClientConnected != false) ||
                          (UINT32_T__G__ClientActiveHoldMs > 0u);
-    if ((bool__inputPresent != false) ||
-        (bool__manualActive != false) ||
-        (bool__clientActive != false))
+    /*
+ * [EN] Blind: a client session is evidence about the USER, not about the
+     *      battery, so while no valid measurement arrives it may neither reset
+     *      the idle timer nor wake the ESP. That is what kept postponing the
+     *      power-saving schedule for as long as the ADC delivered nothing.
+     *      Mains on the pin and an active manual test are not affected: they
+     *      are the explicit exceptions in bool__explicitOn, and blindness is
+     *      never computed against them.
+ */
+    if ((bool__cutoffBlind == false) &&
+        ((bool__inputPresent != false) ||
+         (bool__manualActive != false) ||
+         (bool__clientActive != false)))
     {
         UINT32_T__G__BatteryIdleElapsedMs = 0u;
         if (BOOL__G__EspPowerOn == false)
@@ -2813,10 +2814,16 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
     {
         UINT32_T__G__BatteryIdleElapsedMs = UINT32_MAX;
     }
+    /*
+ * [EN] The idle timer above advances while blind too, so a long stretch
+     *      without battery data cannot postpone the power-saving schedule for
+     *      ever. What blindness does change is the DIRECTION allowed here: an
+     *      OFF that the schedule asks for is applied, a wake-up never is.
+ */
     if ((UINT32_T__G__BatteryIdleElapsedMs < UINT32_T__G__WifiIdleLowPowerMs) ||
         (UINT32_T__G__WifiCycleOffMs == 0u))
     {
-        if (BOOL__G__EspPowerOn == false)
+        if ((bool__cutoffBlind == false) && (BOOL__G__EspPowerOn == false))
         {
             func__EspLink_Power(true);
         }
@@ -2831,9 +2838,27 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
             uint32_t__afterIdleMs % uint32_t__cyclePeriodMs;
         bool bool__shouldBeOn =
             (uint32_t__cycleOffsetMs >= UINT32_T__G__WifiCycleOffMs);
-        if (BOOL__G__EspPowerOn != bool__shouldBeOn)
+        if (bool__shouldBeOn == false)
         {
-            func__EspLink_Power(bool__shouldBeOn);
+            if (BOOL__G__EspPowerOn != false)
+            {
+                func__EspLink_Power(false);
+            }
+        }
+        else if (bool__cutoffBlind == false)
+        {
+            if (BOOL__G__EspPowerOn == false)
+            {
+                func__EspLink_Power(true);
+            }
+        }
+        else
+        {
+            /*
+ * [EN] ON phase reached with no battery evidence: the ESP stays exactly
+             *      as it was. Missing data ends the OFF phase on paper, but it
+             *      is not a reason to switch the chip on.
+ */
         }
     }
 }
