@@ -21,6 +21,8 @@ the buzzer). It is kept next to the code it tests so a change to `ui_led.*` /
 | File | What it is |
 |---|---|
 | `host_test_ui.py` | Host test for the buzzer duty/period rules and the LED percentage bands |
+| `host_test_ui_beep.c` | Host test that compiles the **production** `ui_led.c` + `ui_buzzer.c` and measures how long the buzzer pin stays high on an almost empty pack |
+| `run_host_test_ui_beep.sh` | Builds and runs the C test with a stub world (fake kernel clock, GPIO recorder, module faces) |
 | `README.md` | This file |
 
 ---
@@ -30,7 +32,25 @@ the buzzer). It is kept next to the code it tests so a change to `ui_led.*` /
 ```bash
 python3 Firmware/Modules/Ui/Tester/host_test_ui.py
 # expected: ALL HOST TESTS PASSED (buzzer + BatteryRun 2%+0/1 + Charging 5% + Full 100/95 + phase)
+
+bash Firmware/Modules/Ui/Tester/run_host_test_ui_beep.sh
+# expected: checks: 10, failures: 0  ->  UI BEEP HOST TEST: PASS
 ```
+
+[EN] The C test is the one that runs the real code: `ui_led.c`, `ui_buzzer.c`
+and `rtos_time.c` are compiled exactly as the firmware builds them, driven by a
+fake kernel clock at the real 10 ms task tick, while a GPIO recorder measures
+how many milliseconds the buzzer pin stayed high and the longest unbroken high
+run. It exists because of the 2026-11-20 bench report of an endless beep on an
+almost empty pack; see the module README for the three routes that re-armed the
+one-shot announcement and the numbers before and after the fix.
+
+[FA] تست C همان است که کد واقعی را اجرا می‌کند: `ui_led.c` و `ui_buzzer.c` و
+`rtos_time.c` دقیقاً مثل بیلد فریم‌ور کامپایل می‌شوند، با ساعت ساختگی روی همان
+تیک ۱۰ میلی‌ثانیه‌ایِ تسک، و یک ثبت‌کنندهٔ GPIO اندازه می‌گیرد که پایهٔ بوق چند
+میلی‌ثانیه بالا مانده و طولانی‌ترین بالابودنِ پیوسته چقدر بوده. علت نوشتنش گزارش
+۲۰۲۶-۱۱-۲۰ از بوق ممتد روی باتری تقریباً خالی است؛ سه راهِ مسلح‌شدنِ دوبارهٔ
+اعلام و عددهای پیش و پس از اصلاح در README ماژول هست.
 
 [EN] It runs on a PC with no board attached. It reads the real constants out of
 `../ui_buzzer.h` and `../ui_led.h` (one level up, in the module root) rather

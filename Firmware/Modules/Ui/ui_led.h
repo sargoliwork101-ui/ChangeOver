@@ -278,6 +278,17 @@
  */
 #define UI_BATTERY_RUN_BEEP_CRITICAL_DURATION_MS 10000u
 /**
+ * @brief  [EN] How long the pack must stay out of the critical BatteryRun band
+ *         before that band is really left. Entering stays immediate; only the
+ *         exit is held. On the factory discharge map one percent is 80 mV, so a
+ *         pack sitting at the empty edge crosses the band on a 150 mV wobble,
+ *         and every crossing used to re-arm the one-shot 10 s announcement -
+ *         which is how a single bounded beep became an endless tone (bench
+ *         report 2026-11-20). The hold is a compile-time constant on purpose:
+ *         it is a debounce, not a tunable threshold, and no panel id moves.
+ */
+#define UI_BATTERY_CRITICAL_EXIT_HOLD_MS 2000u
+/**
  * @brief  [EN] Pulse count for the standard BatteryRun warning.
  */
 #define UI_BATTERY_RUN_BEEP_STANDARD_COUNT 1u
@@ -425,6 +436,10 @@ void func__Ui_ScenarioBatLost_Tick(void);
  * @brief  [EN] BatteryRun: green blink from the runtime 74/75 percent map and four buzzer bands (50..53).
  *         Below the crit band (53) all LEDs turn off and the critical pattern (56/57/58/65)
  *         plays once for the latch length (61), then silence until the battery recovers.
+ *         Entering that band is immediate; leaving it takes
+ *         UI_BATTERY_CRITICAL_EXIT_HOLD_MS of continuous time outside, because
+ *         one percent is 80 mV on the factory map and a single tick above the
+ *         band used to re-arm the one-shot tone into an endless beep.
 * @param uint32_t__batteryMv Battery voltage mV, 21000=0% 29000=100% /
  */
 void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv);
