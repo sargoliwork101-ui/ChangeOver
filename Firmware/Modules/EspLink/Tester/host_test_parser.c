@@ -18,6 +18,7 @@
 #include "charger.h"
 #include "imbalance.h"
 #include "cal_lut.h"
+#include "changeover.h"
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -227,6 +228,32 @@ void func__CalLut_Tick(void)
 void func__EspLink_NvmTick(void)
 {
 }
+/*
+ * [EN] Changeover answers for the two recovery numbers EspLink reads LIVE since
+ *      2026-11-20 (id 150 healthy-hold time, id 165 rest floor). The defaults
+ *      mirror the compiled Changeover defaults; a scenario moves them to prove
+ *      EspLink honours the live parameter instead of its own fallback.
+ */
+static uint32_t g_changeoverHealthyHoldMs = 10000u;
+static uint32_t g_changeoverRestFloorMv = 25000u;
+bool func__Changeover_GetParam(uint8_t uint8_t__paramId, uint32_t *uint32_t__value)
+{
+    if (uint32_t__value == NULL)
+    {
+        return false;
+    }
+    if (uint8_t__paramId == CHANGEOVER_PARAM_HEALTHY_HOLD_MS)
+    {
+        *uint32_t__value = g_changeoverHealthyHoldMs;
+        return true;
+    }
+    if (uint8_t__paramId == CHANGEOVER_PARAM_WEAK_REST_FLOOR_MV)
+    {
+        *uint32_t__value = g_changeoverRestFloorMv;
+        return true;
+    }
+    return false;
+}
 const app_config_t APP_CONFIG =
 {
     .ui_selftest_led_ms   = 500u,
@@ -246,6 +273,19 @@ const app_config_t APP_CONFIG =
 #define TEST_BAT_MV_21PCT   22680u
 #define TEST_BAT_MV_22PCT   22760u
 #define TEST_BAT_MV_50PCT   25000u
+/*
+ * [EN] Recovery-gate voltages (2026-11-20, option B). The healthy window floor
+ *      is ESPLINK_WIFI_RECOVER_MIN_MV = 21200 mV and the rest floor is the live
+ *      Changeover id 165 = 25000 mV, which splits the pack into three zones:
+ *        - DIP   : below the healthy floor, breaks the unbroken hold;
+ *        - MID   : healthy but under the rest floor, must NOT recover - the
+ *                  existing TEST_BAT_MV_19PCT/21PCT/22PCT sit in this zone;
+ *        - RESTED: at/above the rest floor, recovers after the full hold.
+ */
+#define TEST_BAT_MV_DIP     21000u
+#define TEST_BAT_MV_RESTED  25500u
+/* [EN] Host percent map of esp_link.c: 21000 mV = 0 %, 80 mV per percent. */
+#define TEST_MV_FROM_PCT(pct) (21000u + ((uint32_t)(pct) * 80u))
 #define TEST_STEP_MS        100u   /* APP_CONFIG.comm_period_ms of this build */
 static measurement_snapshot_t g_snapshot;
 static fault_mask_t g_faults;
@@ -423,11 +463,11 @@ int main(void)
          to turn on even if a client notification arrives.
        - When mains input is present, ESP turns back ON even if battery < 20%. */
     func__EspLink_HostTest_Reset();
-    func__EspLink_SetBatteryPercent(20u);
+    func__EspLink_SetBatteryState(20u, TEST_MV_FROM_PCT(20u));
     CHECK(func__EspLink_GetBatteryPercent() == 20u);
     func__EspLink_PowerSaveTick(false, true, 1000u);
     CHECK(func__EspLink_IsPowerOn() == true);
-    func__EspLink_SetBatteryPercent(19u);
+    func__EspLink_SetBatteryState(19u, TEST_MV_FROM_PCT(19u));
     func__EspLink_PowerSaveTick(false, true, 100u);
     CHECK(func__EspLink_IsPowerOn() == false);
     /* v1.108: the LOGICAL off is immediate (the policy is unchanged), but the
@@ -440,24 +480,74 @@ int main(void)
     CHECK(func__EspLink_IsPinPowered() == true);
     func__EspLink_PowerSaveTick(false, true, 250u);
     CHECK(func__EspLink_IsPinPowered() == false);
-    /* +2% hysteresis: rebounding to 20% or 21% on battery stays OFF until 22% */
-    func__EspLink_SetBatteryPercent(20u);
-    func__EspLink_PowerSaveTick(false, true, 100u);
-    CHECK(func__EspLink_IsPowerOn() == false);
-    func__EspLink_SetBatteryPercent(21u);
-    func__EspLink_PowerSaveTick(false, true, 100u);
-    CHECK(func__EspLink_IsPowerOn() == false);
-    func__EspLink_NotifyWifiClientState(true);
-    CHECK(func__EspLink_IsPowerOn() == false);
-    CHECK(func__EspLink_IsWifiClientConnected() == false);
-    func__EspLink_SetBatteryPercent(22u);
-    func__EspLink_PowerSaveTick(false, true, 100u);
-    CHECK(func__EspLink_IsPowerOn() == true);
-    func__EspLink_SetBatteryPercent(19u);
-    func__EspLink_PowerSaveTick(false, true, 100u);
-    CHECK(func__EspLink_IsPowerOn() == false);
-    func__EspLink_PowerSaveTick(true, true, 100u);
-    CHECK(func__EspLink_IsPowerOn() == true);
+    /* 2026-11-20 (option B): a percent above the cutoff is NO LONGER a recovery
+       reason on its own. 20 %, 21 % and the former 22 % recovery point all keep
+       the ESP off, and a client notification still may not open the latch. */
+    {
+        unsigned int index;
+        func__EspLink_SetBatteryState(20u, TEST_MV_FROM_PCT(20u));
+        func__EspLink_PowerSaveTick(false, true, 100u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        func__EspLink_SetBatteryState(21u, TEST_MV_FROM_PCT(21u));
+        func__EspLink_PowerSaveTick(false, true, 100u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        func__EspLink_NotifyWifiClientState(true);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_IsWifiClientConnected() == false);
+        func__EspLink_SetBatteryState(22u, TEST_MV_FROM_PCT(22u));
+        func__EspLink_PowerSaveTick(false, true, 100u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        /* 20 s of a healthy voltage that rests UNDER the rest floor: the hold
+           window is long past the required 10 s, yet the Wi-Fi stays off, so the
+           rest floor (live Changeover id 165) is the binding gate. */
+        for (index = 0u; index < 200u; index++)
+        {
+            func__EspLink_PowerSaveTick(false, true, 100u);
+        }
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_MV_FROM_PCT(22u));
+        CHECK(func__EspLink_HostTest_HealthyHoldMs() > 10000u);
+        /* One dip under the healthy floor breaks the unbroken hold. */
+        func__EspLink_SetBatteryState(0u, TEST_BAT_MV_DIP);
+        func__EspLink_PowerSaveTick(false, true, 100u);
+        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 0u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        /* The pack now rests ABOVE the floor: 10 s of unbroken healthy voltage
+           is required, and the 100th tick is the one that opens the latch. */
+        func__EspLink_SetBatteryState(60u, TEST_BAT_MV_RESTED);
+        func__EspLink_PowerSaveTick(false, true, 100u);
+        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_RESTED);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        for (index = 0u; index < 98u; index++)
+        {
+            func__EspLink_PowerSaveTick(false, true, 100u);
+        }
+        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 9900u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        func__EspLink_PowerSaveTick(false, true, 100u);
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_HostTest_RestPeakMv() == 0u);
+        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 0u);
+        /* Closing stays immediate after a recovery: one sample below the cutoff
+           switches the ESP off again, with the usual 400 ms CH_PD grace. */
+        func__EspLink_SetBatteryState(19u, TEST_MV_FROM_PCT(19u));
+        func__EspLink_PowerSaveTick(false, true, 100u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        /* A single input-detect sample no longer opens the latch either: the
+           signal must hold WITHOUT A BREAK for ESPLINK_WIFI_INPUT_STABLE_MS. */
+        func__EspLink_PowerSaveTick(true, true, 100u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_HostTest_InputHoldMs() == 100u);
+        for (index = 0u; index < 298u; index++)
+        {
+            func__EspLink_PowerSaveTick(true, true, 100u);
+        }
+        CHECK(func__EspLink_HostTest_InputHoldMs() == 29900u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        func__EspLink_PowerSaveTick(true, true, 100u);
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
+    }
     /* Configurable Wi-Fi parameters 143..146 via ApplyParam / GetParam */
     {
         uint32_t applied = 0u;
@@ -483,7 +573,7 @@ int main(void)
         CHECK(func__EspLink_GetParam(ESPLINK_PARAM_WIFI_CYCLE_ON_MS, &readBack) == true && readBack == 45000u);
         CHECK(func__EspLink_GetParam(ESPLINK_PARAM_WIFI_CYCLE_OFF_MS, &readBack) == true && readBack == 90000u);
         CHECK(func__EspLink_GetParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT, &readBack) == true && readBack == 35u);
-        func__EspLink_SetBatteryPercent(30u);
+        func__EspLink_SetBatteryState(30u, TEST_MV_FROM_PCT(30u));
         func__EspLink_PowerSaveTick(false, true, 100u);
         CHECK(func__EspLink_IsPowerOn() == false);
     }
@@ -802,8 +892,10 @@ int main(void)
         CHECK(func__EspLink_IsPowerOn() == false);
         rx_queue_reset();
     }
-    /* F) Mains really returning on the pin is an explicit exception, even while
-          the ADC delivers nothing: the ESP comes back and the idle timer resets. */
+    /* F) Mains really returning on the pin is still an explicit exception, even
+          while the ADC delivers nothing - but since 2026-11-20 (option B) the
+          signal must hold WITHOUT A BREAK for ESPLINK_WIFI_INPUT_STABLE_MS
+          before it opens a latched cutoff. One sample is no longer enough. */
     {
         func__EspLink_HostTest_Reset();
         g_input24vPresent = false;
@@ -816,11 +908,18 @@ int main(void)
         CHECK(func__EspLink_IsPinPowered() == false);
         g_input24vPresent = true;
         run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_HostTest_InputHoldMs() == TEST_STEP_MS);
+        run_repeat(298u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_HostTest_InputHoldMs() == (299u * TEST_STEP_MS));
+        run_once();
         CHECK(func__EspLink_IsPowerOn() == true);
         CHECK(func__EspLink_IsPinPowered() == true);
         CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
         /* The percent is still the stale 19 %; the pin decision ignored it. */
         CHECK(func__EspLink_GetBatteryPercent() == 19u);
+        g_input24vPresent = false;
     }
     /* F2) A snapshot field that CLAIMS mains present while the real pin says
            "on battery" must not be believed. The pin is the source of the input
@@ -838,12 +937,16 @@ int main(void)
         func__EspLink_NotifyWifiClientState(true);
         CHECK(func__EspLink_IsWifiClientConnected() == false);
         CHECK(func__EspLink_IsPowerOn() == false);
-        /* The other direction: the pin says mains, the snapshot does not. */
+        /* The other direction: the pin says mains, the snapshot does not. The pin
+           is the source, so the cutoff does open - after the stable window. */
         g_input24vPresent = true;
         snapshot_set(true, false, TEST_BAT_MV_19PCT);
         run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        run_repeat(299u);
         CHECK(func__EspLink_IsPowerOn() == true);
         CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
+        g_input24vPresent = false;
     }
     /* G) An active manual test mode is the other explicit exception, and the
           host build must really ask the charger for it (the call used to be
@@ -898,7 +1001,11 @@ int main(void)
         CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
         CHECK(func__EspLink_GetBatteryPercent() == 50u);
     }
-    /* J) The +2 % hysteresis is untouched when the data is valid. */
+    /* J) 2026-11-20 (option B), through the real Run(): the cutoff still closes
+          at once below 20 %, but the former +2 % recovery point (22 %) is no
+          longer a recovery reason on its own. Only the Changeover evidence opens
+          the latch again - a rest peak at or above id 165 AND id 150 of
+          unbroken healthy voltage. */
     {
         func__EspLink_HostTest_Reset();
         g_input24vPresent = false;
@@ -910,9 +1017,25 @@ int main(void)
         run_once();
         CHECK(func__EspLink_IsPowerOn() == false);
         snapshot_set(true, false, TEST_BAT_MV_22PCT);
+        run_repeat(100u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_GetBatteryPercent() == 22u);
+        CHECK(func__EspLink_HostTest_HealthyHoldMs() > 10000u);
+        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_22PCT);
+        /* One dip under the healthy floor breaks the window, so the recovery has
+           to be earned again from zero. */
+        snapshot_set(true, false, TEST_BAT_MV_DIP);
+        run_once();
+        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 0u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        /* Rested above the floor: the 100th unbroken cycle opens the latch. */
+        snapshot_set(true, false, TEST_BAT_MV_RESTED);
+        run_repeat(99u);
+        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 9900u);
+        CHECK(func__EspLink_IsPowerOn() == false);
         run_once();
         CHECK(func__EspLink_IsPowerOn() == true);
-        CHECK(func__EspLink_GetBatteryPercent() == 22u);
+        CHECK(func__EspLink_GetBatteryPercent() == 56u);
     }
     /* K) The power-saving cycle with valid data, and missing data inside its
           OFF phase: the schedule keeps advancing (it is never postponed by a
@@ -955,6 +1078,106 @@ int main(void)
         run_repeat(9u);
         CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 4000u);
         CHECK(func__EspLink_IsPowerOn() == true);
+    }
+    /* L) The reported field symptom: a BOUNCING input-detect pin used to open the
+          cutoff latch on every high sample, so the ESP flapped on and off with
+          the rhythm of that bounce. Since option B the signal must hold without a
+          break, so an alternating pin produces no wake-up and no extra CH_PD
+          write, however long it bounces. */
+    {
+        unsigned int index;
+        uint32_t writesAfterBoot;
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        writesAfterBoot = func__EspLink_HostTest_ChPdHighWrites();
+        snapshot_set(true, false, TEST_BAT_MV_3PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        for (index = 0u; index < 600u; index++)
+        {
+            g_input24vPresent = ((index % 2u) == 0u);
+            snapshot_set(true, g_input24vPresent, TEST_BAT_MV_3PCT);
+            run_once();
+            CHECK(func__EspLink_IsPowerOn() == false);
+        }
+        CHECK(func__EspLink_IsPinPowered() == false);
+        CHECK(func__EspLink_HostTest_InputHoldMs() <= TEST_STEP_MS);
+        CHECK(func__EspLink_HostTest_ChPdHighWrites() == writesAfterBoot);
+        g_input24vPresent = false;
+    }
+    /* M) The two recovery numbers are read LIVE from Changeover (ids 150 and 165),
+          not from a private copy: moving them moves the Wi-Fi recovery point too,
+          so one setting on the panel serves both modules. */
+    {
+        func__EspLink_HostTest_Reset();
+        g_changeoverRestFloorMv = 22000u;
+        g_changeoverHealthyHoldMs = 1000u;
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        snapshot_set(true, false, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_HostTest_RestPeakMv() == 0u);
+        /* 22520 mV rests above the lowered floor and stays healthy, so the
+           shortened hold window opens the latch on its 10th unbroken cycle. */
+        run_repeat(9u);
+        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_19PCT);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == true);
+        g_changeoverRestFloorMv = 25000u;
+        g_changeoverHealthyHoldMs = 10000u;
+    }
+    /* N) A cycle without a valid measurement is a BREAK in the evidence, exactly
+          like a voltage dip: the healthy window restarts and the recovery is
+          postponed. Missing data still never wakes the ESP by itself. */
+    {
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        func__EspLink_Init();
+        snapshot_set(true, false, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        snapshot_set(true, false, TEST_BAT_MV_RESTED);
+        run_repeat(50u);
+        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 5000u);
+        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_RESTED);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        snapshot_set(false, false, TEST_BAT_MV_RESTED);
+        run_once();
+        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 0u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        snapshot_set(true, false, TEST_BAT_MV_RESTED);
+        run_repeat(99u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == true);
+    }
+    /* O) A deliberate human act still opens a latched cutoff at once: an active
+          manual test mode and the panel disabling the policy (cutoff = 0) are
+          orders, not evidence about the pack, so they wait for no window. */
+    {
+        uint32_t applied = 0u;
+        func__EspLink_HostTest_Reset();
+        g_input24vPresent = false;
+        g_manualTestModeActive = false;
+        func__EspLink_Init();
+        snapshot_set(true, false, TEST_BAT_MV_3PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        g_manualTestModeActive = true;
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == true);
+        g_manualTestModeActive = false;
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT,
+                                       0u, &applied) == true);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == true);
+        CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT,
+                                       20u, &applied) == true);
     }
     printf("checks: %u, failures: %u\n", g_checks, g_failures);
     return (g_failures == 0u) ? 0 : 1;

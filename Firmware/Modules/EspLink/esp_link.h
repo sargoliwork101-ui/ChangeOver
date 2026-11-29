@@ -137,7 +137,13 @@
  *      timing/battery-cutoff windows on battery:
  *        - Battery cutoff (< 20 % by default): when running on battery and
  *          battery percentage drops below the threshold, ESP is powered down
- *          completely (CH_PD low) and does not turn on at all.
+ *          completely (CH_PD low) and does not turn on at all. Closing this
+ *          latch is IMMEDIATE - one sample below the cutoff is enough.
+ *        - Recovery (user decision 2026-11-20, "exactly like Changeover"):
+ *          opening that latch again is NOT a percent hysteresis any more. It
+ *          needs the same evidence the Changeover module requires before it
+ *          puts a pack back on the load, or an unbroken input-detect signal.
+ *          See ESPLINK_WIFI_RECOVER_* below.
  *        - First 30 minutes (1800000 ms) on battery with no user connected:
  *          ESP stays ON (CH_PD high) at low antenna TX power.
  *        - After 30 minutes: STM32 cycles CH_PD 2 minutes OFF (120000 ms) and
@@ -168,6 +174,31 @@
 #define ESPLINK_WIFI_BAT_CUTOFF_MIN_PCT           0u
 #define ESPLINK_WIFI_BAT_CUTOFF_MAX_PCT         100u
 #define ESPLINK_WIFI_CLIENT_HOLD_MS           15000u
+/*
+ * [EN] Wi-Fi cutoff RECOVERY evidence (user decision 2026-11-20, option B:
+ *      "exactly like Changeover"). A latched cutoff is cleared by one of:
+ *        1. the input-detect signal held WITHOUT A BREAK for
+ *           ESPLINK_WIFI_INPUT_STABLE_MS (mirrors CHANGEOVER_INPUT_STABLE_MS),
+ *           so a bouncing pin can no longer flap the ESP on and off;
+ *        2. the pack having RESTED at or above the Changeover rest floor
+ *           (parameter id 165, default 25000 mV) while latched and on battery,
+ *           AND then holding at or above ESPLINK_WIFI_RECOVER_MIN_MV without a
+ *           break for the Changeover healthy-hold time (parameter id 150,
+ *           default 10000 ms). One dip below that floor, or one cycle without a
+ *           valid measurement, restarts the window from zero.
+ *      An active manual test mode and cutoff == 0 (policy disabled from the
+ *      panel) still clear the latch at once: they are deliberate human acts.
+ *      The two MV/MS numbers below are compile-time FALLBACKS used only when
+ *      MODULE_CHANGEOVER is 0; they mirror the Changeover defaults. Unit:
+ *      millivolts and milliseconds. Effect with the factory numbers: the Wi-Fi
+ *      returns at 25.0 V (about 50 % on the default 21..29 V map) instead of
+ *      the former cutoff + 2 % (about 22.8 V), which is stricter, so the
+ *      "must not come back" rule of the 2026-10-22 agreement still holds.
+ */
+#define ESPLINK_WIFI_RECOVER_MIN_MV           21200u
+#define ESPLINK_WIFI_RECOVER_REST_FLOOR_MV    25000u
+#define ESPLINK_WIFI_RECOVER_HOLD_MS          10000u
+#define ESPLINK_WIFI_INPUT_STABLE_MS          30000u
 /*
  * ==================== Handshake / (v1.111) ====================
  * [EN] User order 2026-10-25: "the board and the ESP must shake hands so I can
@@ -659,11 +690,16 @@ uint32_t func__EspLink_GetBatteryIdleElapsedMs(void);
  */
 void func__EspLink_NotifyWifiClientState(bool bool__connected);
 /**
- * @brief  [EN] Update the latest battery state-of-charge percentage (0..100)
- *              used by the Wi-Fi battery cutoff policy.
+ * @brief  [EN] Record the battery evidence of one valid measurement cycle: the
+ *              state-of-charge percentage (0..100) used by the cutoff compare,
+ *              and the pack voltage in mV used by the recovery gates. Both come
+ *              from the same snapshot, so they are written together; a percent
+ *              without its voltage could not be judged against the rest floor.
  * @param  uint8_t__batteryPct [EN] Battery percentage (0..100) /
+ * @param  uint32_t__voltageMv [EN] Pack voltage of the same cycle, mV /
  */
-void func__EspLink_SetBatteryPercent(uint8_t uint8_t__batteryPct);
+void func__EspLink_SetBatteryState(uint8_t uint8_t__batteryPct,
+                                   uint32_t uint32_t__voltageMv);
 /**
  * @brief  [EN] Read the battery state-of-charge percentage (0..100) currently
  *              seen by the Wi-Fi power-saving policy.
@@ -677,7 +713,10 @@ uint8_t func__EspLink_GetBatteryPercent(void);
  *                timer resets to 0.
  *              - On battery with battery percentage below the configured
  *                cutoff (default 20 %): CH_PD is driven OFF completely and
- *                does not turn on at all.
+ *                does not turn on at all. That latch closes on the first
+ *                sample below the cutoff and opens again ONLY through the
+ *                recovery gates of ESPLINK_WIFI_RECOVER_* / the stable input
+ *                window - a percent above the cutoff is no longer enough.
  *              - On battery at/above cutoff with user connected: CH_PD stays
  *                ON and the battery idle timer resets to 0.
  *              - On battery at/above cutoff with no user connected: CH_PD
@@ -728,5 +767,8 @@ void func__EspLink_HostTest_HandleHelloFrame(const uint8_t *uint8_t__payload,
                                              uint16_t uint16_t__length);
 uint32_t func__EspLink_HostTest_ClientHoldMs(void);
 bool func__EspLink_HostTest_WifiClientConnected(void);
+uint32_t func__EspLink_HostTest_HealthyHoldMs(void);
+uint32_t func__EspLink_HostTest_RestPeakMv(void);
+uint32_t func__EspLink_HostTest_InputHoldMs(void);
 #endif
 #endif /* ESP_LINK_H */
