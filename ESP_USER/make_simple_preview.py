@@ -35,6 +35,7 @@ make_simple_preview.py - ساخت فایل مستقل سیمولاتور پنل 
 
 اجرا:  python3 ESP_USER/make_simple_preview.py
 خروجی: ESP_USER/simple_preview.html
+تقویم از همان charge_calendar.h نسخهٔ ESP خوانده و برای اجرای آفلاین جاسازی می‌شود.
 """
 import json
 import re
@@ -73,6 +74,14 @@ def panel_html():
     if "</html>" not in html:
         die("simple_panel.h does not look like a complete page")
     return html
+def about_json():
+    """Read the same editable raw literal that the ESP compiles."""
+    text = (HERE / "about_content.h").read_text(encoding="utf-8")
+    raw = text.split('R"about(', 1)[1].split(')about"', 1)[0]
+    values = json.loads(raw)
+    if not isinstance(values, dict) or any(not isinstance(value, str) for value in values.values()):
+        die("about_content.h must contain a JSON object with string values")
+    return raw
 def panel_number_constants():
     """[FA] ثابت‌های عددی پنل که در خطوط `const NAME=12, NAME2=34` هستند.
 
@@ -222,6 +231,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
   var STATES = __STATES__;          /* نام حالت‌های ۰..۹ شارژر، از سند */
   var RANGES = __RANGES__;          /* بازه‌های نمودار، از simple_config.h */
   var SCALES = __SCALES__;          /* میلی‌ولت بر شمارش ADC (یا null) */
+  var PACK_DEFAULT_LIMIT = __PACK_DEFAULT_LIMIT__;
   var WIFI_SSID = __WIFI_SSID__;
   var WIFI_PASS = __WIFI_PASS__;
   var PANEL = __PANEL__;            /* ثابت‌های عددی خود پنل */
@@ -262,6 +272,8 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     var query = '';
     if (board.vmin !== PANEL.BAT_VMIN) { query += '&p74=' + board.vmin; }
     if (board.vmax !== PANEL.BAT_VMAX) { query += '&p75=' + board.vmax; }
+    if (board.cvmin !== PANEL.CHG_VMIN) { query += '&p119=' + board.cvmin; }
+    if (board.cvmax !== PANEL.CHG_VMAX) { query += '&p120=' + board.cvmax; }
     return query;
   }
 
@@ -269,10 +281,9 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
                    chargeCountCh1: 21, chargeCountCh2: 21, chargeSecCh1: 7031, chargeSecCh2: 6687,
                    resetCount: 3, boardTime: Math.floor(Date.now() / 1000) };
   var mock = { user: '', role: 0, theme: 0, ssid: WIFI_SSID, pass: WIFI_PASS,
-               userPass: '',   /* رمز عوض‌شدهٔ کاربر در حالت آفلاین - خالی یعنی پیش‌فرض‌ها */
+               token: '', deletedFiles: [], historyClearedAt: 0, userPass: 'admin',   /* Fixed fixture credential, not writable through HTTP. */
                users: [{ name: 'admin', role: 1 }] };
   var mockActive = (location.protocol === 'file:');   /* فقط وقتی فایلی باز شده باشد */
-  var mockUntil = 0;                                  /* اگر سرور نبود، موقتاً جای بردی */
   var originalFetch = window.fetch ? window.fetch.bind(window) : null;
   var controls = [];                /* کنترل‌هایی که خودشان را از sim رنگ می‌کنند */
 
@@ -345,58 +356,55 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     return { flags: flags, t: t };
   }
 
-  /* ---------- مدل کوچک «تاریخچهٔ وضعیت» (آینهٔ simple_log.h) ----------
-     همان قواعد فرم‌ور: ردیف فقط با تغییر واقعی، ادغام ۲ثانیه‌ای، گام ۲۰۰ میلی‌ولت
-     حداکثر یکی در دقیقه، قطع/وصل ارتباط پس از ۵ ثانیه، ضربان ۶ساعته. ردیف بوت
-     بی‌نیاز از برد نوشته می‌شود (v1.106). ردیف‌ها در حافظهٔ مرورگر می‌مانند تا
-     بعداً قابل استفاده باشند و از همان جا CSV می‌گیرند. */
+  /* Event-log model: voltage step is derived from the firmware configuration.
+     Existing coalescing, minute cooldown and discharge-rise exception are unchanged. */
   var EVT_CHG_BOOT=1, EVT_CHG_MAINS=2, EVT_CHG_CHG1=4, EVT_CHG_CHG2=8,
       EVT_CHG_FAULT=16, EVT_CHG_FLAGS=32, EVT_CHG_BAND=64, EVT_CHG_LINK=128,
       EVT_CHG_MODE=256, EVT_CHG_DEAD=512, EVT_CHG_VSTEP=1024;
   var EVT_NOTE_NONE=0, EVT_NOTE_LOW_STOP=1, EVT_NOTE_LINK_LOST=2,
-      EVT_NOTE_LINK_BACK=3, EVT_NOTE_HEARTBEAT=5, EVT_NOTE_MANUAL=6;
-  var EVT_MIN_MS=2000, EVT_VSTEP_MV=200, EVT_VSTEP_MIN_MS=60000,
-      EVT_LINK_TIMEOUT_MS=5000, EVT_HEARTBEAT_MS=3600000, EVT_MAX_ROWS=2000;
+      EVT_NOTE_LINK_BACK=3, EVT_NOTE_HEARTBEAT=5, EVT_NOTE_MANUAL=6, EVT_NOTE_DAY_START=7;
+  var EVT_MIN_MS=2000, EVT_VSTEP_MV=__LOG_VSTEP_MV__, EVT_VSTEP_MIN_MS=60000,
+      EVT_LINK_TIMEOUT_MS=5000, EVT_HEARTBEAT_MS=3600000, EVT_MAX_ROWS=__LOG_MAX_ROWS__, EVT_MAX_DAYS=__LOG_MAX_DAYS__;
   var evtRows=[], evtPendingMask=0, evtPendingNote=0, evtLastRowMs=0, evtLastRowOk=false,
       evtLastStepMs=0, evtLastStepOk=false, evtHasPrev=false, evtPrev=null,
       evtPrevV24=0, evtLinkDown=false, evtLastFrameMs=0, evtSeen=false,
       evtSessionMs=Date.now(), evtBooted=false;
   try {
-    var evtSaved = window.localStorage && localStorage.getItem('co_evt_rows_v1');
+    var evtSaved = window.localStorage && localStorage.getItem('co_evt_rows_v2_18');
     if (evtSaved) { evtRows = JSON.parse(evtSaved) || []; if (evtRows.length) evtLastRowOk = true; }
   } catch (e) { evtRows = []; }
   function evtPersist() {
-    try { if (window.localStorage) localStorage.setItem('co_evt_rows_v1', JSON.stringify(evtRows)); } catch (e) {}
+    try { if (window.localStorage) localStorage.setItem('co_evt_rows_v2_18', JSON.stringify(evtRows)); } catch (e) {}
   }
   function evtNowSec() { return Math.floor(Date.now() / 1000); }
   function evtDayCode(sec) {
     var d = new Date((sec || evtNowSec()) * 1000);
     return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
   }
-  function evtPct(v) {
-    /* v1.109 mirror: discharge map 74/75, factory 21,000..29,000 mV */
-    var P0 = (typeof P !== 'undefined') ? P : {};
-    var vmin = (P0[74] != null) ? P0[74] : 21000, vmax = (P0[75] != null) ? P0[75] : 29000;
-    if (v <= vmin) return 0;
-    if (v >= vmax) return 100;
-    return Math.floor(((v - vmin) * 100) / (vmax - vmin));
-  }
   function evtWrite(mask, note, flags, fl2, t) {
-    if (evtRows.length >= EVT_MAX_ROWS) { return; }
+    var today=evtDayCode(evtNowSec());
+    var cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-EVT_MAX_DAYS+1);
+    evtRows=evtRows.filter(function(r){return r[0]>=cutoff.getTime()/1000;});
+    var dayRows=evtRows.filter(function(r){return evtDayCode(r[0])===today;});
+    if (!dayRows.length && note!==EVT_NOTE_DAY_START) evtWrite(0,EVT_NOTE_DAY_START,flags,fl2,t);
+    var count=dayRows.filter(function(r){return r[3]!==EVT_NOTE_DAY_START;}).length;
+    if (note!==EVT_NOTE_DAY_START && count>=EVT_MAX_ROWS) return;
+    if (note!==4 && count===EVT_MAX_ROWS-1) note=4;
     var row = [evtNowSec(), Math.floor((Date.now() - counters.t0) / 1000), mask, note,
-               (flags & 0x02) ? 1 : 0, flags,
+               (flags & 0x02) ? 1 : 0, flags & 0x3D,
                t[IDX.state1], t[IDX.state2], t[IDX.fault_mask], fl2,
-               t[IDX.v_bat24_mv], t[IDX.v_bat_low_mv], t[IDX.v_bat_high_mv],
-               t[IDX.imb_mv], t[IDX.dead_mask],
-               t[IDX.v_in_mv], t[IDX.v_bat12_mv],
+               t[IDX.v_bat_low_mv], t[IDX.v_bat_high_mv], t[IDX.dead_mask],
+               t[IDX.v_in_mv],
                t[IDX.i1_filtered_ma], t[IDX.i2_filtered_ma],
-               t[IDX.duty1_permille], t[IDX.duty2_permille], evtPct(t[IDX.v_bat24_mv])];
+               t[IDX.duty1_permille], t[IDX.duty2_permille]];
     evtRows.push(row);
+    if (note===EVT_NOTE_DAY_START) { evtPersist(); return; }
     evtLastRowMs = Date.now(); evtLastRowOk = true;
     if (mask & EVT_CHG_VSTEP) { evtLastStepMs = Date.now(); evtLastStepOk = true; }
     evtPrevV24 = t[IDX.v_bat24_mv];
     evtPendingMask = 0; evtPendingNote = EVT_NOTE_NONE;
     evtPersist();
+    if (count===EVT_MAX_ROWS-2 && note!==4) evtWrite(0,4,flags,fl2,t);
   }
   function evtFlush() {
     if (!evtPendingMask && evtPendingNote === EVT_NOTE_NONE) { return; }
@@ -412,6 +420,8 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
   var evtLastFlags = 0, evtLastFl2 = 0, evtLastT = null;
   function evtFrame(linkUp, flags, fl2, t) {
     evtLastFlags = flags; evtLastFl2 = fl2; evtLastT = t;
+    if (!evtRows.some(function(r){return evtDayCode(r[0])===evtDayCode(evtNowSec());}))
+      evtWrite(0,EVT_NOTE_DAY_START,flags,fl2,t);
     if (!evtBooted) {
       evtBooted = true;
       evtWrite(EVT_CHG_BOOT, EVT_NOTE_NONE, flags, fl2, t);
@@ -468,7 +478,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     }, 60000);
   }
   function evtCsvText(rows) {
-    var head = '# epoch,uptime,chg,note,mains,flags,c1,c2,fault,flags2,v24,vlow,vhigh,imb,dm,vin,v12,i1,i2,d1,d2';
+    var head = '# epoch,uptime_s,change_bits,note,mains,fl,chg1,chg2,fault_mask,flags2,vlow_mv,vhigh_mv,dead_mask,vin_mv,i1_ma,i2_ma,duty1_permille,duty2_permille';
     var lines = rows.map(function (r) { return r.join(','); });
     return [head].concat(lines).join('\n');
   }
@@ -502,6 +512,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     var now = counters.boardTime;
     var pct = [], vin = [], vpack = [], time = [];
     for (var i = 0; i < conf.len; i++) {
+      if (mock.historyClearedAt && now - (conf.len - 1 - i) * conf.stepSec < mock.historyClearedAt) continue;
       var phase = (i / conf.len) * Math.PI * 2;
       var wobble = Math.round(Math.sin(phase) * 4);
       pct.push(Math.max(0, Math.min(100,
@@ -510,7 +521,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
       vpack.push(sim.vpack - (i % 4) * 90);
       time.push(now - (conf.len - 1 - i) * conf.stepSec);
     }
-    return JSON.stringify({ range: range, count: conf.len, pct: pct, vin: vin, vpack: vpack, time: time });
+    return JSON.stringify({ range: range, count: time.length, pct: pct, vin: vin, vpack: vpack, time: time });
   }
 
   function diagJson() {
@@ -521,14 +532,14 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
       chargeCount: counters.chargeCount, chargeCountCh1: counters.chargeCountCh1,
       chargeCountCh2: counters.chargeCountCh2, chargeSecCh1: counters.chargeSecCh1,
       chargeSecCh2: counters.chargeSecCh2, uptimeSec: uptimeSec(),
-      resetCount: counters.resetCount, boardTime: now, errCount: 2, powerCount: 2,
-      errors: [
+      resetCount: counters.resetCount, boardTime: now, errCount: mock.historyClearedAt?0:2, powerCount: mock.historyClearedAt?0:2,
+      errors: mock.historyClearedAt?[]:[
         { ts: now - 7200, fault: 128, vin: 0, vpack: 25900, vlow: 12900, vhigh: 13000, s1: 1, s2: 0 },
         { ts: now - 86400, fault: 64, vin: 24100, vpack: 25200, vlow: 12400, vhigh: 12100, s1: 8, s2: 8 }
       ],
-      power: [{ off: now - 3600, on: now - 3000, dur: 600 },
+      power: mock.historyClearedAt?[]:[{ off: now - 3600, on: now - 3000, dur: 600 },
               { off: now - 172800, on: now - 171000, dur: 1800 }],
-      chargeHistory: [{ ts: now - 5400, ch: 1, dur: 3120 }, { ts: now - 12600, ch: 2, dur: 2880 }]
+      chargeHistory: mock.historyClearedAt?[]:[{ ts: now - 5400, start: now - 5400 - 3120, ch: 1, dur: 3120 }, { ts: now - 12600, start: now - 12600 - 2400, ch: 2, dur: 2400, status: 'partial' }, { ts: now, start: now - 1200, ch: 2, dur: 1200, status: 'charging' }]
     });
   }
 
@@ -546,7 +557,12 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
              text: function () { return Promise.resolve(text); } };
   }
   function bodyJson(options) {
-    try { return JSON.parse((options && options.body) || '{}'); } catch (e) { return {}; }
+    var body = (options && options.body) || '';
+    try { return JSON.parse(body || '{}'); } catch (e) {
+      var out = {};
+      new URLSearchParams(body).forEach(function (value, key) { out[key] = value; });
+      return out;
+    }
   }
   function query(url, name) {
     var found = new RegExp('[?&]' + name + '=([^&]*)').exec(url);
@@ -557,10 +573,34 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     return found ? found[1] : '';
   }
 
+  var packReview={limit:PACK_DEFAULT_LIMIT,upper:0,lower:0,at:0,revision:0};
   function mockFetch(url, options) {
     var path = routeName(url);
     var method = ((options && options.method) || 'GET').toUpperCase();
 
+    if (path === 'pack') {
+      var up=counters.chargeCountCh1-packReview.upper,down=counters.chargeCountCh2-packReview.lower;
+      var valid=sim.linkUp&&up>=0&&down>=0,count=valid?Math.max(up,down):0;
+      var progress=packReview.limit?Math.min(1000,Math.floor(count*1000/packReview.limit)):0;
+      return jsonResponse(JSON.stringify({valid:valid?1:0,state:!sim.linkUp?0:!valid?1:!packReview.limit?2:progress>=1000?5:progress>=800?4:3,count:count,progress:progress,replaced:packReview.at?1:0}));
+    }
+    if(path==='pack/settings'||path==='pack/replace'){
+      if(mock.role!==1)return jsonResponse('{"ok":0,"e":"admin"}',403);
+      var edit=bodyJson(options);
+      if(method==='POST'){
+        if(String(edit.revision)!==String(packReview.revision))return jsonResponse('{"ok":0,"e":"revision"}',409);
+        if(path==='pack/replace'){
+          if(edit.confirm!=='REPLACE_PACK')return jsonResponse('{"ok":0,"e":"confirm"}',400);
+          if(!sim.linkUp)return jsonResponse('{"ok":0,"e":"data"}',409);
+          packReview.upper=counters.chargeCountCh1;packReview.lower=counters.chargeCountCh2;packReview.at=counters.boardTime;packReview.revision++;
+        }else{
+          if(!/^\d+$/.test(String(edit.limit))||Number(edit.limit)>100000)return jsonResponse('{"ok":0,"e":"limit"}',400);
+          if(packReview.limit!==Number(edit.limit)){packReview.limit=Number(edit.limit);packReview.revision++;}
+        }
+      }
+      return jsonResponse(JSON.stringify({ok:1,invalid:0,limit:packReview.limit,at:packReview.at,revision:packReview.revision}));
+    }
+    if (path === 'about') return jsonResponse(__ABOUT__);
     if (path === 't') { return jsonResponse(telemetryJson()); }
     if (path === 'charts') { return jsonResponse(chartJson(query(url, 'range') || '1d')); }
     if (path === 'diag') { return jsonResponse(diagJson()); }
@@ -578,6 +618,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
       return jsonResponse(evtCsvText(dlRows), 200);
     }
     if (path === 'evt/clr') {
+      if (mock.role !== 1) { return jsonResponse('{"ok":0,"e":"admin"}', 403); }
       var rmDays = evtDaysList().length;
       evtRows = []; evtHasPrev = false; evtLastRowOk = false; evtBooted = false;
       evtPersist();
@@ -585,18 +626,44 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     }
     if (path === 'evt/fs') {
       var daysNow = evtDaysList();
-      var fsFiles = daysNow.map(function (d) { return { name: 'evt-' + d + '.csv', size: 1024, own: 1 }; });
-      fsFiles.push({ name: 'users.json', size: 164, own: 1 });
-      fsFiles.push({ name: 'wifi.json', size: 128, own: 1 });
+      var fsFiles = daysNow.map(function (d) { return { name: '/evt-' + d + '.csv', size: 1024 }; });
+      if(mock.deletedFiles.indexOf('/users.json')<0)fsFiles.push({ name: '/users.json', size: 164 });
+      if(mock.deletedFiles.indexOf('/wifi.json')<0)fsFiles.push({ name: '/wifi.json', size: 128 });
       var usedSum = fsFiles.reduce(function (s, x) { return s + x.size; }, 0);
-      return jsonResponse(JSON.stringify({ fs: 1, mountFail: 0, total: 2097152, used: usedSum, files: fsFiles, fileBytes: usedSum, more: 0 }), 200);
+      if(mock.role!==1)fsFiles=fsFiles.filter(function(f){return /^\/evt-/.test(f.name);});
+      var offset=+(query(url,'offset')||0),count=fsFiles.length,page=fsFiles.slice(offset,offset+32),next=offset+page.length;
+      return jsonResponse(JSON.stringify({ fs: 1, mountFail: 0, total: 2097152, used: usedSum, files: page, fileBytes: usedSum, more: Math.max(0,count-next),count:count,next:next<count?next:-1 }), 200);
+    }
+    if (path === 'evt/file') {
+      if(method!=='POST')return jsonResponse('{"ok":0}',405);
+      if(mock.role!==1)return jsonResponse('{"ok":0,"e":"admin"}',403);
+      if(['/pack_review.txt','/pack_review.txt.tmp'].includes(bodyJson(options).name))return jsonResponse('{"ok":0,"e":"protected"}',409);
+      var name=bodyJson(options).name||'',match=/^\/evt-(\d{8})\.csv$/.exec(name);
+      if(!/^\/[^/\\\x00-\x1f]+$/.test(name)||name==='/.'||name==='/..')return jsonResponse('{"ok":0,"e":"path"}',400);
+      var exists=match?evtDaysList().indexOf(match[1])>=0:(['/users.json','/wifi.json'].indexOf(name)>=0&&mock.deletedFiles.indexOf(name)<0);
+      if(!exists)return jsonResponse('{"ok":0,"e":"missing"}',404);
+      if(match){evtRows=evtRows.filter(function(r){return String(evtDayCode(r[0]))!==match[1];});evtPersist();}
+      else mock.deletedFiles.push(name);
+      return jsonResponse('{"ok":1}',200);
     }
     if (path === 'evt/clean') {
       if (mock.role !== 1) { return jsonResponse('{"ok":0,"e":"admin"}', 403); }
       return jsonResponse('{"ok":1,"removed":0,"freed":0}', 200);
     }
+    if (path === 'factory/reset') {
+      if(method!=='POST')return jsonResponse('{"ok":0}',405);
+      if(mock.role!==1)return jsonResponse('{"ok":0,"e":"admin"}',403);
+      if(bodyJson(options).confirm!=='ERASE_ESP')return jsonResponse('{"ok":0,"e":"confirm"}',400);
+      packReview={limit:PACK_DEFAULT_LIMIT,upper:0,lower:0,at:0,revision:0};
+      mock.deletedFiles=[];mock.historyClearedAt=counters.boardTime+1;
+      evtRows=[];evtHasPrev=false;evtLastRowOk=false;evtBooted=false;evtPersist();
+      mock.user='';mock.role=0;mock.token='';mock.userPass='admin';mock.users=[{name:'admin',role:1}];
+      mock.ssid=WIFI_SSID;mock.pass=WIFI_PASS;mock.theme=0;
+      return jsonResponse('{"ok":1,"erased":1,"restart":1}',200);
+    }
     if (path === 'evt/format') {
       if (mock.role !== 1) { return jsonResponse('admin', 403); }
+      mock.deletedFiles=[];mock.historyClearedAt=counters.boardTime+1;
       evtRows = []; evtHasPrev = false; evtLastRowOk = false; evtBooted = false;
       evtPersist();
       return jsonResponse('ok', 200);
@@ -623,36 +690,20 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
       var credentials = bodyJson(options);
       var user = credentials.user !== undefined ? credentials.user : query(url, 'user');
       var pass = credentials.pass !== undefined ? credentials.pass : query(url, 'pass');
-      var defaultPass = (user === 'admin') ? 'admin' : ((user === 'viewer') ? 'viewer' : null);
-      var expected = (mock.userPass && user === mock.user) ? mock.userPass : defaultPass;
+      var expected = user === 'admin' ? (mock.userPass || 'admin') : null;
       if (expected !== null && pass === expected) {
         var newRole = (user === 'admin') ? 1 : 0;
         /* نشست یکتا: هم‌سطح یا پایین‌تر رد؛ فقط دسترسی بالاتر جایگزین می‌شود */
-        if (mock.user && newRole <= mock.role) {
+        if (mock.user && newRole <= mock.role && (!mock.token || !options || !options.headers || options.headers['X-Admin-Token'] !== mock.token)) {
           return jsonResponse('{"ok":0,"e":"busy","msg":"یک ورود فعال هست؛ فقط دسترسی بالاتر می‌تواند جای آن را بگیرد"}', 409);
         }
-        mock.user = user; mock.role = newRole;
-        return jsonResponse('{"ok":1,"user":"' + user + '","role":' + mock.role + '}');
+        mock.user = user; mock.role = newRole;mock.token=mock.token||'f'.repeat(64);
+        return jsonResponse('{"ok":1,"user":"' + user + '","role":' + mock.role + ',"token":"'+mock.token+'"}');
       }
       return jsonResponse('{"ok":0,"e":"wrong"}', 401);
     }
-    if (path === 'logout') { mock.user = ''; mock.role = 0; return jsonResponse('{"ok":1}'); }
-    if (path === 'setpass') {
-      var change = bodyJson(options);
-      var target = (change.user || '').trim();
-      if (!mock.user) { return jsonResponse('{"ok":0,"e":"login"}', 403); }
-      if (!target || !change.new) { return jsonResponse('{"ok":0,"e":"user/new"}', 400); }
-      if ((change.new || '').length < 4) { return jsonResponse('{"ok":0,"e":"pass 4-32"}', 400); }
-      if (change.new2 && change.new2 !== change.new) { return jsonResponse('{"ok":0,"e":"mismatch"}', 400); }
-      if (mock.role !== 1 && target !== mock.user) { return jsonResponse('{"ok":0,"e":"self"}', 403); }
-      var wantOld = (mock.userPass && target === mock.user) ? mock.userPass
-                                                           : ((target === 'admin') ? 'admin' : 'viewer');
-      if (target === mock.user && (change.old || '') !== wantOld) {
-        return jsonResponse('{\"ok\":0,\"e\":\"old\"}', 400);
-      }
-      if (target === mock.user) { mock.userPass = change.new; }   /* در حالت آفلاین هم رمز عوض می‌شود */
-      return jsonResponse('{"ok":1}');
-    }
+    if (path === 'logout') { mock.user = ''; mock.role = 0; mock.token = ''; return jsonResponse('{"ok":1}'); }
+    if (path === 'setpass') { return jsonResponse('{"ok":0,"e":"unknown"}', 404); }
     if (path === 'users') {
       if (mock.role !== 1) { return jsonResponse('{"ok":0,"e":"admin"}', 403); }
       if (method === 'POST') {
@@ -691,6 +742,26 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
       mock.ssid = wifi.ssid || mock.ssid; mock.pass = wifi.pass || mock.pass;
       return jsonResponse('{"ok":1,"reboot":1}');
     }
+    if (path === 'clock') {
+      var clock = bodyJson(options), secText = query(url,'sec');
+      if (secText === null || secText === '') secText = clock.sec;
+      var hasSec = secText !== undefined && secText !== null;
+      var tzText = query(url,'tz');
+      if (tzText === null || tzText === '') tzText = clock.tz;
+      if (!hasSec && mock.role !== 1) return jsonResponse('{"ok":0,"e":"admin"}',403);
+      var sec = Number(secText), tz = tzText === undefined || tzText === null ? 0 : Number(tzText);
+      if ((hasSec && (!/^[0-9]+$/.test(String(secText)) || sec < 1600000000 || sec > 2147483647)) ||
+          !Number.isInteger(tz) || tz < -50400 || tz > 50400) return jsonResponse('{"ok":0,"e":"time"}',400);
+      if (hasSec) counters.boardTime = sec;
+      return jsonResponse(JSON.stringify({ok:hasSec?1:0,sec:counters.boardTime}));
+    }
+    if (path === 'latch/reset') {
+      if (mock.role !== 1) return jsonResponse('{"ok":0,"e":"admin"}',403);
+      var resetN=bodyJson(options).n;
+      if (resetN!=='5' && resetN!=='6' && resetN!=='8')
+        return jsonResponse('{"ok":0,"e":"reset","allowed":[5,6,8]}',400);
+      return jsonResponse(JSON.stringify({ok:1,n:Number(resetN)}));
+    }
     if (path === 'time') {
       if (mock.role !== 1) { return jsonResponse('{"ok":0,"e":"admin"}', 403); }
       counters.boardTime = parseInt(query(url, 'ts') || '0', 10) || counters.boardTime;
@@ -712,6 +783,8 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
       var linkFlag = num('link'); if (linkFlag !== null) { sim.linkUp = (linkFlag === 1); }
       var param = num('p74'); if (param !== null) { board.vmin = param; }
       param = num('p75'); if (param !== null) { board.vmax = param; }
+      param = num('p119'); if (param !== null) { board.cvmin = param; }
+      param = num('p120'); if (param !== null) { board.cvmax = param; }
       param = num('p66'); if (param !== null) { board.gPer = param; }
       param = num('p67'); if (param !== null) { board.gOff = param; }
       return jsonResponse('{"ok":1}');
@@ -719,39 +792,12 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     return jsonResponse('{"ok":0,"e":"sim"}', 404);
   }
 
-  /* آفلاین هر مسیر داخلی از همین‌جا جواب می‌گیرد؛ اگر سرور سیمولاتور بالا
-     باشد (حالت زنده) درخواست واقعاً به سرور می‌رود */
-  /* کلید آزمون: اگر خود آزمون این را true کند، هیچ‌وقت دادهٔ جعلی جای
-     دادهٔ واقعی سرور را نمی‌گیرد (برای سنجش دقیق مسیر واقعی) */
+  /* HTTP previews always use the real server, including after an error. */
   var noMock = (window.__CO_NO_MOCK__ === true);
   window.fetch = function (url, options) {
-    if (mockActive && !noMock) {
-      return Promise.resolve(mockFetch(String(url), options));
-    }
-    if (!originalFetch) { return Promise.resolve(mockFetch(String(url), options)); }
-    if (!noMock && Date.now() < mockUntil) {   /* سرور چند لحظه پیش جواب نداده بود */
-      return Promise.resolve(mockFetch(String(url), options));
-    }
-    return originalFetch(url, options).then(function (response) {
-      /* جوابِ ۴۰۴ یعنی سرور آن مسیر را ندارد (مثلاً سرور ایستای پیش‌نمایش)؛
-         مثلِ بی‌جواب‌ماندن، چند ثانیه شبیه‌ساز جواب می‌دهد تا صفحه زنده بماند. */
-      var path = routeName(String(url));
-      if (!noMock && response && response.status === 404 &&
-          (path === 't' || path === 'charts' || path === 'diag' || path.indexOf('evt') === 0)) {
-        mockUntil = Date.now() + 10000;
-        return mockFetch(String(url), options);
-      }
-      return response;
-    }).catch(function (error) {
-      var path = routeName(String(url));
-      if (path === 't' || path === 'charts' || path === 'diag' || path.indexOf('evt') === 0) {
-        /* یک بار جواب نداد - فقط چند ثانیه حالت شبیه‌ساز تا داده جعلی
-           جای داده واقعی را برای همیشه نگیرد؛ دفعه بعد دوباره سرور امتحان می‌شود */
-        mockUntil = Date.now() + 10000;
-        return Promise.resolve(mockFetch(String(url), options));
-      }
-      throw error;
-    });
+    if (mockActive && !noMock) return Promise.resolve(mockFetch(String(url), options));
+    if (!originalFetch) return Promise.reject(new Error('Network fetch unavailable'));
+    return originalFetch(url, options);
   };
 
   /* دانلود تاریخچه در حالت آفلاین: اگر سرور واقعی فایل را داد همان؛ وگرنه
@@ -833,8 +879,6 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     }
     input.addEventListener('input', function () {
       board[id] = Number(input.value);
-      if (id === 'vmin') { board.cvmin = board[id]; }
-      if (id === 'vmax') { board.cvmax = board[id]; }
       readout.textContent = board[id] + ' mV';
       applySim(); simRefresh();
     });
@@ -872,8 +916,10 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     var paramBox = el('div', { 'class': 'simbox' });
     paramBox.appendChild(el('div', { 'class': 'simhint' },
       'پارامترهای خود برد (درصد فول/خالی باتری - همان‌هایی که چراغ سبز با آن‌ها چشمک می‌زند)'));
-    paramSlider(paramBox, '۰٪ باتری (پارامتر ۷۴)', 'vmin', 15000, 25000);
-    paramSlider(paramBox, '۱۰۰٪ باتری (پارامتر ۷۵)', 'vmax', 25000, 32000);
+    paramSlider(paramBox, '۰٪ دشارژ (پارامتر ۷۴)', 'vmin', 15000, 25000);
+    paramSlider(paramBox, '۱۰۰٪ دشارژ (پارامتر ۷۵)', 'vmax', 25000, 32000);
+    paramSlider(paramBox, '۰٪ شارژ (پارامتر ۱۱۹)', 'cvmin', 15000, 25000);
+    paramSlider(paramBox, '۱۰۰٪ شارژ (پارامتر ۱۲۰)', 'cvmax', 25000, 32000);
     page.appendChild(paramBox);
 
     var stateBox = el('div', { 'class': 'simbox' });
@@ -1010,19 +1056,23 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
 })();
 </script>
 """
-PLACEHOLDERS = ("__FIELD_INDEX__", "__TLM_N__", "__FAULT_BITS__", "__STATES__", "__RANGES__",
-                "__SCALES__", "__WIFI_SSID__", "__WIFI_PASS__", "__PANEL__", "__BOOT__",
-                "__MA_PER_COUNT__", "__UV_PER_COUNT__")
+PLACEHOLDERS = ("__ABOUT__", "__FIELD_INDEX__", "__TLM_N__", "__FAULT_BITS__", "__STATES__", "__RANGES__",
+                "__SCALES__", "__PACK_DEFAULT_LIMIT__", "__WIFI_SSID__", "__WIFI_PASS__", "__PANEL__", "__BOOT__",
+                "__MA_PER_COUNT__", "__UV_PER_COUNT__", "__LOG_VSTEP_MV__", "__LOG_MAX_ROWS__", "__LOG_MAX_DAYS__")
 def build_shim(field_map, tlm_n, bits, states, ranges, scales, panel, boot):
     """[FA] جای‌گذاری مقادیر مشتق‌شده در قالب JS سیمولاتور."""
     shim = SHIM
     for token, value in (
             ("__FIELD_INDEX__", json.dumps(field_map, ensure_ascii=False)),
             ("__TLM_N__", str(tlm_n)),
+            ("__LOG_VSTEP_MV__", str(config_define("SIMPLE_LOG_VSTEP_MV"))),
+            ("__LOG_MAX_ROWS__", str(config_define("SIMPLE_LOG_MAX_ROWS_PER_DAY"))),
+            ("__LOG_MAX_DAYS__", str(config_define("SIMPLE_LOG_MAX_DAYS"))),
             ("__FAULT_BITS__", json.dumps(bits, ensure_ascii=False)),
             ("__STATES__", json.dumps(states, ensure_ascii=False)),
             ("__RANGES__", json.dumps(ranges, ensure_ascii=False)),
             ("__SCALES__", json.dumps(scales, ensure_ascii=False) if scales else "null"),
+            ("__PACK_DEFAULT_LIMIT__", str(config_define("SIMPLE_PACK_DEFAULT_LIMIT"))),
             ("__WIFI_SSID__", json.dumps(config_string("SIMPLE_WIFI_AP_SSID"))),
             ("__WIFI_PASS__", json.dumps(config_string("SIMPLE_WIFI_AP_PASS"))),
             ("__PANEL__", json.dumps(panel, ensure_ascii=False)),
@@ -1030,10 +1080,14 @@ def build_shim(field_map, tlm_n, bits, states, ranges, scales, panel, boot):
             ("__MA_PER_COUNT__", "%.6f" % MA_PER_COUNT),
             ("__UV_PER_COUNT__", "%.3f" % UV_PER_COUNT)):
         shim = shim.replace(token, value)
+    shim = shim.replace("__ABOUT__", json.dumps(about_json(), ensure_ascii=False))
     for token in PLACEHOLDERS:
         if token in shim:
             die("placeholder %s was not replaced" % token)
-    return shim
+    calendar = (HERE / "charge_calendar.h").read_text(encoding="utf-8").split('R"calendar(', 1)[1].split(')calendar"', 1)[0]
+    footer = (HERE / "about_footer.h").read_text(encoding="utf-8").split('R"footer(', 1)[1].split(')footer"', 1)[0]
+    pack = (HERE / "pack_review_panel.h").read_text(encoding="utf-8").split('R"packjs(', 1)[1].split(')packjs"', 1)[0]
+    return shim + '<script data-pack-review>\n' + pack + '\n</script>\n' + '<script data-charge-calendar>\n' + calendar + '\n</script>\n<script data-company-footer>\n' + footer + '\n</script>\n'
 def main():
     html = panel_html()
     panel = panel_number_constants()
@@ -1060,15 +1114,11 @@ def main():
             die("simple_panel.h does not define %s" % needed)
     shim = build_shim(field_map, tlm_n, bits, states, chart_ranges(), bsp_volt_scales(),
                       panel, BOOT_VOLTAGES)
-    generated = html.replace("</head>", shim + "</head>", 1)
+    generated = html.replace('<script src="/calendar.js" defer></script>', '').replace('<script src="/about.js" defer></script>', '').replace('<script src="/pack.js" defer></script>', '').replace("</head>", shim + "</head>", 1)
     if generated == html:
         die("could not inject the shim: </head> not found")
     OUT.write_text(generated, encoding="utf-8")
     print("wrote %s (%d bytes, %d TLM fields, %d fault bits)"
           % (OUT.name, len(generated), tlm_n, len(bits)))
-    synced = html[1:] if html.startswith("\n") else html
-    for extra in (HERE / "index.html", HERE / "simple_panel_clean.html"):
-        extra.write_text(synced, encoding="utf-8", newline="")
-        print("synced %s (%d bytes)" % (extra.name, len(synced.encode("utf-8"))))
 if __name__ == "__main__":
     main()

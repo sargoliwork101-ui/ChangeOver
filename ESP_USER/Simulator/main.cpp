@@ -27,6 +27,8 @@
 #include <sstream>
 #include <string>
 #include <dirent.h>
+#include <filesystem>
+#include <system_error>
 #include <sys/stat.h>
 #include <sys/types.h>
 
@@ -74,17 +76,16 @@ bool SimLittleFS::begin(bool bool__formatOnFail)
 
 bool SimLittleFS::format(void)
 {
-    DIR *dir__handle = opendir(STD_STRING_T__G__FsRoot.c_str());
-    if (dir__handle != NULL)
+    // Erase every entry, including hidden files and directories; never remove the root itself.
+    std::error_code error;
+    std::filesystem::directory_iterator entry(STD_STRING_T__G__FsRoot, error), end;
+    if (error) return false;
+    while (entry != end)
     {
-        struct dirent *entry__item;
-        while ((entry__item = readdir(dir__handle)) != NULL)
-        {
-            if (entry__item->d_name[0] == '.') { continue; }
-            std::string string__victim = STD_STRING_T__G__FsRoot + "/" + std::string(entry__item->d_name);
-            (void)::remove(string__victim.c_str());
-        }
-        closedir(dir__handle);
+        (void)std::filesystem::remove_all(entry->path(), error);
+        if (error) return false;
+        entry.increment(error);
+        if (error) return false;
     }
     return true;
 }
@@ -108,7 +109,7 @@ bool SimLittleFS::info(FSInfo &fsInfo__out)
         }
         closedir(dir__handle);
     }
-    fsInfo__out.totalBytes = 2097152u;
+    fsInfo__out.totalBytes = SIM_SIZE_T__G__FsTotalBytes;
     fsInfo__out.usedBytes = size_t__used;
     return true;
 }
@@ -118,6 +119,10 @@ File SimLittleFS::open(const char *char__ptr_path, const char *char__ptr_mode)
     return File(func__Sim_FsPath(char__ptr_path), char__ptr_mode);
 }
 
+bool SimLittleFS::rename(const char *char__ptr_from, const char *char__ptr_to)
+{
+    return ::rename(func__Sim_FsPath(char__ptr_from).c_str(), func__Sim_FsPath(char__ptr_to).c_str()) == 0;
+}
 bool SimLittleFS::remove(const char *char__ptr_path)
 {
     return ::remove(func__Sim_FsPath(char__ptr_path).c_str()) == 0;
@@ -148,7 +153,7 @@ SimDir SimLittleFS::openDir(const char *char__ptr_path)
 
         while ((entry__item = readdir(dir__handle)) != NULL)
         {
-            if (entry__item->d_name[0] == '.')
+            if (strcmp(entry__item->d_name, ".") == 0 || strcmp(entry__item->d_name, "..") == 0)
             {
                 continue;
             }
