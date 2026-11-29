@@ -78,6 +78,8 @@ int main(int argc,char**argv){
     const std::string users=[](){File f=LittleFS.open(SIMPLE_USERS_FILE,"r");return std::string(f.readString().c_str());}();
     SimplePackReview maintenance={500u,270u,330u,1793836800u,1u};
     check(func__Simple_PackSave(maintenance),"initial maintenance record");
+    SimpleWorkPeriod work={600u,1000u,3u,1u};
+    check(func__Simple_WorkSave(work),"work period shares the existing settings quota on real 64 KiB");
     unsigned blocked=0,observations=0;
     unsigned long realStart;{timeval tv;gettimeofday(&tv,nullptr);realStart=(unsigned long)tv.tv_sec*1000+tv.tv_usec/1000;}
     for(unsigned minute=0;minute<90u*1440u;minute++){
@@ -131,6 +133,7 @@ int main(int argc,char**argv){
     File f=LittleFS.open(SIMPLE_USERS_FILE,"r");check(std::string(f.readString().c_str())==users,"account bytes unchanged");f.close();
     func__Simple_PackLoad();check(!BOOL__G__PackReviewInvalid&&SIMPLE_PACK__G__Review.upper==270u&&SIMPLE_PACK__G__Review.replacedAt==1793836800u,"history cleanup preserves maintenance baseline and date");
     check(failures==0,"no physical ENOSPC writes");func__SimpleLog_ScanDays(true);
+    func__Simple_WorkLoad();check(BOOL__G__WorkActive&&SIMPLE_WORK__G__Period.charge==600u&&SIMPLE_WORK__G__Period.uptime==1000u,"history pressure and cleanup preserve the matched work offsets");
     printf("REAL LITTLEFS 64KiB PASS: profile=%d minutes=%u retained_days=%u reclaimed=%u peak_allocated=%d blocked=%u write_errors=%d\n",profile,observations,UINT8_T__G__LogIndexCount,UINT16_T__G__LogReclaimed,peak,blocked,failures);
     check(UINT8_T__G__LogIndexCount<=30u,"only logs are limited to 30 days");
     check(streams.empty(),"all files closed");lfs_unmount(&flash);return 0;

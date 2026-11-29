@@ -23,7 +23,7 @@ function check(ok,why){assert.ok(ok,why);checks++;console.log('PASS: '+why);}
   }});
   try{
    await flush();await dom.window.fetch('/t').catch(()=>{});
-   const mutations=[['/login','user=admin&pass=admin'],['/factory/reset','confirm=ERASE_ESP'],['/evt/format',''],['/evt/clr',''],['/wifi','ssid=real-network&pass=real-password'],['/pack/settings','limit=300&revision=0']];
+   const mutations=[['/login','user=admin&pass=admin'],['/factory/reset','confirm=ERASE_ESP'],['/evt/format',''],['/evt/clr',''],['/wifi','ssid=real-network&pass=real-password'],['/pack/settings','limit=300&revision=0'],['/work/reset','confirm=START_WORK_PERIOD&revision=0']];
    for(const [url,body] of mutations){
     const before=calls.filter(c=>c.route===url).length;
     let response,error;try{response=await dom.window.fetch(url,{method:'POST',body});}catch(e){error=e;}

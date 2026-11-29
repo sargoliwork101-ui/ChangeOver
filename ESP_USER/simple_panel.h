@@ -535,8 +535,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="cd">
 <div class="ti">آمار کار - محور زمان واقعی</div>
 <div class="stat-grid">
-<div class="stat"><b id="stChargeTime">--</b><span>زمان کل شارژ</span></div>
-<div class="stat"><b id="stUptime">--</b><span>کارکرد برد</span></div>
+<div class="stat"><b id="stChargeTime">--</b><span>زمان شارژ این دوره</span></div>
+<div class="stat"><b id="stUptime">--</b><span>کارکرد این دوره</span></div>
 </div>
 </div>
 <div class="cd chart-card">
@@ -595,14 +595,14 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <details class="setting-panel admin-section"><summary><svg class="glyph" aria-hidden="true"><use href="#i-file"/></svg><span>ثبت و دانلود</span></summary>
 <div class="setting-body action-row"><button class="btn action" type="button" title="ثبت لحظه" aria-label="ثبت لحظه"  onclick="uiAction(this,()=>admPost('/evt/snap',{},'عکس لحظه ثبت شد'),true)"><svg class="glyph" aria-hidden="true"><use href="#i-camera"/></svg><span>ثبت لحظه</span></button><button class="btn action" type="button" title="دانلود روز" aria-label="دانلود روز"  onclick="uiAction(this,()=>admDl())"><svg class="glyph" aria-hidden="true"><use href="#i-download"/></svg><span>دانلود روز</span></button></div></details>
 <details class="setting-panel admin-section" id="technicalInfo"><summary><svg class="glyph" aria-hidden="true"><use href="#i-activity"/></svg><span>اطلاعات فنی</span><span class="summary-note">برد و ارتباط</span></summary><div class="setting-body settings-grid">
-<div class="setting-block"><h3><svg class="glyph" aria-hidden="true"><use href="#i-settings"/></svg>اطلاعات برد</h3><div id="boardInfo" class="log">--</div></div>
+<div class="setting-block"><h3><svg class="glyph" aria-hidden="true"><use href="#i-settings"/></svg>اطلاعات برد</h3><div id="boardInfo" class="log">--</div><button class="btn action" type="button" id="workPeriodReset" onclick="uiAction(this,()=>workPeriodReset(),true)" title="شروع دورهٔ جدید آمار کار" aria-label="شروع دورهٔ جدید آمار کار"><svg class="glyph" aria-hidden="true"><use href="#i-reset"/></svg><span>شروع دورهٔ جدید آمار کار</span></button><p class="setting-note">هر دو زمانِ این دوره صفر می‌شوند؛ شمارنده‌های اصلی و تاریخچه پاک نمی‌شوند.</p></div>
 <div class="setting-block"><h3><svg class="glyph" aria-hidden="true"><use href="#i-activity"/></svg>ارتباط زنده</h3><div lang="en" dir="ltr" style="text-align:left;font-size:11px;line-height:1.9;overflow-wrap:anywhere"><div id="linkState">Link: --</div><div id="seqInfo">Frames: -- | Last update: -- ms ago</div></div></div>
 </div></details>
 <details class="setting-panel admin-section danger-zone"><summary><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>پاک‌سازی</span></summary>
 <div class="setting-body"><div class="settings-form"><label class="field" for="admClearType"><span>نوع تاریخچه</span><select id="admClearType"><option value="all">همه</option><option value="charge">شارژ</option><option value="charts">نمودارها</option><option value="diag">دیاگ</option></select></label>
 <div class="form-actions"><button class="btn action danger" type="button" title="پاک‌کردن تاریخچهٔ انتخاب‌شده" aria-label="پاک‌کردن تاریخچهٔ انتخاب‌شده"  onclick="uiAction(this,()=>admClear(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>پاک‌کردن</span></button><button class="btn action danger" type="button" title="حذف لاگ" aria-label="حذف لاگ"  onclick="uiAction(this,()=>admConfirm('/evt/clr',{},'همهٔ لاگ‌ها پاک شد','همهٔ روزهای لاگ حذف شوند؟'),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>حذف لاگ</span></button><button class="btn action danger" type="button" title="فرمت حافظه و حذف همهٔ تاریخچه‌ها" aria-label="فرمت حافظه و حذف همهٔ تاریخچه‌ها" id="admFormat" onclick="uiAction(this,()=>evtfmt(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>فرمت</span></button></div></div><p class="setting-note">حذف تاریخچه برگشت‌پذیر نیست؛ فرمت همهٔ تاریخچه‌ها را پاک می‌کند. رمزها حفظ می‌شوند.</p></div></details>
 <details class="setting-panel admin-section danger-zone"><summary><svg class="glyph" aria-hidden="true"><use href="#i-reset"/></svg><span>بازگشت کارخانهٔ پنل</span></summary>
-<div class="setting-body"><p class="setting-note">همهٔ داده‌ها و رمزهای پنل پاک می‌شوند؛ وای‌فای قطع می‌شود. برد اصلی و کالیبراسیون دست‌نخورده می‌مانند. پیش از اجرا تأیید لازم است.</p><button class="btn action danger" type="button" id="admFactoryReset" title="خام‌کردن پنل" aria-label="خام‌کردن پنل" onclick="uiAction(this,()=>factoryResetPanel(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>خام‌کردن کامل پنل</span></button></div></details>
+<div class="setting-body"><p class="setting-note">همهٔ داده‌ها و رمزهای پنل پاک می‌شوند و هر دو زمان آمار کار دورهٔ تازه‌ای را شروع می‌کنند؛ وای‌فای قطع می‌شود. برد اصلی و کالیبراسیون دست‌نخورده می‌مانند. پیش از اجرا تأیید لازم است.</p><button class="btn action danger" type="button" id="admFactoryReset" title="خام‌کردن پنل" aria-label="خام‌کردن پنل" onclick="uiAction(this,()=>factoryResetPanel(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>خام‌کردن کامل پنل</span></button></div></details>
 <div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
@@ -1583,6 +1583,7 @@ document.body.style.overflow='';
 let pt=document.getElementById('phoneTime'); if(pt) pt.textContent=fmtJalaliFull(Math.floor(Date.now()/1000));
 }
 
+let g_workEpoch=0;
 let g_diagBase=null;
 let g_diagChargeAccumMs=0;
 let g_diagChargeTickAt=0;
@@ -1602,13 +1603,13 @@ setTxt('stChargeTime', fmtSecLive(g_diagBase.charge+Math.floor(g_diagChargeAccum
 }
 function renderDiag(j){
 if(!j) return;
-if(!j.valid){
+if(!j.valid || (j.workPeriod && !j.workPeriod.valid)){
 g_diagBase=null;
 g_diagChargeAccumMs=0;
 setTxt('stChargeTime', '--'); setTxt('stUptime', '--');
 } else {
 let now=Date.now();
-g_diagBase={at:now, charge:(j.totalChargeSec||0), uptime:(j.uptimeSec||0)};
+g_diagBase={at:now, charge:(j.workPeriod?j.workPeriod.charge:j.totalChargeSec)||0, uptime:(j.workPeriod?j.workPeriod.uptime:j.uptimeSec)||0};
 g_diagChargeAccumMs=0;
 g_diagChargeTickAt=now;
 tickDiagClocks();
@@ -1634,7 +1635,7 @@ renderChargeHistoryList(j.chargeHistory);
 }
 }
 async function poll(){ try{ let r=await fetch('/t',{cache:'no-store'}); let j=await r.json(); render(j); }catch(e){} }
-async function pollDiag(){const epoch=historyEpoch;try{let r=await fetch('/diag',{cache:'no-store'});if(!r.ok)return;let j=await r.json();if(epoch===historyEpoch)renderDiag(j);}catch(e){}}
+async function pollDiag(){const work=g_workEpoch,epoch=historyEpoch;try{let r=await fetch('/diag',{cache:'no-store'});if(!r.ok)return;let j=await r.json();if(epoch===historyEpoch&&work===g_workEpoch)renderDiag(j);}catch(e){}}
 
 
 function togglePass(id, btn){
@@ -1866,6 +1867,21 @@ await evtFs(0);await evtDays();await evtFetch(0);showToast('فایل حذف شد
 }
 /* ===== ESP-only reset ===== */
 // Confirm erasure and explain reconnection.
+async function workPeriodReset(){
+if(!admReady){admOpen();return;}
+if(!confirm('هر دو زمان آمار کار از صفر شروع شوند؟ تاریخچه و شمارنده‌های اصلی برد تغییر نمی‌کنند.'))return;
+const key=admToken;++g_workEpoch;
+try{
+const r=await evtHttp('/diag','GET',8000),d=await r.json();
+if(key!==admToken||!admReady)return;
+if(!r.ok||!d.workPeriod)throw Error();
+const x=await admCall('/work/reset',{confirm:'START_WORK_PERIOD',revision:d.workPeriod.revision});
+if(key!==admToken||!admReady)return;
+if(x.status===403){admLock();return;}
+if(x.status!==200||x.body.ok!==1){admSay('admCardMsg',x.body.e==='data'?'دادهٔ تازه از برد نرسیده؛ پس از اتصال دوباره تلاش کن':x.body.e==='revision'?'آمار تغییر کرده؛ دوباره بررسی کن':'شروع دوره ذخیره نشد؛ دوباره وضعیت را بررسی کن',false);return;}
+++g_workEpoch;await pollDiag();admSay('admCardMsg','شروع دورهٔ جدید در برد ذخیره شد.',true);
+}catch(e){admSay('admCardMsg','پاسخ نرسید؛ نتیجه نامشخص است. پیش از تلاش دوباره آمار را تازه کن.',false);}
+}
 async function factoryResetPanel(){
 if(!admReady){admOpen();return;}
 const warning='بازگشت کارخانه فقط برای پنل ESP است. همهٔ فایل‌ها، تاریخچه‌ها، نمودارها، تنظیمات و رمزهای پنل برای همیشه پاک می‌شوند. وای‌فای قطع و پنل دوباره روشن می‌شود. سپس به شبکهٔ changeover_userpannel با رمز 123456789 وصل شو؛ نام و رمز مدیر هر دو admin هستند. برنامه، برد اصلی، شمارنده‌های برد و کالیبراسیون دست‌نخورده می‌مانند؛ دادهٔ زنده دوباره می‌آید. مطمئنی پنل کاملاً خام شود؟';

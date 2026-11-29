@@ -200,3 +200,4 @@ typedef enum
 #define SIMPLE_PACK_DEFAULT_LIMIT 300u
 #define SIMPLE_PACK_REVIEW_FILE "/pack_review.txt"
 #endif
+#define SIMPLE_WORK_PERIOD_FILE "/work_period.txt"

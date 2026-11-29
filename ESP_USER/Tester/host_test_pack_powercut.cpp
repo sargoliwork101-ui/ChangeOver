@@ -20,7 +20,7 @@ static void reboot(const uint8_t *image)
     check(streams.empty(),"no parent file handles");
     check(lfs_unmount(&flash)==0,"unmount parent");flash={};memcpy(medium,image,sizeof(medium));
     check(lfs_mount(&flash,&config)==0,"mount after simulated power cut");mounted=true;BOOL__G__FsOk=true;
-    func__Simple_PackLoad();
+    func__Simple_PackLoad();func__Simple_WorkLoad();
 }
 int main()
 {
@@ -30,12 +30,17 @@ int main()
     func__Simple_CryptoKeyInit();func__Simple_AuthDefaults();check(func__Simple_AuthSave(),"seed authenticated settings");
     seedFile("/evt-20261105.csv","history sentinel");seedFile(SIMPLE_CHARGE_HISTORY_FILE,"charge history sentinel");
     SimplePackReview previous={500u,270u,330u,1793836800u,1u};check(func__Simple_PackSave(previous),"initial pack snapshot");
+    SimpleWorkPeriod priorWork={600u,1000u,3u,1u};check(func__Simple_WorkSave(priorWork),"initial work-period snapshot");
+    const String priorWorkBytes=readFile(SIMPLE_WORK_PERIOD_FILE);
     const String committed=readFile(SIMPLE_PACK_REVIEW_FILE),users=readFile(SIMPLE_USERS_FILE);
-    uint8_t baseline[65536];memcpy(baseline,medium,sizeof(medium));unsigned cuts=0,completed=0;
-    for(unsigned scenario=0;scenario<2;scenario++){
+    uint8_t baseline[65536];memcpy(baseline,medium,sizeof(medium));unsigned cuts=0,completed=0,workCuts=0;
+    for(unsigned scenario=0;scenario<3;scenario++){
         SimplePackReview next=previous;next.revision++;
         if(scenario==0)next.limit=900u;
-        else {next.upper=280u;next.lower=340u;next.replacedAt+=100u;}
+        else if(scenario==1) {next.upper=280u;next.lower=340u;next.replacedAt+=100u;}
+        else next=previous;
+        SimpleWorkPeriod nextWork={900u,1500u,3u,2u};
+        const String nextWorkBytes=func__Simple_WorkEncode(nextWork);
         const String replacement=func__Simple_PackEncode(next);
         bool finished=false;
         for(stopAt=1;stopAt<=128;stopAt++){
@@ -43,7 +48,7 @@ int main()
             pid_t pid=fork();check(pid>=0,"fork power-cut writer");
             if(pid==0){
                 afterFlashOp=cutAfterOperation;
-                bool saved=func__Simple_PackSave(next);
+                bool saved=scenario==2 ? func__Simple_WorkSave(nextWork) : func__Simple_PackSave(next);
                 afterFlashOp=nullptr;memcpy(snapshot->image,medium,sizeof(medium));_exit(saved?0:74);
             }
             int result;check(waitpid(pid,&result,0)==pid&&WIFEXITED(result),"writer exits at a defined flash boundary");
@@ -51,14 +56,19 @@ int main()
             reboot(snapshot->image);
             String recovered=readFile(SIMPLE_PACK_REVIEW_FILE);
             check(!BOOL__G__PackReviewInvalid&&(recovered==committed||recovered==replacement),"reboot recovers exactly old or new verified record, never a hybrid");
+            String workBytes=readFile(SIMPLE_WORK_PERIOD_FILE);
+            check(BOOL__G__WorkActive&&(workBytes==priorWorkBytes||(scenario==2&&workBytes==nextWorkBytes)),"work-period power cut recovers a whole old or new offset pair");
+            check(SIMPLE_WORK__G__Period.charge==(workBytes==priorWorkBytes?600u:900u)&&SIMPLE_WORK__G__Period.uptime==(workBytes==priorWorkBytes?1000u:1500u),"work-period RAM reload matches both committed offsets");
+            if(scenario==2&&code==0)check(workBytes==nextWorkBytes,"successful work-period commit survives remount");
             check(readFile(SIMPLE_USERS_FILE)==users&&readFile("/evt-20261105.csv")=="history sentinel"&&readFile(SIMPLE_CHARGE_HISTORY_FILE)=="charge history sentinel","power cut never changes credentials or history");
             check(SIMPLE_PACK__G__Review.limit==(recovered==committed?previous.limit:next.limit),"reloaded RAM agrees with committed threshold");
             check(SIMPLE_PACK__G__Review.upper==(recovered==committed?previous.upper:next.upper)&&SIMPLE_PACK__G__Review.lower==(recovered==committed?previous.lower:next.lower),"reloaded baselines remain a matched pair");
             if(code==0){check(recovered==replacement,"uninterrupted commit persists requested record");finished=true;completed++;break;}
-            cuts++;
+            if(scenario==2)workCuts++;else cuts++;
         }
         check(finished,"enumerated every program/erase boundary through a successful save");
     }
-    printf("REAL LITTLEFS PACK POWER-CUT PASS: scenarios=%u interrupted_commits=%u, physical_image=65536 bytes\n",completed,cuts);
+    printf("REAL LITTLEFS PACK POWER-CUT PASS: scenarios=%u interrupted_commits=%u, physical_image=65536 bytes\n",completed-1u,cuts);
+    printf("REAL LITTLEFS WORK PERIOD POWER-CUT PASS: scenarios=1 interrupted_commits=%u, physical_image=65536 bytes\n",workCuts);
     lfs_unmount(&flash);munmap(snapshot,sizeof(CutSnapshot));return 0;
 }

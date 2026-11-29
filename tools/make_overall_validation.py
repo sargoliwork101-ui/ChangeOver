@@ -111,16 +111,19 @@ def add_user_panel_validation(wb):
         ("SW-05", "کنترل‌ها و درصد باتری", "قفل دکمه‌ها، نمایش مستقل شارژ/دشارژ و PATH_CUT", "host_test_panel_actions.js", "ALL 129 PANEL ACTION CHECKS PASSED", "۱۲۹ بررسی کنترل؛ ۱۴۵ بررسی درصد در مجموعهٔ کامل"),
         ("SW-06", "نمودار و رفرش", "حفظ رفتار اسکرول عادی، زوم، بازه و جلوگیری از پاسخ دیررس", "host_test_chart_refresh.js", "ALL 56 CHART REFRESH CHECKS PASSED", "۵۶ بررسی"),
         ("SW-07", "ورود و فرمت معمول", "ورود معتبر و حفظ رمز/تنظیمات در فرمت؛ اعلام صادقانهٔ شکست", "host_test_login_format.js", "ALL 56 LOGIN / FORMAT CHECKS PASSED", "۵۶ بررسی"),
-        ("SW-08", "ارتباط پیش‌نمایش HTTP", "نبود پاسخ ساختگی پس از خطای شبکه، ۴۰۴ یا نبود fetch", "host_test_preview_transport.js", "ALL 33 PREVIEW TRANSPORT CHECKS PASSED", "۳۳ بررسی"),
+        ("SW-08", "ارتباط پیش‌نمایش HTTP", "نبود پاسخ ساختگی پس از خطای شبکه، ۴۰۴ یا نبود fetch", "host_test_preview_transport.js", "ALL 38 PREVIEW TRANSPORT CHECKS PASSED", "۳۸ بررسی"),
         ("SW-09", "تقویم شارژ", "سوابق موجود، بازهٔ ۳۰روزه و نمایش زمان فقط با دادهٔ معتبر", "host_test_charge_calendar.js", "ALL 55 SIMULATOR CALENDAR CHECKS PASSED", "۵۵ بررسی؛ تضمین نگهداری همهٔ نوبت‌ها نیست"),
         ("SW-10", "اطلاعات شرکت و تماس", "پنهان‌بودن فیلد خالی، شماره‌گیر و کپی با نتیجهٔ واقعی", "host_test_about.js", "ALL 35 ABOUT CHECKS PASSED", "۳۵ بررسی"),
         ("SW-11", "پاسخ‌های دیررس پک", "خروج حین درخواست، قفل نوشتن و حفظ داده هنگام خطا", "host_test_pack_races.js", "ALL 28 PACK RACE / FAILURE CHECKS PASSED", "۲۸ بررسی؛ DOM تولیدی نیز ۳۶ بررسی دارد"),
         ("SW-12", "ورود/خروج و ظاهر آفلاین", "فرم و دکمه‌های واقعی، دسترسی ۲۰۰/۴۰۳، سربرگ و سه تب در پنج عرض", "host_test_settings_browser.js", "ALL OFFLINE SETTINGS BROWSER CHECKS PASSED", "پنج عرض ۳۲۰/۳۶۰/۳۹۰/۷۶۸/۱۳۶۶؛ PNG بزرگ نیز باز می‌شود"),
         ("SW-13", "حافظهٔ مشترک ۶۴ کیبی‌بایت", "سه مدل ۹۰روزه روی LittleFS اصلی با حفظ تنظیمات و ادامهٔ ثبت", "host_test_storage_littlefs.cpp", "REAL LITTLEFS 64KiB PASS: profile=2", "هر سه مدل؛ صفر خطای نوشتن؛ سقف تخصیص ثبت‌شده ۵۳۲۴۸ بایت"),
         ("SW-14", "قطع برق شبیه‌سازی‌شده", "پس از قطع فرایند فقط رکورد کامل قبلی یا جدید پذیرفته شود", "host_test_pack_powercut.cpp", "REAL LITTLEFS PACK POWER-CUT PASS: scenarios=2 interrupted_commits=8", "دو سناریو؛ هشت قطع در مرز عملیات کامل"),
-        ("SW-15", "مرورگر و HTTP تولیدی", "ورود/ذخیره واقعی در شبیه‌ساز، نام و زیرنویس دقیق، لوگو و تب‌ها", "host_test_pack_browser.js", "ALL 65 LIVE PACK BROWSER CHECKS PASSED", "۶۵ بررسی؛ پنج عرض سربرگ و سه تب"),
-        ("SW-16", "بازگشت کارخانهٔ پنل", "پاک‌شدن دادهٔ قبلی پیش از بوت، پیش‌فرض ۳۰۰ و حفظ فایل تازه پس از رفرش", "host_test_factory_browser.js", "ALL 27 LIVE FACTORY RESET CHECKS PASSED", "۲۷ بررسی؛ فایل تازهٔ هم‌نام نشانهٔ شکست پاک‌کردن نیست"),
+        ("SW-15", "مرورگر و HTTP تولیدی", "ورود/ذخیره واقعی در شبیه‌ساز، نام و زیرنویس دقیق، لوگو و تب‌ها", "host_test_pack_browser.js", "ALL 72 LIVE PACK BROWSER CHECKS PASSED", "۷۲ بررسی؛ پنج عرض سربرگ و سه تب"),
+        ("SW-16", "بازگشت کارخانهٔ پنل", "پاک‌شدن دادهٔ قبلی پیش از بوت، پیش‌فرض ۳۰۰ و حفظ فایل تازه پس از رفرش", "host_test_factory_browser.js", "ALL 31 LIVE FACTORY RESET CHECKS PASSED", "۳۱ بررسی؛ فایل تازهٔ هم‌نام نشانهٔ شکست پاک‌کردن نیست"),
         ("SW-17", "اجرای کامل اجباری", "همهٔ مراحل اجرا شوند؛ نبود وابستگی یا شکست، قبولی محسوب نشود", "run_release_tests.sh", "ALL MANDATORY ESP RELEASE TESTS PASSED", "میزبان، DOM، Chromium، LittleFS اصلی و قطع برق شبیه‌سازی‌شده"),
+        ("SW-18", "دو زمان آمار کار دوره‌ای", "دو مبنای اتمی، احراز هویت و تازگی، ماندگاری، فرمت عادی و شروع خودکار پس از کارخانه", "host_test_work_period.cpp", "ALL 56 WORK PERIOD CHECKS PASSED", "۵۶ بررسی؛ بدون تغییر اعداد خام برد و سوابق"),
+        ("SW-19", "کنترل شروع دوره", "لغو، کلیک تکراری، شکست ذخیره، پاسخ نامشخص، دیاگ دیررس و خروج", "host_test_work_period.js", "ALL 9 WORK PERIOD DOM CHECKS PASSED", "۹ بررسی DOM؛ صفر یا موفقیت ساختگی پذیرفته نیست"),
+        ("SW-20", "قطع برق ذخیرهٔ دو مبنا", "بازیابی فقط جفت کامل قبلی یا جدید روی LittleFS اصلی", "host_test_pack_powercut.cpp", "REAL LITTLEFS WORK PERIOD POWER-CUT PASS: scenarios=1 interrupted_commits=4", "یک سناریو؛ چهار قطع در مرز عملیات کامل فلش"),
     ]
     ws = wb.create_sheet("پنل کاربر ESP")
     ws.sheet_view.rightToLeft = True

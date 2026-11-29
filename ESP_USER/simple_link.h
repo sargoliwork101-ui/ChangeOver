@@ -154,6 +154,8 @@ static void func__Simple_HandleFrame(void)
                 ((BOOL__G__TimePairResetKnown && UINT32_T__G__TimePairResetCount != func__Simple_ReadU32(uint8_t__ptr_payload, 13u)) ||
                  func__Simple_ReadU32(uint8_t__ptr_payload, 9u) < UINT32_T__G__TimePairUptimeSec);
             if (bool__liveReset || bool__bootReset) func__Simple_ChargeGap();
+            BOOL__G__WorkDiagSeen = true;
+            UINT32_T__G__WorkDiagMs = (uint32_t)millis();
             UINT32_T__G__TotalChargeSec = func__Simple_ReadU32(uint8_t__ptr_payload, 1u);
             UINT32_T__G__ChargeCount = func__Simple_ReadU32(uint8_t__ptr_payload, 5u);
             UINT32_T__G__UptimeSec = func__Simple_ReadU32(uint8_t__ptr_payload, 9u);

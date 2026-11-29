@@ -1,8 +1,8 @@
 # مدرک آزمون ESP_USER — ۲۰۲۶-۱۱-۰۴
 ## محدوده و نتیجهٔ آخرین بازبینی
 - این گزارش با نتیجهٔ اجرای پس از تغییرات امروز به‌روز شده و جای خلاصهٔ قبلیِ مبتنی بر `3ca254c` را می‌گیرد. نسخهٔ آزموده‌شده، درخت کاریِ ذخیره‌نشده در commit روی شاخهٔ `arena/f6158093-changeover` با پایهٔ `2b56c6eb413427bb51a7dd24ed35615dfcd0e408` است؛ شناسهٔ پایه به‌تنهایی نمایندهٔ کد فعلی نیست.
-- تغییرات اخیرِ بررسی‌شده شامل اصلاح بازگشت کارخانه و ارتباط واقعی پیش‌نمایش HTTP، پیش‌فرض واقعی ۳۰۰ برای حد بررسی پک، PNG نشان و زیرنویس «مدیریت هوشمند باتری» است. نام `ChangeOver` باقی مانده است. مقایسه با ثبت هشِ پیش از بازبینی بازگشت کارخانه، تغییری در STM32 و کالیبراسیون نشان نداد؛ تغییرات از قبل موجود آن بخش‌ها به این مرحله نسبت داده نمی‌شوند.
-- اجرای کامل `run_release_tests.sh` با خروج ۰ و بدون `SKIP` پایان یافت. خطای عملکردی تازه در محدودهٔ آزموده‌شده پیدا نشد؛ این نتیجه تضمین نبود همهٔ اشکالات یا قبولی کل مخزن نیست. در تکمیل پوشش، فقط تست‌ها، اجرای اجباری آن‌ها و مستندات تغییر کردند؛ کد برنامه تغییر نکرد.
+- تغییرات اخیرِ بررسی‌شده شامل اصلاح بازگشت کارخانه و ارتباط واقعی پیش‌نمایش HTTP، پیش‌فرض واقعی ۳۰۰ برای حد بررسی پک، PNG نشان، زیرنویس «مدیریت هوشمند باتری» و صفرکردن دو زمان دوره با ذخیرهٔ مبنا در ESP است. نام `ChangeOver` باقی مانده است. مقایسه با ثبت هشِ پیش از بازبینی بازگشت کارخانه، تغییری در STM32 و کالیبراسیون نشان نداد؛ تغییرات از قبل موجود آن بخش‌ها به این مرحله نسبت داده نمی‌شوند.
+- اجرای کامل `run_release_tests.sh` با خروج ۰ و بدون `SKIP` پایان یافت. خطای عملکردی تازه در محدودهٔ آزموده‌شده پیدا نشد؛ این نتیجه تضمین نبود همهٔ اشکالات یا قبولی کل مخزن نیست. در مرحلهٔ آمار کار، کد ESP_USER و تست‌های مرتبط تغییر کردند؛ STM32 و کالیبراسیون تغییر نکردند.
 ## محیط و بازتولید
 - Linux، GCC/G++ 12.2.0، Node 22.22.3، jsdom 30.1.3، playwright-core 1.65.1 و Chromium 133.0.6943.0؛ نسخه‌های بسته‌های Node در `package-lock.json` ثابت‌اند. نسخهٔ مرورگر این اجرا با گزارش قبلی متفاوت است.
 - LittleFS اصلی در نسخهٔ `6a53d76e90af33f0656333c1db09bd337fa75d23` استفاده شد؛ هش چهار فایل منبع پیش از اجرا کنترل می‌شود.
@@ -12,7 +12,7 @@ CHROMIUM_PATH=/tmp/chromium \
 LITTLEFS_SOURCE=/tmp/changeover-littlefs \
 bash ESP_USER/Tester/run_release_tests.sh
 ```
-- مسیرها وابسته به محیط‌اند؛ نصب و اجرای مستقل در [راهنمای تست‌ها](README.md) آمده است. لاگ کامل این نشست `/tmp/test-gaps-release.log` است؛ فایل‌های `/tmp` جزو مخزن و تضمین‌شده برای نشست آینده نیستند. خطوط نتیجه در همین سند حفظ شده‌اند.
+- مسیرها وابسته به محیط‌اند؛ نصب و اجرای مستقل در [راهنمای تست‌ها](README.md) آمده است. لاگ کامل این نشست `/tmp/work-period-release.log` است؛ فایل‌های `/tmp` جزو مخزن و تضمین‌شده برای نشست آینده نیستند. خطوط نتیجه در همین سند حفظ شده‌اند.
 ## خروجی ثبت‌شدهٔ اجرای کامل
 - چهار تست آماده‌سازی، ده تست تولید پیش‌نمایش و ده تست سیاست آزمایشگاه Python نیز پاس شدند. تعدادها، بررسی‌ها/ورودی‌های اجراشده‌اند، نه درصد پوشش یا تعداد خرابی‌های کشف‌شده.
 ```text
@@ -20,14 +20,16 @@ bash ESP_USER/Tester/run_release_tests.sh
 ALL 845 REAL CHARGE SESSION CHECKS PASSED
 ALL 53 PRODUCTION PACK CHECKS PASSED
 ALL 608 PACK EDGE CHECKS PASSED
+ALL 56 WORK PERIOD CHECKS PASSED
 ALL ESP_USER OV TESTS PASSED
 ALL ESP_USER DIAG CLOCK TESTS PASSED
 ALL 129 PANEL ACTION CHECKS PASSED
 ALL 56 CHART REFRESH CHECKS PASSED
 20 SETTINGS CHECKS; 0 FAILURES
+ALL 9 WORK PERIOD DOM CHECKS PASSED
 145 BATTERY PERCENT CHECKS; 0 FAILURES
 ALL 56 LOGIN / FORMAT CHECKS PASSED
-ALL 33 PREVIEW TRANSPORT CHECKS PASSED
+ALL 38 PREVIEW TRANSPORT CHECKS PASSED
 ALL 55 SIMULATOR CALENDAR CHECKS PASSED
 ALL 35 ABOUT CHECKS PASSED
 ALL 68 BATTERY WEAR PREVIEW CHECKS PASSED
@@ -38,8 +40,9 @@ REAL LITTLEFS 64KiB PASS: profile=0 minutes=129600 retained_days=4 reclaimed=86 
 REAL LITTLEFS 64KiB PASS: profile=1 minutes=129600 retained_days=2 reclaimed=88 peak_allocated=53248 blocked=0 write_errors=0
 REAL LITTLEFS 64KiB PASS: profile=2 minutes=129600 retained_days=2 reclaimed=88 peak_allocated=53248 blocked=0 write_errors=0
 REAL LITTLEFS PACK POWER-CUT PASS: scenarios=2 interrupted_commits=8, physical_image=65536 bytes
-ALL 65 LIVE PACK BROWSER CHECKS PASSED
-ALL 27 LIVE FACTORY RESET CHECKS PASSED
+REAL LITTLEFS WORK PERIOD POWER-CUT PASS: scenarios=1 interrupted_commits=4, physical_image=65536 bytes
+ALL 72 LIVE PACK BROWSER CHECKS PASSED
+ALL 31 LIVE FACTORY RESET CHECKS PASSED
 ALL MANDATORY ESP RELEASE TESTS PASSED (host, DOM, real LittleFS, power cuts, live Chromium)
 ```
 ## پوشش و مرز هر مدرک
@@ -62,6 +65,11 @@ ALL MANDATORY ESP RELEASE TESTS PASSED (host, DOM, real LittleFS, power cuts, li
 - تست اکنون از فرم و دکمهٔ ورود و دکمهٔ خروج استفاده می‌کند؛ بدون ساختن توکن یا صداکردن مستقیم `admUnlock`/`admLock`. در هر یک از پنج عرض ۳۲۰/۳۶۰/۳۹۰/۷۶۸/۱۳۶۶، دسترسی مدل به تنظیمات پک پس از ورود ۲۰۰ و پس از خروج ۴۰۳ است؛ پنهان‌بودن اطلاعات فنی مهمان، نمایش آن برای مدیر، اندازهٔ دکمه‌ها و نبود سرریز نیز بررسی می‌شوند. این تست به اجرای اجباری اضافه شده و قبولی آن در لاگ کامل بالا ثبت است؛ فایل اصلی تست دیگر خطای قبلی را ندارد.
 - بررسی‌های قبلاً موردیِ نام/زیرنویس، لوگو و هر سه تب، اکنون دائمی‌اند: در مرورگر آفلاین تنظیمات و در HTTP واقعیِ `host_test_pack_browser.js` اجرا می‌شوند. تعداد بررسی‌های مرورگر تولیدی از ۴۹ به ۶۵ رسید؛ تست Python تولید پیش‌نمایش از هشت به ده رسید. بررسی PNG خروجی ۵۱۲ نیز اضافه شد.
 - حساسیت تست‌های جدید در پوشهٔ موقت و بدون تغییر ورودی تولیدی بررسی شد: برگشت زیرنویس انگلیسی، عوض‌شدن نام برنامه و ابعاد نادرست PNG بزرگ، هر سه عمداً ایجاد شدند و تست مرتبط هر سه را رد کرد. لاگ نشست `/tmp/test-gaps-sensitivity.log` است؛ این آزمایش منفی جدا از اجرای اجباری بود.
+## مدرک آمار کار دوره‌ای
+- ۵۶ بررسی C++ روی اسکچ واقعی و ۹ بررسی DOM روی کنترل اصلی صفحه پاس شدند؛ هر دو به اجرای اجباری وصل‌اند. دو زمان با یک رکورد جفت ذخیره می‌شوند. شمارندهٔ خام و تاریخچه با شروع دوره پاک نمی‌شوند؛ مهمان، درخواست تکراری، دادهٔ کهنه و نوشتن ناقص موفقیت نمی‌گیرند.
+- مرورگر تولیدی اکنون ۷۲ بررسی دارد: دکمهٔ واقعی برای لغو و تأیید، تطابق پیام با فایل ذخیره‌شده، حفظ اعداد خام، شروع نزدیک صفر، رفرش و ماندگاری دقیق پس از شروع مجدد با UART قطع. در قطع UART، هر دو زمان نامعلوم‌اند. مرورگر کارخانه ۳۱ بررسی دارد: فایل قبلی پیش از بوت حذف می‌شود و یک دورهٔ تازه خودکار ساخته می‌شود؛ دو رفرش، آن را دوباره شروع نمی‌کنند.
+- سه فشار ۹۰روزهٔ LittleFS اصلی با رکورد اضافی آمار کار نیز همان نتیجهٔ زیر سقف ۶۴ کیبی‌بایت و صفر خطای نوشتن را دادند. علاوه بر دو سناریو/هشت قطع قبلی پک، ذخیرهٔ جفت مبنای دوره در چهار مرز عملیات فلش قطع شد؛ پس از مونت، هر دو مبنا فقط از نسخهٔ کامل قدیم یا جدید بودند و رمزها/سوابق ثابت ماندند.
+- یکی از اجراهای توسعه در انتظار صفر کارکرد پک پس از رفرش مرورگر متوقف شد؛ اجرای مستقل بعدی و اجرای کامل نهایی پاس شدند. تشخیص وضعیت هنگام شکست به تست اضافه شده؛ بر اساس یک اجرای موفق، تضمین نبود ناپایداری زمان‌بندی داده نمی‌شود. اصلاحی در شمارنده یا کد پک برای عبور از این انتظار انجام نشده است.
 ## وضعیت کنترل‌های سراسری
 - نتایج این بخش مربوط به بازبینی عملکردی قبلیِ همین نشست است؛ هنگام افزودن تست‌ها دوباره اجرا نشدند و رفع آن یافته‌ها ادعا نمی‌شود.
 - در آن بازبینی، هر دو کنترل در یک کپی موقت از درخت کاری اجرا شدند تا بازتولید فایل‌های آن‌ها وارد تغییرات کاربر نشود؛ خروج هر دو ۱ بود.
@@ -71,11 +79,15 @@ ALL MANDATORY ESP RELEASE TESTS PASSED (host, DOM, real LittleFS, power cuts, li
 ## اثر نسخهٔ آزموده‌شده
 هش SHA-256 چند ورودی اصلی و پیش‌نمایش برای تشخیص نسخهٔ دقیق اجرای اخیر؛ این فهرست جای ثبت کل درخت کاری یا commit را نمی‌گیرد:
 ```text
-55e5251c90bcc201aef2c0df69590816fa27c54c59e07a0657420c026db87629  ESP_USER/simple_panel.h
-bad0ceaeb4fc7ff2bbeffd3c51c0c23a50786c4bd4e1eaa0d3eb645b6ddd17c1  ESP_USER/simple_http.h
-adeb466734157d205c59d1cdf76c0c54abcd515d3cdf6a72b72184c56cee8478  ESP_USER/simple_config.h
+79dcf4b427e9698174de8379f8fafd56bb7b27101f310809d83be86bcf1b4c4d  ESP_USER/simple_panel.h
+b5e5c00923c9911aa86f6e35e05b08a5a81f65320733f60df4dd079780db0fbb  ESP_USER/simple_http.h
+8e2db21ebe60cf4d396c2c18f9c32215aba879f164acda0d07fd0a14ed13ed75  ESP_USER/simple_config.h
 6a0e8dbf35e780226df8dd709432f9c8ee7796e33c34cff2b58c42546cfa45e6  ESP_USER/simple_pack_review.h
-f7e9082e3a2c6f0db47edbc5e1d5858299f0d28f77a98ab711f5a13467f28aa0  ESP_USER/simple_preview.html
+a7c45a3fb89b433a607e0660f48d5c9543c2ea7a3b4a4b2c0128de94b0697f97  ESP_USER/simple_work_period.h
+c366a6e5986ff47e0e3f9e7c8f816b9544c4021bb02ba68d6c43610d0eda3394  ESP_USER/simple_state.h
+666a02f1eadbbfa21e9956f59f5379815e7243826d2b92367c698a72b926faca  ESP_USER/simple_link.h
+51f733cd3c82c1e6f8fe130d96c5718094b338c39ff1745c7c75314377703744  ESP_USER/simple_log.h
+b7c57a76b8de19bd128fdbd51ad2d80b4a20cfa623a5fcf9e6b62e01b3343a40  ESP_USER/simple_preview.html
 ```
 ## محدودیت‌ها و آزمایش‌های باقی‌مانده
 - ساخت هدف ESP8266/ESP32 و اندازه‌گیری RAM/Flash خروجی هدف انجام نشده است؛ کامپایل میزبان جای آن نیست. افزودن PNGها در صفحه به معنی اندازه‌گیری مصرف نهایی هدف نیست.

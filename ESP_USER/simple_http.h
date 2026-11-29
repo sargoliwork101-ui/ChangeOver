@@ -1,4 +1,5 @@
 #include "simple_pack_review.h"
+#include "simple_work_period.h"
 #include "about_content.h"
 #include "about_footer.h"
 #include "charge_calendar.h"
@@ -370,6 +371,25 @@ static void func__Simple_HttpCharts(void)
     func__Simple_SendChartArray("],\"time\":[", uint32_t__ptrTime, uint16_t__size, uint16_t__count, uint16_t__index);
     SIMPLE_WEB_SERVER_T__G__Server.sendContent("]}");
 }
+/** @brief Start both display clocks after authenticated confirmation and a matching saved revision. */
+static void func__Simple_HttpWorkReset(void)
+{
+    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    if (!func__Simple_IsAdmin())
+    { SIMPLE_WEB_SERVER_T__G__Server.send(403, "application/json", "{\"ok\":0,\"e\":\"admin\"}"); return; }
+    String confirm, revision;
+    if (!func__Simple_GetArg("confirm", confirm) || confirm != "START_WORK_PERIOD" ||
+        !func__Simple_GetArg("revision", revision))
+    { SIMPLE_WEB_SERVER_T__G__Server.send(400, "application/json", "{\"ok\":0,\"e\":\"confirm\"}"); return; }
+    if (revision != String((unsigned long)SIMPLE_WORK__G__Period.revision) || SIMPLE_WORK__G__Period.revision == UINT32_MAX)
+    { SIMPLE_WEB_SERVER_T__G__Server.send(409, "application/json", "{\"ok\":0,\"e\":\"revision\"}"); return; }
+    if (!func__Simple_WorkFresh())
+    { SIMPLE_WEB_SERVER_T__G__Server.send(409, "application/json", "{\"ok\":0,\"e\":\"data\"}"); return; }
+    SimpleWorkPeriod record = {UINT32_T__G__TotalChargeSec, UINT32_T__G__UptimeSec, UINT32_T__G__ResetCount,
+        SIMPLE_WORK__G__Period.revision + 1u};
+    bool ok = func__Simple_WorkSave(record);
+    SIMPLE_WEB_SERVER_T__G__Server.send(ok ? 200 : 503, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0,\"e\":\"storage\"}");
+}
 static void func__Simple_HttpDiag(void)
 {
     uint32_t uint32_t__now = (uint32_t)millis();
@@ -383,6 +403,7 @@ static void func__Simple_HttpDiag(void)
     String s; s.reserve(384);
     s = "{\"valid\":"; s += BOOL__G__DiagValid ? "1" : "0";
     s += ",\"totalChargeSec\":"; s += String(UINT32_T__G__TotalChargeSec);
+    s += ",\"workPeriod\":"; s += func__Simple_WorkPublic();
     s += ",\"chargeCount\":"; s += String(UINT32_T__G__ChargeCount);
     s += ",\"chargeCountCh1\":"; s += String(UINT32_T__G__ChargeCountCh1);
     s += ",\"chargeCountCh2\":"; s += String(UINT32_T__G__ChargeCountCh2);
@@ -785,6 +806,7 @@ static void func__Simple_HttpEventFormat(void)
         return;
     }
     SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    String workBackup = func__Simple_WorkBackup();
     String packBackup = func__Simple_PackEncode(SIMPLE_PACK__G__Review);
     if (BOOL__G__PackReviewInvalid) packBackup = "invalid";
     LittleFS.end();
@@ -829,13 +851,15 @@ static void func__Simple_HttpEventFormat(void)
         file__probe.close();
     }
     (void)LittleFS.remove("/fs-check");
+    bool workSaved = !workBackup.length() || func__Simple_StorageWrite(SIMPLE_WORK_PERIOD_FILE, workBackup);
+    if (!workSaved) BOOL__G__WorkActive = false;
     bool packSaved = func__Simple_StorageWrite(SIMPLE_PACK_REVIEW_FILE, packBackup);
     if (!packSaved) BOOL__G__PackReviewInvalid = true;
     func__Simple_AuthSave();
     func__Simple_WifiSave();
     UINT32_T__G__LastSavedTimeSec = 0u;
     func__Simple_TimeSave();
-    if (!packSaved || !bool__writable || !func__Simple_FormatSettingsValid(SIMPLE_USERS_FILE) ||
+    if (!workSaved || !packSaved || !bool__writable || !func__Simple_FormatSettingsValid(SIMPLE_USERS_FILE) ||
         !func__Simple_FormatSettingsValid(SIMPLE_WIFI_FILE))
     {
         UINT8_T__G__LogWriteFault = 1u;
@@ -1204,7 +1228,8 @@ static void func__Simple_HttpFileDelete(void)
             return;
         }
     }
-    if (string__name == SIMPLE_PACK_REVIEW_FILE || string__name == String(SIMPLE_PACK_REVIEW_FILE) + ".tmp")
+    if (string__name == SIMPLE_PACK_REVIEW_FILE || string__name == String(SIMPLE_PACK_REVIEW_FILE) + ".tmp" ||
+        string__name == SIMPLE_WORK_PERIOD_FILE || string__name == String(SIMPLE_WORK_PERIOD_FILE) + ".tmp")
     {
         SIMPLE_WEB_SERVER_T__G__Server.send(409, "application/json", "{\"ok\":0,\"e\":\"protected\"}");
         return;

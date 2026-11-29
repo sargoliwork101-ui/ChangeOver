@@ -524,10 +524,14 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     return JSON.stringify({ range: range, count: time.length, pct: pct, vin: vin, vpack: vpack, time: time });
   }
 
+  var workBase=null,workRevision=0;
   function diagJson() {
     var now = counters.boardTime;
+    var workCharge=counters.totalChargeSec+uptimeSec()-86400,workUptime=uptimeSec();
+    if(sim.linkUp&&!workBase){workBase={charge:workCharge,uptime:workUptime};workRevision++;}
     return JSON.stringify({
       valid: sim.linkUp ? 1 : 0,
+      workPeriod:{valid:sim.linkUp&&workBase?1:0,charge:workBase?workCharge-workBase.charge:0,uptime:workBase?workUptime-workBase.uptime:0,revision:workRevision},
       totalChargeSec: counters.totalChargeSec + uptimeSec() - 86400,
       chargeCount: counters.chargeCount, chargeCountCh1: counters.chargeCountCh1,
       chargeCountCh2: counters.chargeCountCh2, chargeSecCh1: counters.chargeSecCh1,
@@ -578,6 +582,16 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     var path = routeName(url);
     var method = ((options && options.method) || 'GET').toUpperCase();
 
+    if(path==='work/reset'){
+      if(method!=='POST')return jsonResponse('{"ok":0}',405);
+      if(mock.role!==1)return jsonResponse('{"ok":0,"e":"admin"}',403);
+      var workEdit=bodyJson(options);
+      if(workEdit.confirm!=='START_WORK_PERIOD')return jsonResponse('{"ok":0,"e":"confirm"}',400);
+      if(String(workEdit.revision)!==String(workRevision))return jsonResponse('{"ok":0,"e":"revision"}',409);
+      if(!sim.linkUp)return jsonResponse('{"ok":0,"e":"data"}',409);
+      workBase={charge:counters.totalChargeSec+uptimeSec()-86400,uptime:uptimeSec()};workRevision++;
+      return jsonResponse('{"ok":1}',200);
+    }
     if (path === 'pack') {
       var up=counters.chargeCountCh1-packReview.upper,down=counters.chargeCountCh2-packReview.lower;
       var valid=sim.linkUp&&up>=0&&down>=0,count=valid?Math.max(up,down):0;
@@ -654,6 +668,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
       if(method!=='POST')return jsonResponse('{"ok":0}',405);
       if(mock.role!==1)return jsonResponse('{"ok":0,"e":"admin"}',403);
       if(bodyJson(options).confirm!=='ERASE_ESP')return jsonResponse('{"ok":0,"e":"confirm"}',400);
+      workBase=null;workRevision=0;
       packReview={limit:PACK_DEFAULT_LIMIT,upper:0,lower:0,at:0,revision:0};
       mock.deletedFiles=[];mock.historyClearedAt=counters.boardTime+1;
       evtRows=[];evtHasPrev=false;evtLastRowOk=false;evtBooted=false;evtPersist();

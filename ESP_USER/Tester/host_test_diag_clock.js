@@ -63,6 +63,12 @@ setTimeout(() => {
         check(chargeText() === '10 دقیقه 6 ثانیه', 'پس از تازه‌شدن داده، شمارش از همان‌جا ادامه می‌یابد');
         advance(1000); tlm(true, false); tick();
         check(chargeText() === '10 دقیقه 6 ثانیه', 'با لینک قطع، زمان شارژ جلو نمی‌رود');
+        win.eval('renderDiag({valid:1,totalChargeSec:9999,uptimeSec:99999,workPeriod:{valid:1,charge:0,uptime:0}})');
+        check(chargeText()==='0 ثانیه'&&uptimeText()==='0 ثانیه','هر دو زمان دوره از مبنای ذخیره‌شده صفر نمایش داده می‌شوند، نه عدد خام برد');
+        win.eval('renderDiag({valid:1,totalChargeSec:9999,uptimeSec:99999,workPeriod:{valid:1,charge:60,uptime:120}})');
+        check(chargeText()==='1 دقیقه 0 ثانیه'&&uptimeText()==='2 دقیقه 0 ثانیه','زمان‌های دوره مستقل از مجموع خام نمایش داده می‌شوند');
+        win.eval('renderDiag({valid:1,totalChargeSec:9999,uptimeSec:99999,workPeriod:{valid:0,charge:0,uptime:0}})');
+        check(chargeText()==='--'&&uptimeText()==='--','دوره نامعتبر عدد صفر ساختگی نمایش نمی‌دهد');
         win.eval('renderDiag({valid:0})');
         check(chargeText() === '--', 'بدون دیاگ معتبر، زمان شارژ خط تیره می‌شود');
         check(uptimeText() === '--', 'بدون دیاگ معتبر، کارکرد برد خط تیره می‌شود');

@@ -30,7 +30,8 @@
     "POST /logout",
     "POST /setwifi",
     "POST /time",
-    "POST /wifi"
+    "POST /wifi",
+    "POST /work/reset"
   ]
 }
 ```
@@ -68,7 +69,8 @@ UART frame: `AA 55`, version `2`, type, payload length `u16 LE`, payload, CRC-16
 | `/` | GET | — | Embedded panel HTML |
 | `/t` | GET | — | JSON telemetry, link state and parameter values |
 | `/charts` | GET | `range`: `1d`, `7d`, `1m`, or `3m` (default `1d`) | JSON arrays `pct`, `vin`, `vpack`, `time`, with `range` and `count` |
-| `/diag` | GET | — | JSON diagnostic, power and charge history |
+| `/diag` | GET | — | Raw diagnostic/power/charge history plus `workPeriod`: `valid`, period seconds `charge`/`uptime`, committed `revision` |
+| `/work/reset` | POST | Admin; `confirm=START_WORK_PERIOD`, matching decimal `revision`; fresh diagnostic chunk zero and live telemetry | 200 only after verified ESP persistence; 400 confirmation, 403 auth, 409 stale data/revision, 503 storage |
 | `/time` | POST | Admin session; `ts`, optional `tz` | JSON result |
 | `/login` | POST | `user`, `pass` | JSON result with session `token`, plus HttpOnly session cookie |
 | `/logout` | POST | Session cookie or `X-Admin-Token` | JSON result; invalidates session and expires cookie |
@@ -292,3 +294,6 @@ A note=7 day-start row is durable once per new current day, excluded from the
 ordinary-row cap and preserved during day compaction. It never resets the
 heartbeat/change baseline, including across reboot. Unresolved-clock warnings
 use note=8 in both the synthetic response and the recovered dated row.
+
+## ESP-only work-period clocks
+The public work clocks subtract one CRC-protected, atomically committed pair of offsets in `/work_period.txt`. Raw `totalChargeSec` and `uptimeSec` remain unchanged. A missing record starts once from fresh board diagnostics and telemetry, including first use and after factory erase; restored diagnostics cannot authorize a baseline. The record uses the existing settings quota, survives ordinary format and ESP reboot, and is protected from generic file deletion. Corruption, stale counters or rollback are unknown, never implicit zero. Confirmed admin reset can explicitly recover a corrupt record. Matching revisions prevent duplicate/late reset requests from rebasing twice. Initial automatic write failure retries every 30 seconds with the same captured pair; no writes occur inside UART frame decoding. No new UART command or STM32 modification is introduced.
