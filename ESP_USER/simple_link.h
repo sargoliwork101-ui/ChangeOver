@@ -147,8 +147,15 @@ static void func__Simple_HandleFrame(void)
         uint8_t uint8_t__chunk = uint8_t__ptr_payload[0];
         if (uint8_t__chunk == 0u && UINT16_T__G__RxLen >= 23u)
         {
-            if (BOOL__G__TimeBoardResetKnown && UINT32_T__G__TimeBoardResetCount != func__Simple_ReadU32(uint8_t__ptr_payload, 13u))
-                func__Simple_ChargeGap();
+            bool bool__liveReset = BOOL__G__TimeBoardResetKnown &&
+                UINT32_T__G__TimeBoardResetCount != func__Simple_ReadU32(uint8_t__ptr_payload, 13u);
+            bool bool__bootReset = (BOOL__G__ChargeRecover[0] || BOOL__G__ChargeRecover[1]) &&
+                BOOL__G__TimePairValid &&
+                ((BOOL__G__TimePairResetKnown && UINT32_T__G__TimePairResetCount != func__Simple_ReadU32(uint8_t__ptr_payload, 13u)) ||
+                 func__Simple_ReadU32(uint8_t__ptr_payload, 9u) < UINT32_T__G__TimePairUptimeSec);
+            if (bool__liveReset || bool__bootReset) func__Simple_ChargeGap();
+            BOOL__G__WorkDiagSeen = true;
+            UINT32_T__G__WorkDiagMs = (uint32_t)millis();
             UINT32_T__G__TotalChargeSec = func__Simple_ReadU32(uint8_t__ptr_payload, 1u);
             UINT32_T__G__ChargeCount = func__Simple_ReadU32(uint8_t__ptr_payload, 5u);
             UINT32_T__G__UptimeSec = func__Simple_ReadU32(uint8_t__ptr_payload, 9u);

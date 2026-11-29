@@ -102,6 +102,11 @@ async function login(password){
     const afterFactory=await (await originalFetch('/diag')).json(),wifi=await (await originalFetch('/wifi')).json();
     check(wifi.ssid==='changeover_userpannel' && !afterFactory.chargeHistory.length,'factory reset restores default Wi-Fi and clears saved history');
     check(afterFactory.chargeCountCh1===beforeFactory.chargeCountCh1 && afterFactory.chargeCountCh2===beforeFactory.chargeCountCh2,'factory reset does not reset live board counters');
+    notice='';
+    w.fetch=async()=>({ok:false,status:500,text:async()=>'{"ok":0,"e":"verify","erased":0,"restart":1}'});
+    factory.click();await flush();
+    check(notice.includes('تأیید نشد') && !notice.includes('پنل پاک شد') && !notice.includes('123456789'),'unverified erase never announces success or promises default credentials');
+    check(d.getElementById('adminCard').hidden && !factory.disabled,'unverified erase explains pending reboot and locks the revoked session');
     check(errors.length===0,'no script or stylesheet errors during native clicks');
     console.log(`ALL ${checks} LOGIN / FORMAT CHECKS PASSED`);
 })().then(()=>w.close()).catch(e=>{console.error(e);w.close();process.exitCode=1;});

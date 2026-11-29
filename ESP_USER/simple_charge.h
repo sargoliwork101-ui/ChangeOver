@@ -4,6 +4,8 @@
  */
 #pragma once
 static const uint32_t SIMPLE_CHARGE_QUALIFY_MS = 600000u;
+static bool BOOL__G__ChargeHistFlushPending = false;
+static bool BOOL__G__ChargeRecover[2] = {false, false};
 static bool BOOL__G__ChargePending[2] = {false, false};
 static uint32_t UINT32_T__G__ChargeStartSec[2] = {0u, 0u};
 static bool BOOL__G__ChargeSeen[2] = {false, false};
@@ -24,12 +26,13 @@ static int func__Simple_ChargeFind(uint8_t uint8_t__channel)
     return -1;
 }
 /* ==================== Session reset ==================== */
-/** @brief Forget observation baselines after erase, link loss, or a board restart. */
-static void func__Simple_ChargeReset(void)
+/** @brief Forget observation baselines; bool__keepRecovery preserves boot candidates awaiting a clock. */
+static void func__Simple_ChargeReset(bool bool__keepRecovery = false)
 {
     BOOL__G__ChargeFrameSeen = false;
     for (uint8_t uint8_t__ch = 0u; uint8_t__ch < 2u; uint8_t__ch++)
     {
+        if (!bool__keepRecovery) BOOL__G__ChargeRecover[uint8_t__ch] = false;
         BOOL__G__ChargePending[uint8_t__ch] = false;
         UINT32_T__G__ChargeStartSec[uint8_t__ch] = 0u;
         BOOL__G__ChargeSeen[uint8_t__ch] = false;
@@ -38,20 +41,21 @@ static void func__Simple_ChargeReset(void)
     }
 }
 /* ==================== Incomplete observation ==================== */
-/** @brief Seal live sessions as unknown, keeping only their last observed timestamp. */
-static void func__Simple_ChargeGap(void)
+/** @brief Seal live rows as unknown; bool__keepRecovery leaves unconfirmed boot candidates intact. */
+static void func__Simple_ChargeGap(bool bool__keepRecovery = false)
 {
     for (uint8_t uint8_t__i = 0u; uint8_t__i < UINT8_T__G__ChargeHistoryCount; uint8_t__i++)
     {
         simple_charge_event_t &event = SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i];
-        if (event.status == 3u)
+        if (event.status == 3u && !(bool__keepRecovery && BOOL__G__ChargeRecover[event.channel - 1u]))
         {
             event.status = 0u;
             event.durationSec = 0u;
             BOOL__G__ChargeHistDirty = true;
+            BOOL__G__ChargeHistFlushPending = true;
         }
     }
-    func__Simple_ChargeReset();
+    func__Simple_ChargeReset(bool__keepRecovery);
 }
 /* ==================== Bounded session removal ==================== */
 /** @brief Remove one history slot, preserving the order of all newer entries. */
@@ -93,6 +97,28 @@ static simple_charge_event_t &func__Simple_ChargeNew(uint8_t uint8_t__channel, u
     BOOL__G__ChargeHistDirty = true;
     return event;
 }
+/* ==================== Boot session reconciliation ==================== */
+/** @brief Restore a zero-based channel from saved observed seconds, excluding the whole unseen interval. */
+static void func__Simple_ChargeRecover(uint8_t uint8_t__channel, uint32_t uint32_t__nowSec)
+{
+    if (!BOOL__G__ChargeRecover[uint8_t__channel]) return;
+    BOOL__G__ChargeRecover[uint8_t__channel] = false;
+    int int__slot = func__Simple_ChargeFind(uint8_t__channel);
+    if (int__slot < 0) return;
+    simple_charge_event_t &event = SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[int__slot];
+    if (uint32_t__nowSec < event.timestamp)
+    {
+        event.status = 0u;
+        event.durationSec = 0u;
+        BOOL__G__ChargeHistDirty = true;
+        BOOL__G__ChargeHistFlushPending = true;
+        return;
+    }
+    BOOL__G__ChargePending[uint8_t__channel] = true;
+    UINT32_T__G__ChargeStartSec[uint8_t__channel] = event.startSec;
+    UINT64_T__G__ChargeElapsedMs[uint8_t__channel] = (uint64_t)event.durationSec * 1000u;
+    BOOL__G__ChargePumping[uint8_t__channel] = false;
+}
 /* ==================== Fresh telemetry observation ==================== */
 /** @brief Admit over ten fresh pumping minutes or observed FLOAT; await state after any link gap. */
 static void func__Simple_ChargeOnFrame(void)
@@ -109,8 +135,12 @@ static void func__Simple_ChargeOnFrame(void)
         int64_t int64_t__elapsed = uint32_t__deltaMs / 1000u;
         if (int64_t__wall < 0 || int64_t__wall > int64_t__elapsed + 2) bool__hardGap = true;
     }
-    if (bool__hardGap || !bool__clock) func__Simple_ChargeGap();
-    if (!bool__clock) return;
+    if (bool__hardGap) func__Simple_ChargeGap();
+    if (!bool__clock)
+    {
+        func__Simple_ChargeGap(true);
+        return;
+    }
     func__Simple_ChargePrune(uint32_t__nowSec);
     for (uint8_t uint8_t__ch = 0u; uint8_t__ch < 2u; uint8_t__ch++)
     {
@@ -118,6 +148,7 @@ static void func__Simple_ChargeOnFrame(void)
         bool bool__pumping = uint32_t__state == 1u || uint32_t__state == 2u;
         bool bool__pause = uint32_t__state == 4u || uint32_t__state == 5u || uint32_t__state == 10u;
         if (bool__stale) BOOL__G__ChargeSeen[uint8_t__ch] = false;
+        func__Simple_ChargeRecover(uint8_t__ch, uint32_t__nowSec);
         if (!BOOL__G__ChargePending[uint8_t__ch] && bool__pumping)
         {
             BOOL__G__ChargePending[uint8_t__ch] = true;
@@ -148,6 +179,7 @@ static void func__Simple_ChargeOnFrame(void)
                     event.status = uint32_t__state == 3u ? 1u : uint32_t__state <= 9u ? 2u : 0u;
                     if (event.status == 0u) event.durationSec = 0u;
                     BOOL__G__ChargeHistDirty = true;
+                    BOOL__G__ChargeHistFlushPending = true;
                 }
             }
             if (!bool__pumping && !bool__pause) BOOL__G__ChargePending[uint8_t__ch] = false;

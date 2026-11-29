@@ -104,6 +104,8 @@ static uint8_t UINT8_T__G__PowerEventCount = 0u;
 static simple_charge_event_t SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[SIMPLE_DIAG_MAX_POWER_EVENTS];
 static uint8_t UINT8_T__G__ChargeHistoryCount = 0u;
 static uint32_t UINT32_T__G__TotalChargeSec = 0u;
+static bool BOOL__G__WorkDiagSeen = false;
+static uint32_t UINT32_T__G__WorkDiagMs = 0u;
 static uint32_t UINT32_T__G__ChargeCount = 0u;
 static uint32_t UINT32_T__G__ChargeCountCh1 = 0u;
 static uint32_t UINT32_T__G__ChargeCountCh2 = 0u;

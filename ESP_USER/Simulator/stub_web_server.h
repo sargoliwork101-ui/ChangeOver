@@ -490,7 +490,7 @@ inline void SimWebServerT::writeResponse(int int__fd)
         case 403: string__statusText = "403 Forbidden"; break;
         case 404: string__statusText = "404 Not Found"; break;
         case 409: string__statusText = "409 Conflict"; break;
-        default:  string__statusText = "200 OK"; status = 200; break;
+        default:  string__statusText = std::to_string(status) + " Response"; break;
     }
     std::string string__response = "HTTP/1.1 " + string__statusText + "\r\n";
     string__response += "Content-Type: " + contentType + "\r\n";

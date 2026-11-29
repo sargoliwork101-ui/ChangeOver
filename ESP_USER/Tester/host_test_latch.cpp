@@ -78,6 +78,7 @@ SimWiFi WiFi;
 SimEsp ESP;
 SimLittleFS LittleFS;
 static bool BOOL__T__FormatFail = false;
+static bool BOOL__T__FormatNoErase = false;
 static bool BOOL__T__MountFail = false;
 static bool BOOL__T__SettingsWriteFail = false;
 static bool BOOL__T__RemoveFail = false;
@@ -99,6 +100,7 @@ bool SimLittleFS::begin(bool bool__formatOnFail) { (void)bool__formatOnFail; ret
 bool SimLittleFS::format(void)
 {
     if (BOOL__T__FormatFail) return false;
+    if (BOOL__T__FormatNoErase) return true;
     static const std::string PREFIX = "changeover_simple_test_";
     DIR *dir__handle = ::opendir("/tmp");
     if (dir__handle != NULL)
