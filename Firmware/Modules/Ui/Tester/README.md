@@ -38,7 +38,7 @@ bash Firmware/Modules/Ui/Tester/run_host_test_ui_beep.sh
 ```
 
 [EN] The C test is the one that runs the real code: `ui_led.c`, `ui_buzzer.c`
-and `rtos_time.c` are compiled exactly as the firmware builds them, driven by a
+and `rtos_time.c` are compiled for the host against test stubs, driven by a
 fake kernel clock at the real 10 ms task tick, while a GPIO recorder measures
 how many milliseconds the buzzer pin stayed high and the longest unbroken high
 run. It exists because of the 2026-11-20 bench report of an endless beep on an
@@ -46,7 +46,7 @@ almost empty pack; see the module README for the three routes that re-armed the
 one-shot announcement and the numbers before and after the fix.
 
 [FA] تست C همان است که کد واقعی را اجرا می‌کند: `ui_led.c` و `ui_buzzer.c` و
-`rtos_time.c` دقیقاً مثل بیلد فریم‌ور کامپایل می‌شوند، با ساعت ساختگی روی همان
+`rtos_time.c` برای میزبان و با جایگزین‌های آزمایشی وابستگی‌ها کامپایل می‌شوند، با ساعت ساختگی روی همان
 تیک ۱۰ میلی‌ثانیه‌ایِ تسک، و یک ثبت‌کنندهٔ GPIO اندازه می‌گیرد که پایهٔ بوق چند
 میلی‌ثانیه بالا مانده و طولانی‌ترین بالابودنِ پیوسته چقدر بوده. علت نوشتنش گزارش
 ۲۰۲۶-۱۱-۲۰ از بوق ممتد روی باتری تقریباً خالی است؛ سه راهِ مسلح‌شدنِ دوبارهٔ
