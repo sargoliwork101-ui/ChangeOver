@@ -4559,6 +4559,62 @@ int main(void)
               "blind resume harness runtime assertions must pass:\n" + r.stdout + r.stderr)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+def test_boot_readiness_gate_v128():
+    """Boot readiness gate contract (user order 2026-11-21).
+
+    After the existing wiring self-test the board enters a readiness window: the
+    charger stays fully idle until the Fault module has evidence the pack is
+    really there (permitted input, or battery at/above the panel's own discharge
+    map floor), so the false open-transistor verdict cannot be latched by a
+    mains-first power-up. The rule itself lives in Fault and is covered
+    behaviourally by the Fault host test; this function is the source contract
+    for the charger side and for the shared thresholds.
+    """
+    charger_c = CHARGER_C.read_text()
+    fault_h = FAULT_H.read_text()
+    fault_c = FAULT_C.read_text()
+    # Thresholds are derived from the panel's map floor, never compiled in twice.
+    check(re.search(r"#define FAULT_BOOT_READY_MARGIN_MV\s+0u", fault_h),
+          "boot ready threshold must be the map floor itself (id 74), not a second compiled number")
+    check(re.search(r"#define FAULT_BOOT_DEEP_MARGIN_MV\s+1000u", fault_h),
+          "deep-discharge threshold must be one volt under the map floor (user choice), so no new panel id is needed")
+    task_c = TASK_CONTROL_C.read_text()
+    check("UI_ALARM_PARAM_PCT_VMIN_MV" in task_c and
+          "func__Fault_SetBootMapFloorProvider" in task_c and
+          "FAULT_BOOT_MAP_FLOOR_FALLBACK_MV" in fault_c,
+          "the gate must read the map floor live from the panel table through the wiring layer, with the compiled mirror only as fallback")
+    check("#include \"ui_led.h\"" not in fault_c and "func__Ui_" not in fault_c,
+          "Fault must not reach into Ui for the map floor: Ui already calls Fault, so a Fault -> Ui include closes a dependency loop. The floor arrives through the registered provider")
+    check("func__TaskControl_BootMapFloorMv" in task_c,
+          "the adapter that reads id 74 must live in the RTOS wiring layer, which already includes both modules")
+    check(re.search(r"#define FAULT_BOOT_DEEP_HOLD_MS\s+1800000u", fault_h),
+          "deep-discharge hold must stay 30 min before the board goes dark")
+    # Charging must NOT be blocked in the dark state: charging is the way back.
+    blocked_body = fault_c.split("bool func__Fault_BootChargerBlocked(void)", 1)[1].split("\n}", 1)[0]
+    check("FAULT_BOOT_CHECKING" in blocked_body and "FAULT_BOOT_DEEP_DISCHARGE" not in blocked_body,
+          "boot charger block must apply only while still gathering evidence; blocking it in the dark state would make that state permanent")
+    # The gate is cleared at init, so a power cycle always restarts the window.
+    init_body = fault_c.split("void func__Fault_Init", 1)[1].split("\n}", 1)[0]
+    check("FAULT_BOOT_CHECKING" in init_body and "UINT32_T__G__BootDeepSinceTick   = 0u;" in init_body,
+          "Fault_Init must restart the boot gate and its deep-discharge accumulator")
+    # Charger side: the gate must exist, sit AFTER the technical lockout, and idle the stage.
+    gate_pos = charger_c.find("func__Fault_BootChargerBlocked()")
+    lockout_pos = charger_c.find("if (BOOL__G__TechnicalFaultLockout != false)")
+    eval_pos = charger_c.find("void func__Charger_Evaluate(const measurement_snapshot_t")
+    check(gate_pos > 0, "charger must consult the boot readiness gate")
+    check(0 < eval_pos < lockout_pos < gate_pos,
+          "the technical-fault lockout must stay the last safety word: the boot gate comes after it and can never bypass it")
+    gate_body = charger_c.split("func__Fault_BootChargerBlocked()", 1)[1].split("\n    }", 1)[0]
+    check("func__Charger_FinalDisconnect();" in gate_body and
+          "func__Charger_FinalDisconnectIdle();" in gate_body and
+          "return;" in gate_body,
+          "while the gate is closed the charger must stop PWM and open the relay, exactly as the lockout does, and stop the pass")
+    check("#ifdef" not in gate_body and "#ifndef" not in gate_body,
+          "the boot gate must not be switchable off by a test-only ifdef")
+    # Charger must not own any timing or voltage of the rule itself.
+    check("FAULT_BOOT_DEEP_HOLD_MS" not in charger_c and "FAULT_BOOT_CHECK_CYCLE_MS" not in charger_c,
+          "the boot rule lives in Fault; the charger only reads the verdict")
+
 def main():
     tests = [
         test_modules_enabled_build,
@@ -4619,6 +4675,7 @@ def main():
         test_boundary_concurrency_hardening_v126,
         test_relay_coil_gated_on_input_presence,
         test_blind_snapshot_resumes_from_70_percent,
+        test_boot_readiness_gate_v128,
     ]
     for test in tests:
         test()

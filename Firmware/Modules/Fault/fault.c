@@ -67,6 +67,21 @@ static volatile uint32_t UINT32_T__G__InputHystHighMv = FAULT_INPUT_HYST_HIGH_DE
  */
 static volatile bool BOOL__G__InputSnapshotValid = false;
 static volatile bool BOOL__G__InputPermitted     = false;
+/*
+ * [EN] Boot readiness gate (user order 2026-11-21). Written only by the control
+ *      task inside Fault_Evaluate, read by the UI task and by the charger, so it
+ *      is volatile like the input permission beside it. The deep-discharge
+ *      accumulator restarts from zero on any rise back to the threshold, exactly
+ *      like the battery debounce windows above.
+ */
+static volatile fault_boot_gate_t FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_CHECKING;
+static uint32_t UINT32_T__G__BootDeepSinceTick = 0u;
+/*
+ * [EN] Map-floor provider, registered by the RTOS wiring layer. Kept as a
+ *      pointer so Fault never includes ui_led.h: Ui already calls Fault, and a
+ *      Fault -> Ui include would close a dependency loop between the two.
+ */
+static fault_boot_map_floor_t FAULT_BOOT_MAP_FLOOR_T__G__MapFloor = NULL;
 /* ==================== Fault_ClampAlarms (internal) ==================== */
 /**
  * @brief  [EN] Re-impose the hard per-parameter windows on the runtime
@@ -543,6 +558,8 @@ void func__Fault_Init(void)
     BOOL__G__BatteryAbsentCh1        = false;
     BOOL__G__InputSnapshotValid      = false;
     BOOL__G__InputPermitted          = false;
+    FAULT_BOOT_GATE_T__G__BootGate   = FAULT_BOOT_CHECKING;
+    UINT32_T__G__BootDeepSinceTick   = 0u;
 }
 /**
  * @brief  [EN] Latch bits (OR).
@@ -606,6 +623,135 @@ bool func__Fault_Any(void)
  *         touched. Called every control pass before func__Fault_Get().
  */
 /* ==================== Fault_Evaluate ==================== */
+/* ==================== Fault_BootMapFloorMv (internal) ==================== */
+/**
+ * @brief  [EN] The discharge map floor the panel owns (UI id 74, the millivolts
+ *              that read 0 %). Both boot-gate thresholds are derived from it, so
+ *              a user who compresses or stretches the map moves the gate with it
+ *              and no second number can be left behind. Read live, with the
+ *              compiled mirror as the fallback when no provider is wired.
+ * @return uint32_t Map floor, mV /
+ */
+static uint32_t func__Fault_BootMapFloorMv(void)
+{
+    uint32_t uint32_t__floorMv;
+    if (FAULT_BOOT_MAP_FLOOR_T__G__MapFloor != NULL)
+    {
+        uint32_t__floorMv = FAULT_BOOT_MAP_FLOOR_T__G__MapFloor();
+        if (uint32_t__floorMv != 0u)
+        {
+            return uint32_t__floorMv;
+        }
+    }
+    /* [EN] Not wired, or the panel has no value yet: compiled mirror. */
+    return (uint32_t)FAULT_BOOT_MAP_FLOOR_FALLBACK_MV;
+}
+/* ==================== Fault_UpdateBootGate (internal) ==================== */
+/**
+ * @brief  [EN] Advance the boot readiness gate by one pass. Called right after
+ *              the shared input permission is refreshed and BEFORE the
+ *              manual-mode and invalid-snapshot early returns, so the gate keeps
+ *              its own contract even while the battery detectors are frozen.
+ *              No snapshot, no verdict: an untrustworthy frame says nothing about
+ *              the pack, so nothing is accumulated and nothing is decided.
+ * @param  measurement_snapshot_t__snap Snapshot pointer, may be NULL /
+ */
+static void func__Fault_UpdateBootGate(const measurement_snapshot_t *measurement_snapshot_t__snap)
+{
+    uint32_t uint32_t__floorMv;
+    uint32_t uint32_t__deepMv;
+    uint32_t uint32_t__batteryMv;
+    uint32_t uint32_t__nowTick;
+    if (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_READY)
+    {
+        /*
+ * [EN] Done for this power session: the gate exists to get the board safely
+         *      started, not to supervise the pack afterwards. Leaving READY is
+         *      the job of the battery cutoff, the changeover cut and the ladder.
+ */
+        return;
+    }
+    if ((measurement_snapshot_t__snap == NULL) ||
+        (measurement_snapshot_t__snap->valid == false))
+    {
+        return;
+    }
+    uint32_t__floorMv = func__Fault_BootMapFloorMv();
+    uint32_t__deepMv = (uint32_t__floorMv > (uint32_t)FAULT_BOOT_DEEP_MARGIN_MV)
+                           ? (uint32_t__floorMv - (uint32_t)FAULT_BOOT_DEEP_MARGIN_MV)
+                           : 0u;
+    uint32_t__batteryMv = measurement_snapshot_t__snap->v_bat24_mv;
+    uint32_t__nowTick = osKernelGetTickCount();
+    if ((BOOL__G__InputPermitted != false) ||
+        (uint32_t__batteryMv >= (uint32_t__floorMv + (uint32_t)FAULT_BOOT_READY_MARGIN_MV)))
+    {
+        /*
+ * [EN] Either evidence ends the wait: a permitted input (the shared Schmitt, so
+         *      a bouncing pin does not count) or a pack that reads at or above
+         *      its own 0 % floor.
+ */
+        FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_READY;
+        UINT32_T__G__BootDeepSinceTick = 0u;
+        return;
+    }
+    if (uint32_t__batteryMv < uint32_t__deepMv)
+    {
+        /*
+ * [EN] Same debounce helper the battery detectors use, so the tick wrap and a
+         *      zero tick frequency behave identically everywhere in this module.
+         *      One volt under the map floor for the whole hold, with no permitted
+         *      input: the pack is past saving by blinking at it, so the board
+         *      goes dark instead of draining it further.
+ */
+        if (func__Fault_DebounceDone(&UINT32_T__G__BootDeepSinceTick,
+                                     uint32_t__nowTick,
+                                     (uint32_t)FAULT_BOOT_DEEP_HOLD_MS) == true)
+        {
+            FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_DEEP_DISCHARGE;
+            UINT32_T__G__BootDeepSinceTick = 0u;
+        }
+    }
+    else
+    {
+        /*
+ * [EN] Back at or above the deep threshold: the hold restarts from zero, so a
+         *      pack wobbling on the edge never reaches the dark state. Note that
+         *      this also releases DEEP_DISCHARGE once the pack is charged or
+         *      swapped, which is the point - the dark face must not outlive the
+         *      condition that caused it.
+ */
+        UINT32_T__G__BootDeepSinceTick = 0u;
+        if (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_DEEP_DISCHARGE)
+        {
+            /*
+ * [EN] Charged or swapped back above the deep threshold but not yet at the
+             *      ready line (that case returned above): the lamps come back and
+             *      the check cycle restarts, still with no ceiling on retries.
+ */
+            FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_CHECKING;
+        }
+    }
+}
+/* ==================== Fault_SetBootMapFloorProvider ==================== */
+void func__Fault_SetBootMapFloorProvider(fault_boot_map_floor_t func__provider)
+{
+    FAULT_BOOT_MAP_FLOOR_T__G__MapFloor = func__provider;
+}
+/* ==================== Fault_BootGate ==================== */
+fault_boot_gate_t func__Fault_BootGate(void)
+{
+    return FAULT_BOOT_GATE_T__G__BootGate;
+}
+/* ==================== Fault_BootChargerBlocked ==================== */
+bool func__Fault_BootChargerBlocked(void)
+{
+    /*
+ * [EN] Blocked ONLY while still gathering evidence. Deliberately not blocked in
+ *      DEEP_DISCHARGE: charging is the only way a deeply discharged pack can
+ *      come back, so blocking it there would make the dark state permanent.
+ */
+    return (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_CHECKING);
+}
 void func__Fault_Evaluate(const measurement_snapshot_t *measurement_snapshot_t__snap)
 {
     uint32_t uint32_t__nowTick;
@@ -631,6 +777,12 @@ void func__Fault_Evaluate(const measurement_snapshot_t *measurement_snapshot_t__
  * stale input permission while battery debounce is frozen.
  */
     func__Fault_UpdateInputPermission(measurement_snapshot_t__snap);
+    /*
+ * [EN] The boot gate runs before the manual-mode and invalid-snapshot returns
+     *      below, so it keeps its own contract (no verdict without a trustworthy
+     *      snapshot) while the battery detectors are frozen.
+ */
+    func__Fault_UpdateBootGate(measurement_snapshot_t__snap);
     /*
  * [EN] Manual test mode: battery conditions suspended - freeze every
  * debounce (nothing new latches, nothing clears); the charger clears

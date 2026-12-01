@@ -73,6 +73,91 @@
 #define FAULT_INPUT_HYST_LOW_DEFAULT_MV     500u
 #define FAULT_INPUT_HYST_HIGH_DEFAULT_MV    500u
 #define FAULT_INPUT_HYST_MAX_MV            3000u
+/* ==================== Boot readiness gate (user order 2026-11-21) ==================== */
+/*
+ * [EN] Why this exists: the bench showed the "technical board fault" face
+ *      (all three LEDs blinking together, scenario 7) right after power-up
+ *      when the mains input arrived BEFORE the battery, against the manual's
+ *      own install order. The charger was already applying PWM while the pack
+ *      was only half seated, so its open-transistor signature - PWM above 20 %,
+ *      a valid half voltage, and exactly zero charge current - was satisfied by
+ *      a pack that was simply not connected yet, and FAULT_CHARGER_TECHNICAL
+ *      latched the power stage off for the rest of the session.
+ *      The gate therefore keeps the charger completely idle until the board has
+ *      evidence that the pack is really there, and it gives the UI one state to
+ *      draw the "getting ready" face from, so no logic is duplicated.
+ *
+ *      Both VOLTAGE thresholds are DERIVED from the discharge map floor the
+ *      panel already owns (UI id 74 = the millivolts that read 0 %, boot
+ *      default 21000), so no new panel id was needed - the whole parameter
+ *      table is capped by ESPLINK_PARAM_COUNT / SIMPLE_PARAM_COUNT /
+ *      ESP_PARAM_COUNT, all three locked in tools/project_boundaries.json, and
+ *      the panels index a fixed [PARAM_COUNT] array, so a new id would be
+ *      silently dropped. Raising that cap is a coordinated three-owner change.
+ *        - ready  : v_bat24_mv >= id 74          (the pack reads 0 % or better)
+ *        - deep   : v_bat24_mv <  id 74 - 1000   (one volt under the map floor)
+ *      The two TIMES are compile-time because of that same cap.
+ */
+#define FAULT_BOOT_READY_MARGIN_MV        0u  /* [EN] ready threshold = id 74 + margin */
+#define FAULT_BOOT_DEEP_MARGIN_MV      1000u  /* [EN] deep threshold  = id 74 - this */
+#define FAULT_BOOT_CHECK_CYCLE_MS     60000u  /* [EN] one lamp-check round, ms */
+#define FAULT_BOOT_DEEP_HOLD_MS     1800000u  /* [EN] 30 min under the deep threshold */
+/*
+ * [EN] Fallback for the map floor when the UI module is not built: the same
+ *      boot default the UI uses for id 74.
+ */
+#define FAULT_BOOT_MAP_FLOOR_FALLBACK_MV 21000u
+/**
+ * @brief  [EN] The three faces of the boot readiness gate.
+ */
+typedef enum
+{
+    /* [EN] Still gathering evidence: the UI repeats the lamp sequence and the
+            charger stays completely idle. */
+    FAULT_BOOT_CHECKING = 0,
+    /* [EN] Ready: input permission granted, or the pack reached the map floor.
+            Normal operation, one short beep from the UI. */
+    FAULT_BOOT_READY = 1,
+    /* [EN] Deep discharge: the pack stayed one volt under the map floor for
+            FAULT_BOOT_DEEP_HOLD_MS. Everything dark, charger running so the
+            pack can be brought back. */
+    FAULT_BOOT_DEEP_DISCHARGE = 2
+} fault_boot_gate_t;
+/**
+ * @brief  [EN] Read the boot readiness verdict published by the last
+ *              Fault_Evaluate() pass. The UI draws the "getting ready" lamp
+ *              loop from CHECKING, the short end-of-check beep on the move to
+ *              READY, and the all-dark face on DEEP_DISCHARGE. The charger
+ *              stays idle while this reads CHECKING.
+ * @return fault_boot_gate_t Current verdict /
+ */
+fault_boot_gate_t func__Fault_BootGate(void);
+/**
+ * @brief  [EN] TRUE while the charger must stay completely idle: the boot
+ *              readiness gate has not found evidence yet. Deliberately FALSE in
+ *              DEEP_DISCHARGE, because charging is the only way a deeply
+ *              discharged pack can come back - blocking it there would make the
+ *              dark state permanent.
+ * @return bool true while the charger must not run /
+ */
+bool func__Fault_BootChargerBlocked(void);
+/**
+ * @brief  [EN] Provider of the discharge map floor in mV (the panel's own id 74,
+ *              the voltage that reads 0 percent). Fault deliberately does NOT
+ *              include the UI header for this: the RTOS wiring layer registers
+ *              the adapter, so Fault stays free of a Ui dependency and no
+ *              Ui <-> Fault include loop is created. Returning 0 means "unknown"
+ *              and Fault falls back to FAULT_BOOT_MAP_FLOOR_FALLBACK_MV.
+ * @return uint32_t Map floor in mV, or 0 when it cannot be read /
+ */
+typedef uint32_t (*fault_boot_map_floor_t)(void);
+/**
+ * @brief  [EN] Register the map-floor provider. Wiring, not state: Fault_Init
+ *              does not clear it, so the registration survives any re-init.
+ *              A NULL provider is allowed and simply means "use the fallback".
+ * @param  fault_boot_map_floor_t func__provider Provider, may be NULL /
+ */
+void func__Fault_SetBootMapFloorProvider(fault_boot_map_floor_t func__provider);
 #define FAULT_ALARM_PARAM_INPUT_HYST_LOW_MV  169u
 #define FAULT_ALARM_PARAM_INPUT_HYST_HIGH_MV 170u
 /**

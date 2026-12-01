@@ -2793,6 +2793,36 @@ void func__Charger_Evaluate(const measurement_snapshot_t *measurement_snapshot_t
         return;
     }
     /*
+ * [EN] Boot readiness gate (user order 2026-11-21): until the Fault module has
+     *      evidence that the pack is really there - a permitted input, or a pack
+     *      voltage at or above the discharge map floor the panel owns (UI id 74)
+     *      - the charger stays completely idle, exactly like the technical
+     *      lockout above does. This is what stops the false open-transistor
+     *      verdict when the board is powered up with the mains arriving before
+     *      the battery, against the manual's own install order: PWM above 20 %
+     *      into a half-seated pack reads a valid half voltage with exactly zero
+     *      charge current, which IS that signature, and it used to latch the
+     *      power stage off for the whole session.
+     *      Deliberately NOT applied to the deep-discharge verdict: charging is
+     *      the only way a deeply discharged pack can come back, so blocking it
+     *      there would make the dark state permanent. The safety lockout above
+     *      still runs first and is never bypassed by this gate.
+ */
+#if MODULE_FAULT
+    if (func__Fault_BootChargerBlocked() != false)
+    {
+        if (func__Charger_IsInputPresentForRelay(measurement_snapshot_t__snap) != false)
+        {
+            func__Charger_FinalDisconnect();
+        }
+        else
+        {
+            func__Charger_FinalDisconnectIdle();
+        }
+        return;
+    }
+#endif
+    /*
  * [EN] Manual test mode transitions (user order 2026-09-23, protocol
  * v1.2 param 19): the ESP link task only writes the REQUEST; every
  * enter/exit action runs here in the charger context, so no PWM or

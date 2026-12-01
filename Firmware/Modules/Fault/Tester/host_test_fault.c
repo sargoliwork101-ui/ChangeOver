@@ -82,6 +82,20 @@ bool func__Charger_GetAlarmParam(uint8_t uint8_t__paramId, uint32_t *uint32_t__v
     (void)uint8_t__paramId;
     return true;
 }
+/*
+ * [EN] The panel's discharge map floor (id 74 = the millivolts that read 0 %),
+ *      reaching Fault through the provider pointer the RTOS wiring layer
+ *      registers - Fault deliberately has no Ui include. The boot readiness gate
+ *      DERIVES both of its voltage thresholds from this one number, so a
+ *      scenario can move the whole gate by moving it, which is exactly what the
+ *      panel does in the field. Zero means "unknown" and Fault must then use its
+ *      compiled fallback.
+ */
+static uint32_t UINT32_T__G__FakeUiMapFloorMv = 21000u;
+static uint32_t func__Test_BootMapFloorMv(void)
+{
+    return UINT32_T__G__FakeUiMapFloorMv;
+}
 /* ==================== Test driver ==================== */
 static measurement_snapshot_t MEASUREMENT_SNAPSHOT_T__G__Snap;
 static void func__Advance(uint32_t uint32_t__milliseconds)
@@ -453,6 +467,176 @@ int main(void)
     func__RunMs(2000u);
     CHECK(UINT32_T__G__FakeTick < 0xFFFFFC00u);          /* [EN] really wrapped */
     CHECK(func__Fault_Get() == FAULT_CHARGER_BAT_LOST);
+    /*
+ * ---- 9. the boot readiness gate (user order 2026-11-21) ----
+ * [EN] Power-up with the mains arriving before the battery used to satisfy the
+ *      charger's open-transistor signature (PWM above 20 %, a valid half
+ *      voltage, zero charge current) and latch the power stage off for the
+ *      whole session - the bench saw it as the scenario-7 face, all three LEDs
+ *      blinking together. The gate keeps the charger idle until there is
+ *      evidence the pack is really there, and it must never keep it idle in the
+ *      dark state, because charging is the only way back from that.
+ *      Both voltage thresholds come from the discharge map floor (UI id 74):
+ *      ready at the floor, deep one volt under it.
+ */
+    /* 9-pre. No provider wired (or the panel has no value yet): the compiled
+              fallback floor must be used, not zero and not "always ready". */
+    func__Reset(0u);
+    UINT32_T__G__FakeUiMapFloorMv = 0u;
+    func__Fault_SetBootMapFloorProvider(NULL);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = FAULT_BOOT_MAP_FLOOR_FALLBACK_MV - 1u;
+    func__RunMs(100u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = FAULT_BOOT_MAP_FLOOR_FALLBACK_MV;
+    func__RunMs(100u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    /* From here the panel value is wired, as it is on the board. */
+    func__Fault_SetBootMapFloorProvider(func__Test_BootMapFloorMv);
+    /* 9a. No input and a pack under the map floor: still checking, and the
+           charger is completely idle. */
+    func__Reset(0u);
+    UINT32_T__G__FakeUiMapFloorMv = 21000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 20500u;
+    func__RunMs(1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    /* A whole check cycle changes nothing: the window repeats, it does not give
+       up and it does not declare ready on its own. */
+    func__RunMs(FAULT_BOOT_CHECK_CYCLE_MS);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    /* 9b. One volt under the floor is NOT deep discharge. The deep threshold is
+           floor - 1000 mV, so 20000 mV exactly is still only "checking". */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 20000u;
+    func__RunMs(FAULT_BOOT_DEEP_HOLD_MS - 1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    /* 9c. Reaching the map floor ends the wait at once and frees the charger. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 21000u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    /* 9d. A valid input ends the wait even with a pack well under the floor, and
+           it must free the charger: blocking it in the dark state would make
+           that state permanent, and charging is the way back. */
+    func__Reset(0u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 24000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 15000u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    /* 9e. The input has to be PERMITTED, not merely a raw reading: 20999 mV is
+           outside the shared window, and 21200 mV is inside it but below the
+           re-arm band (q33 + hysteresis), so neither counts. */
+    func__Reset(0u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 15000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 20999u;
+    func__RunMs(1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 21200u;
+    func__RunMs(1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    /* Inside the re-arm band it counts at once. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 21500u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    /* Once ready, always ready: the gate exists to get the board safely started,
+       not to supervise the pack afterwards - losing the input later is the job of
+       the input window, the changeover cut and the battery cutoff, and a gate
+       that could fall back to CHECKING would idle the charger again mid-session. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 20000u;
+    func__RunMs(1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    /* 9f. Deep discharge: one volt under the floor, held for the whole 30 min,
+           goes dark - and the charger must NOT be blocked there. */
+    func__Reset(0u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 19999u;
+    func__RunMs(FAULT_BOOT_DEEP_HOLD_MS - 1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    /* +10 ms: the very first pass only seeds the debounce, so the hold completes
+       on the pass after the full length has elapsed. */
+    func__RunMs(1010u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_DEEP_DISCHARGE);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    /* 9g. One rise back above the deep threshold restarts the 30 min from zero,
+           so a wobbling pack never reaches the dark state by accident. */
+    func__Reset(0u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 19999u;
+    func__RunMs(FAULT_BOOT_DEEP_HOLD_MS - 1000u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 20000u;
+    func__RunMs(10u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 19999u;
+    func__RunMs(FAULT_BOOT_DEEP_HOLD_MS - 1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    /* 9h. Leaving the dark state: a swapped or charged pack that reaches the map
+           floor comes back to normal operation without a power cycle. */
+    func__Reset(0u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 19000u;
+    func__RunMs(FAULT_BOOT_DEEP_HOLD_MS + 10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_DEEP_DISCHARGE);
+    /* Climbing back above the deep threshold but not yet to the map floor: the
+       dark face ends, the lamps come back and the charger is held again, because
+       the evidence is once more "not enough". */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 20000u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    /* Falling back under it starts a fresh 30 min, and reaching the floor ends
+       the wait at once - no power cycle needed to come back from the dark. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 19000u;
+    func__RunMs(FAULT_BOOT_DEEP_HOLD_MS + 10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_DEEP_DISCHARGE);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 21000u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    /* 9h2. The other way out of the dark state: a permitted input alone, with
+            the pack still far below the floor (mains plugged in after a deep
+            discharge, or a swapped-in pack being charged). */
+    func__Reset(0u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 19000u;
+    func__RunMs(FAULT_BOOT_DEEP_HOLD_MS + 10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_DEEP_DISCHARGE);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 21500u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    /* 9i. No measurement, no verdict: an invalid snapshot changes nothing and
+           the wait simply goes on. */
+    func__Reset(0u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 15000u;
+    func__RunMs(1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.valid = false;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 25000u;
+    func__RunMs(1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    /* 9j. Both thresholds follow the panel's own map floor: with id 74 set down
+           to 15000 mV, ready is 15000 and the deep threshold is 14000, i.e. dark
+           strictly BELOW 14000. */
+    func__Reset(0u);
+    UINT32_T__G__FakeUiMapFloorMv = 15000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 14999u;
+    func__RunMs(1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    /* 14000 mV exactly is the threshold, not under it: still checking. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 14000u;
+    func__RunMs(FAULT_BOOT_DEEP_HOLD_MS + 10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 13999u;
+    func__RunMs(FAULT_BOOT_DEEP_HOLD_MS + 10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_DEEP_DISCHARGE);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 15000u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    UINT32_T__G__FakeUiMapFloorMv = 21000u;
     printf("checks: %d, fails: %d\n", INT32_T__G__Checks, INT32_T__G__Fails);
     return (INT32_T__G__Fails == 0) ? 0 : 1;
 }

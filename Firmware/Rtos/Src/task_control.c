@@ -64,6 +64,29 @@ static bool BOOL__G__DiagPrevInput = false;
 static bool BOOL__G__DiagPrevInputValid = false;
 static uint16_t UINT16_T__G__DiagTickDiv = 0u;
 #endif
+#if (MODULE_FAULT && MODULE_UI)
+/**
+ * @brief  [EN] Adapter that hands the Fault module the discharge map floor the
+ *              panel owns (UI id 74, the millivolts that read 0 percent). The
+ *              boot readiness gate derives BOTH of its thresholds from this one
+ *              number, so a user who stretches or compresses the map in the
+ *              panel moves the gate with it and no second threshold can be left
+ *              behind. It lives here, in the wiring layer, because Ui already
+ *              calls Fault: letting Fault include ui_led.h would close a
+ *              dependency loop between the two modules.
+ * @return uint32_t Map floor in mV, or 0 when the panel has no value yet /
+ */
+static uint32_t func__TaskControl_BootMapFloorMv(void)
+{
+    uint32_t uint32_t__floorMv = 0u;
+    if (func__Ui_GetAlarmParam(UI_ALARM_PARAM_PCT_VMIN_MV,
+                               &uint32_t__floorMv) == false)
+    {
+        return 0u;
+    }
+    return uint32_t__floorMv;
+}
+#endif
 /* ==================== Task Control ==================== */
 /**
  * @brief  [EN] Control thread entry point - the decision layer of the
@@ -116,6 +139,14 @@ void func__TaskControl(void *void_ptr__argument)
  * replay (EspLink boot) - both orders are safe by design.
  */
     func__Imbalance_Init();
+#endif
+#if (MODULE_FAULT && MODULE_UI)
+    /*
+ * [EN] Wire the boot readiness gate to the panel's map floor before the first
+ * evaluate pass. The gate re-reads it every pass, so a panel value that arrives
+ * later through the NVM replay is picked up without any restart.
+ */
+    func__Fault_SetBootMapFloorProvider(func__TaskControl_BootMapFloorMv);
 #endif
     for (;;)
     {
