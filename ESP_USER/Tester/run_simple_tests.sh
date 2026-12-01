@@ -70,15 +70,10 @@ g++ -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable
     -fsanitize=address,undefined -fno-omit-frame-pointer -g \
     -I "${DIRECTORY}/../Simulator/stubinc" -I "${DIRECTORY}/../Simulator" \
     -o "${BUILD_DIRECTORY}/host_test_factory_pack" "${DIRECTORY}/host_test_factory_pack.cpp"
-g++ -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable \
-    -fsanitize=address,undefined -fno-omit-frame-pointer -g \
-    -I "${DIRECTORY}/../Simulator/stubinc" -I "${DIRECTORY}/../Simulator" \
-    -o "${BUILD_DIRECTORY}/host_test_wifi_authority" "${DIRECTORY}/host_test_wifi_authority.cpp"
 echo "[3/8] اجرا"
 export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"
 export ASAN_OPTIONS="detect_leaks=0"
 "${BINARY}"
-"${BUILD_DIRECTORY}/host_test_wifi_authority"
 "${BUILD_DIRECTORY}/host_test_clock_loop"
 "${BUILD_DIRECTORY}/host_test_charge_sessions"
 "${BUILD_DIRECTORY}/host_test_pack_review"

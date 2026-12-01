@@ -688,24 +688,71 @@ static void func__Simple_ApplyTxPower(bool bool__high, bool bool__force)
 #endif
     BOOL__G__WifiHighPower = bool__high;
 }
-/* ==================== Wi-Fi radio policy ==================== */
-/**
- * @brief Keep manual/input sessions online; otherwise apply viewer TX power and idle cycling.
- * @note STM32 alone owns battery cutoff and recovery via CH_PD. Never mirror its latch here.
- * @param uint32_t__nowMs Current monotonic timestamp in ms.
- */
+static uint32_t func__Simple_ComputeBatteryPercent(void)
+{
+    uint32_t uint32_t__vBat24Mv = UINT32_T__G__TlmField[15];
+    uint32_t uint32_t__vMinMv = func__Simple_BoardParam(SIMPLE_PARAM_PCT_VMIN_MV);
+    uint32_t uint32_t__vMaxMv = func__Simple_BoardParam(SIMPLE_PARAM_PCT_VMAX_MV);
+    if ((!BOOL__G__TlmSeen) || (uint32_t__vBat24Mv == 0u) || (uint32_t__vMaxMv <= uint32_t__vMinMv))
+    {
+        return 100u;
+    }
+    if (uint32_t__vBat24Mv <= uint32_t__vMinMv)
+    {
+        return 0u;
+    }
+    if (uint32_t__vBat24Mv >= uint32_t__vMaxMv)
+    {
+        return 100u;
+    }
+    return ((uint32_t__vBat24Mv - uint32_t__vMinMv) * 100u) / (uint32_t__vMaxMv - uint32_t__vMinMv);
+}
 static void func__Simple_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
 {
     bool bool__inputPresent = (!BOOL__G__TlmSeen) ||
         ((UINT8_T__G__TlmFlags & SIMPLE_TLM_FLAG_INPUT_PRESENT) != 0u);
-    bool bool__manualActive = BOOL__G__TlmSeen &&
-        ((UINT8_T__G__TlmFlags & SIMPLE_TLM_FLAG_MANUAL_MODE) != 0u);
     bool bool__stationConnected = (WiFi.softAPgetStationNum() > 0);
     bool bool__clientConnected = func__Simple_IsWifiClientConnected(uint32_t__nowMs);
     uint32_t uint32_t__idleLowPowerMs = func__Simple_BoardParam(SIMPLE_PARAM_WIFI_IDLE_LOW_POWER_MS);
     uint32_t uint32_t__cycleOnMs = func__Simple_BoardParam(SIMPLE_PARAM_WIFI_CYCLE_ON_MS);
     uint32_t uint32_t__cycleOffMs = func__Simple_BoardParam(SIMPLE_PARAM_WIFI_CYCLE_OFF_MS);
-    /* STM32 owns battery cutoff/recovery through CH_PD, including its final telemetry grace. */
+    uint32_t uint32_t__batCutoffPct = func__Simple_BoardParam(SIMPLE_PARAM_WIFI_BAT_CUTOFF_PCT);
+    uint32_t uint32_t__batteryPct = func__Simple_ComputeBatteryPercent();
+    if (bool__inputPresent || (uint32_t__batCutoffPct == 0u))
+    {
+        BOOL__G__WifiBatCutoffLatched = false;
+    }
+    else if (uint32_t__batteryPct < uint32_t__batCutoffPct)
+    {
+        BOOL__G__WifiBatCutoffLatched = true;
+    }
+    else if (BOOL__G__WifiBatCutoffLatched)
+    {
+        uint32_t uint32_t__recoverPct = uint32_t__batCutoffPct + 2u;
+        if (uint32_t__recoverPct > 100u)
+        {
+            uint32_t__recoverPct = 100u;
+        }
+        if (uint32_t__batteryPct >= uint32_t__recoverPct)
+        {
+            BOOL__G__WifiBatCutoffLatched = false;
+        }
+    }
+    if ((!bool__inputPresent) && BOOL__G__WifiBatCutoffLatched)
+    {
+        BOOL__G__WifiClientConnected = false;
+        if (BOOL__G__WifiLastReportedConnected)
+        {
+            func__Simple_SendWifiClientState(false);
+            BOOL__G__WifiLastReportedConnected = false;
+            UINT32_T__G__WifiLastReportMs = uint32_t__nowMs;
+        }
+        if (BOOL__G__WifiApActive)
+        {
+            func__Simple_StopSoftAp();
+        }
+        return;
+    }
     BOOL__G__WifiClientConnected = bool__clientConnected;
     if ((bool__clientConnected != BOOL__G__WifiLastReportedConnected) ||
         (bool__clientConnected && (!bool__inputPresent) &&
@@ -726,7 +773,7 @@ static void func__Simple_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
     {
         UINT32_T__G__WifiStationSinceMs = 0u;
     }
-    if (bool__inputPresent || bool__manualActive || bool__clientConnected)
+    if (bool__inputPresent || bool__clientConnected)
     {
         bool bool__apJustCreated = false;
         bool bool__viewerActive;
@@ -746,7 +793,7 @@ static void func__Simple_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
             (UINT32_T__G__WifiStationSinceMs != 0u) &&
             ((uint32_t)(uint32_t__nowMs - UINT32_T__G__WifiStationSinceMs) <
              (uint32_t)SIMPLE_WIFI_VIEWER_HOLD_MS);
-        bool__wantHighPower = bool__inputPresent || bool__manualActive || bool__viewerActive || bool__newcomer;
+        bool__wantHighPower = bool__inputPresent || bool__viewerActive || bool__newcomer;
         func__Simple_ApplyTxPower(bool__wantHighPower, bool__apJustCreated);
         return;
     }
