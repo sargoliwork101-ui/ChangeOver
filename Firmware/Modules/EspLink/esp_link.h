@@ -137,7 +137,13 @@
  *      timing/battery-cutoff windows on battery:
  *        - Battery cutoff (< 20 % by default): when running on battery and
  *          battery percentage drops below the threshold, ESP is powered down
- *          completely (CH_PD low) and does not turn on at all.
+ *          completely (CH_PD low) and does not turn on at all. Closing this
+ *          latch is IMMEDIATE - one sample below the cutoff is enough.
+ *        - Recovery (user decision 2026-11-20, "exactly like Changeover"):
+ *          opening that latch again is NOT a percent hysteresis any more. It
+ *          needs the same evidence the Changeover module requires before it
+ *          puts a pack back on the load, or an unbroken input-detect signal.
+ *          See ESPLINK_WIFI_RECOVER_* below.
  *        - First 30 minutes (1800000 ms) on battery with no user connected:
  *          ESP stays ON (CH_PD high) at low antenna TX power.
  *        - After 30 minutes: STM32 cycles CH_PD 2 minutes OFF (120000 ms) and
@@ -146,6 +152,12 @@
  *        - Whenever mains input is present OR a user is connected (with
  *          battery >= cutoff): ESP stays continuously ON at maximum antenna
  *          TX power, and the 30-minute battery idle timer resets.
+ *        - On battery with NO valid battery measurement (a missing ADC frame
+ *          says nothing about the pack): the cutoff latch keeps the verdict the
+ *          last valid measurement produced and the schedule keeps running, but
+ *          nothing is switched ON. Missing data never wakes the ESP, never
+ *          resets the idle timer, never cancels a pending power-off and never
+ *          restarts the 400 ms grace.
  */
 #define ESPLINK_MSG_WIFI_CLIENT_STATE       0x33u
 #define ESPLINK_WIFI_IDLE_LOW_POWER_MS      1800000u
@@ -162,6 +174,38 @@
 #define ESPLINK_WIFI_BAT_CUTOFF_MIN_PCT           0u
 #define ESPLINK_WIFI_BAT_CUTOFF_MAX_PCT         100u
 #define ESPLINK_WIFI_CLIENT_HOLD_MS           15000u
+/*
+ * [EN] Wi-Fi cutoff RECOVERY evidence (user order 2026-11-21: "if the input
+ *      came, on whatever the battery is; and if there is no input, on when the
+ *      battery ladder is released; off whenever it goes under that adjustable
+ *      percent"). A latched cutoff is cleared by one of:
+ *        1. the input-detect signal held WITHOUT A BREAK for
+ *           ESPLINK_WIFI_INPUT_STABLE_MS (mirrors CHANGEOVER_INPUT_STABLE_MS),
+ *           so a bouncing pin cannot flap the ESP on and off - UNCHANGED by the
+ *           2026-11-21 order, which moved the battery door only;
+ *        2. the BATTERY LADDER being released: the pack reads at or above the
+ *           BatteryRun ladder top edge (live UI parameter id 50, default 40 %,
+ *           the percent at which no beep is wanted at all) and holds there
+ *           without a break for the Changeover healthy-hold time (live id 150,
+ *           default 10000 ms), and it is also at or above the cutoff percent
+ *           (id 146) so the stricter of the two panel fields governs and the
+ *           latch can never open into an immediate re-close. One dip under the
+ *           ladder edge, or one cycle without a valid measurement, restarts the
+ *           window from zero.
+ *      An active manual test mode and cutoff == 0 (policy disabled from the
+ *      panel) still clear the latch at once: they are deliberate human acts.
+ *      Why the ladder replaced the rest floor: the rest floor was a fixed
+ *      millivolt number (25000 mV), so on a percent map whose full ceiling the
+ *      user had set down to 25000 mV it meant "100 %" and the Wi-Fi could never
+ *      come back on battery at all. The ladder edge is a percent of the same
+ *      runtime map the beep uses, so ONE panel setting now decides both "the
+ *      beep may quiet down" and "the Wi-Fi may come back", and the two modules
+ *      cannot drift apart. The two numbers below are compile-time FALLBACKS
+ *      used only when MODULE_UI / MODULE_CHANGEOVER are 0.
+ */
+#define ESPLINK_WIFI_LADDER_RELEASE_PCT          40u
+#define ESPLINK_WIFI_RECOVER_HOLD_MS          10000u
+#define ESPLINK_WIFI_INPUT_STABLE_MS          30000u
 /*
  * ==================== Handshake / (v1.111) ====================
  * [EN] User order 2026-10-25: "the board and the ESP must shake hands so I can
@@ -591,7 +635,15 @@ bool func__EspLink_GetParam(uint8_t uint8_t__paramId, uint32_t *uint32_t__value)
  *              app_state field - the panel derives the system face from
  *              voltages + fault/flag bits - so no state parameter exists
  *              (the dead one was removed, full-program audit 2026-09-26).
-* @param measurement_snapshot_t__snap Snapshot /
+ *              Input presence is read from the logical BSP input-detect signal
+ *              and battery validity, percent and pack voltage from the snapshot
+ *              BEFORE any received byte is parsed, so a command frame can never
+ *              act on stale evidence (bench defect 2, 2026-11-20: the percent
+ *              used to be published after the receive loop, so a connect frame
+ *              was judged against the previous cycle's healthy percent while the
+ *              fresh sample already said 3 %).
+* @param measurement_snapshot_t__snap Snapshot, NULL or valid==false means no
+*                                     battery evidence this cycle /
 * @param fault_mask_t__faults Fault bits /
  */
 void func__EspLink_Run(const measurement_snapshot_t *measurement_snapshot_t__snap,
@@ -641,13 +693,23 @@ uint32_t func__EspLink_HandshakeCount(void);
 uint32_t func__EspLink_GetBatteryIdleElapsedMs(void);
 /**
  * @brief  [EN] Record the latest Wi-Fi client connection state reported by
- *              the ESP or inferred from an interactive user command.
+ *              the ESP or inferred from an interactive user command. Refused
+ *              while the cutoff policy is blind (no mains on the input-detect
+ *              pin and no valid battery measurement), so neither a panel
+ *              request nor a UART command can bypass the invalid-data rule, and
+ *              refused while the cutoff latch is CLOSED whatever the input pin
+ *              reads, so a command cannot ride a short pin blip past the
+ *              ESPLINK_WIFI_INPUT_STABLE_MS gate (bench defect 1, 2026-11-20).
  * @param  bool__connected [EN] true when a user is connected, false when idle /
  */
 void func__EspLink_NotifyWifiClientState(bool bool__connected);
 /**
- * @brief  [EN] Update the latest battery state-of-charge percentage (0..100)
- *              used by the Wi-Fi battery cutoff policy.
+ * @brief  [EN] Record the battery percent of one valid measurement cycle: the
+ *              state-of-charge percentage (0..100) that both the cutoff compare
+ *              and the ladder-release recovery window are judged by. The pack
+ *              voltage is no longer stored: since the 2026-11-21 order the
+ *              recovery gate is a percent of the same runtime map the beep
+ *              ladder uses, so no millivolt number is needed here.
  * @param  uint8_t__batteryPct [EN] Battery percentage (0..100) /
  */
 void func__EspLink_SetBatteryPercent(uint8_t uint8_t__batteryPct);
@@ -664,17 +726,33 @@ uint8_t func__EspLink_GetBatteryPercent(void);
  *                timer resets to 0.
  *              - On battery with battery percentage below the configured
  *                cutoff (default 20 %): CH_PD is driven OFF completely and
- *                does not turn on at all.
+ *                does not turn on at all. That latch closes on the first
+ *                sample below the cutoff and opens again ONLY through the
+ *                recovery gates of ESPLINK_WIFI_RECOVER_* / the stable input
+ *                window - a percent above the cutoff is no longer enough.
  *              - On battery at/above cutoff with user connected: CH_PD stays
  *                ON and the battery idle timer resets to 0.
  *              - On battery at/above cutoff with no user connected: CH_PD
  *                stays ON for the configured initial low-power window
  *                (default 30 minutes = 1800000 ms), then cycles OFF/ON
  *                (default 2 minutes OFF / 1 minute ON).
- * @param  bool__inputPresent [EN] true if mains input is present /
- * @param  uint32_t__stepMs   [EN] Elapsed step in milliseconds /
+ *              - On battery with NO valid battery measurement (bool__batteryDataValid
+ *                false): the cutoff latch is neither set nor cleared and the
+ *                cached percent is not used as a reading, but the schedule
+ *                keeps running (the idle timer advances, an OFF phase is
+ *                applied) so missing data never postpones the power-saving
+ *                cycle. Missing data never wakes the ESP, never resets the idle
+ *                timer, never cancels a pending power-off grace and never
+ *                restarts that grace. Mains on the input-detect pin and an
+ *                active manual test mode stay explicit exceptions.
+ * @param  bool__inputPresent    [EN] true if mains input is present, from the
+ *                                   logical BSP input-detect signal /
+ * @param  bool__batteryDataValid [EN] true when this cycle brought a valid
+ *                                   battery measurement /
+ * @param  uint32_t__stepMs      [EN] Elapsed step in milliseconds /
  */
 void func__EspLink_PowerSaveTick(bool bool__inputPresent,
+                                 bool bool__batteryDataValid,
                                  uint32_t uint32_t__stepMs);
 #ifdef ESPLINK_HOST_TEST
 /* [EN] Host-only probes for the production parser and LUT-reset handshake. */
@@ -702,5 +780,7 @@ void func__EspLink_HostTest_HandleHelloFrame(const uint8_t *uint8_t__payload,
                                              uint16_t uint16_t__length);
 uint32_t func__EspLink_HostTest_ClientHoldMs(void);
 bool func__EspLink_HostTest_WifiClientConnected(void);
+uint32_t func__EspLink_HostTest_LadderHoldMs(void);
+uint32_t func__EspLink_HostTest_InputHoldMs(void);
 #endif
 #endif /* ESP_LINK_H */

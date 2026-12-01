@@ -36,6 +36,16 @@
  * @brief  [EN] Minimum positive delay returned to a caller between buzzer checks.
  */
 #define UI_BUZZER_MIN_CHECK_MS          1u
+/**
+ * @brief  [EN] How long one and the same non-zero pattern must have been
+ *         requested before the service adopts it and starts a new cycle.
+ *         A request that keeps changing (the battery percent wobbling across a
+ *         beep band edge) is jitter, not a new order: the service keeps playing
+ *         the last adopted pattern, phase included, so the pin cannot be
+ *         re-anchored into its ON segment over and over. An explicit off
+ *         (any zero input) is never delayed - silence is immediate.
+ */
+#define UI_BUZZER_PATTERN_STABLE_MS     200u
 /* ==================== Buzzer result constants ==================== */
 /**
  * @brief  [EN] Return value for a valid command that intentionally disables the buzzer.

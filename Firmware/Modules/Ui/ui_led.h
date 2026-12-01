@@ -278,6 +278,31 @@
  */
 #define UI_BATTERY_RUN_BEEP_CRITICAL_DURATION_MS 10000u
 /**
+ * @brief  [EN] The five BatteryRun bands, numbered from the worst pack upwards so
+ *         the decision rule is one comparison. The ladder RATCHETS: a number
+ *         that DROPS (a worse pack) is served on the very tick it is asked for,
+ *         a number that RISES (a quieter announcement) is refused until the pack
+ *         reads above the whole ladder, i.e. band SILENT, or the scenario
+ *         changes. Why not a time hold: the band edges are percentages of the
+ *         runtime map (ids 74/75), so their width in millivolts is whatever the
+ *         panel made it - 80 mV per percent on the factory 21000..29000 map and
+ *         only 40 mV per percent when the full ceiling is set to its 25000 mV
+ *         clamp floor. An almost empty pack wobbles by more than that under its
+ *         own load, and the Wi-Fi module is switched off BECAUSE the pack reads
+ *         low, which sheds that load and lifts the terminal voltage for as long
+ *         as it stays off - far longer than any debounce window, so a timer only
+ *         postponed the flip and one bounded beep still became an endless tone
+ *         (bench report 2026-11-20). A rise caused by a load the firmware shed
+ *         is not evidence of a recovered pack; reading above the top edge is.
+ *         Band 0 owns the LEDs-off face and the one-shot announcement; bands 1..3
+ *         are the three-beep, two-beep and one-beep warnings; band 4 is silence.
+ */
+#define UI_BATTERY_RUN_BAND_CRITICAL     0u
+#define UI_BATTERY_RUN_BAND_THREE_BEEPS  1u
+#define UI_BATTERY_RUN_BAND_TWO_BEEPS    2u
+#define UI_BATTERY_RUN_BAND_ONE_BEEP     3u
+#define UI_BATTERY_RUN_BAND_SILENT       4u
+/**
  * @brief  [EN] Pulse count for the standard BatteryRun warning.
  */
 #define UI_BATTERY_RUN_BEEP_STANDARD_COUNT 1u
@@ -425,6 +450,14 @@ void func__Ui_ScenarioBatLost_Tick(void);
  * @brief  [EN] BatteryRun: green blink from the runtime 74/75 percent map and four buzzer bands (50..53).
  *         Below the crit band (53) all LEDs turn off and the critical pattern (56/57/58/65)
  *         plays once for the latch length (61), then silence until the battery recovers.
+ *         Entering that band is immediate; leaving it - like every move to a
+ *         quieter band - needs the pack to read above the whole ladder, because
+ *         one percent is 80 mV on the factory map (40 mV when the full ceiling
+ *         is set to 25000 mV) and shedding the Wi-Fi load lifts the terminal
+ *         voltage for as long as it stays off, so a single tick above an edge -
+ *         or a whole minute of them - used to re-arm the one-shot tone and
+ *         re-anchor the pattern into one endless beep. The green blink keeps
+ *         following the stable percent directly.
 * @param uint32_t__batteryMv Battery voltage mV, 21000=0% 29000=100% /
  */
 void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv);
