@@ -118,22 +118,18 @@ static uint8_t  UINT8_T__G__BatteryPercent = 100u;
 static bool     BOOL__G__LastInputPresent = true;
 static bool     BOOL__G__WifiBatCutoffLatched = false;
 /*
- * [EN] 2026-11-20 (user decision, option B): recovery evidence for the cutoff
- *      latch, mirroring the Changeover module.
- *        - WifiBatVoltageMv: pack voltage of the LAST VALID measurement, 0 when
- *          none has arrived yet. The percent alone cannot be judged against the
- *          rest floor, because the percent map is runtime-configurable.
- *        - WifiHealthyHoldMs: unbroken time at or above the healthy floor. Any
- *          dip, and any cycle without a valid measurement, restarts it.
- *        - WifiRestPeakMv: highest voltage seen WHILE the latch held and the
- *          input pin read absent - the rest voltage the pack is judged by, with
- *          the Wi-Fi load off. Cleared when the latch opens or closes.
+ * [EN] 2026-11-21 (user order): recovery evidence for the cutoff latch. The
+ *      battery door is the BatteryRun ladder, not a rest voltage, so the only
+ *      battery evidence kept is a percent and how long it has held.
+ *        - WifiLadderHoldMs: unbroken time at or above the ladder release
+ *          percent (live UI id 50). Any dip below it, and any cycle without a
+ *          valid measurement, restarts it from zero.
  *        - InputPresentHoldMs: unbroken time the input-detect signal reads
- *          present. A single sample is no longer allowed to open the latch.
+ *          present. A single sample is not allowed to open the latch.
+ *      The cached pack voltage and the rest peak the previous rule kept are
+ *      gone: no gate reads a millivolt number any more.
  */
-static uint32_t UINT32_T__G__WifiBatVoltageMv = 0u;
-static uint32_t UINT32_T__G__WifiHealthyHoldMs = 0u;
-static uint32_t UINT32_T__G__WifiRestPeakMv = 0u;
+static uint32_t UINT32_T__G__WifiLadderHoldMs = 0u;
 static uint32_t UINT32_T__G__InputPresentHoldMs = 0u;
 /*
  * [EN] INVALID-DATA CONTRACT (user report 2026-11-20: pack about
@@ -2295,9 +2291,7 @@ void func__EspLink_HostTest_Reset(void)
     BOOL__G__LastInputPresent = true;
     BOOL__G__WifiBatCutoffLatched = false;
     BOOL__G__BatteryDataValid = true;
-    UINT32_T__G__WifiBatVoltageMv = 0u;
-    UINT32_T__G__WifiHealthyHoldMs = 0u;
-    UINT32_T__G__WifiRestPeakMv = 0u;
+    UINT32_T__G__WifiLadderHoldMs = 0u;
     UINT32_T__G__InputPresentHoldMs = 0u;
 }
 /* ==================== EspLink_HostTest_FeedByte ==================== */
@@ -2395,24 +2389,15 @@ bool func__EspLink_HostTest_WifiClientConnected(void)
 {
     return BOOL__G__WifiClientConnected;
 }
-/* ==================== EspLink_HostTest_HealthyHoldMs ==================== */
+/* ==================== EspLink_HostTest_LadderHoldMs ==================== */
 /**
- * @brief  [EN] Host probe: unbroken healthy-voltage time accumulated so far.
+ * @brief  [EN] Host probe: unbroken time the pack has read at or above the
+ *              ladder release percent, i.e. the battery recovery window.
 * @return uint32_t Unbroken hold, ms / (ms)
  */
-uint32_t func__EspLink_HostTest_HealthyHoldMs(void)
+uint32_t func__EspLink_HostTest_LadderHoldMs(void)
 {
-    return UINT32_T__G__WifiHealthyHoldMs;
-}
-/* ==================== EspLink_HostTest_RestPeakMv ==================== */
-/**
- * @brief  [EN] Host probe: highest pack voltage seen while the cutoff latched
- *              and the input pin read absent (the rest voltage verdict).
-* @return uint32_t Rest peak, mV / (mV)
- */
-uint32_t func__EspLink_HostTest_RestPeakMv(void)
-{
-    return UINT32_T__G__WifiRestPeakMv;
+    return UINT32_T__G__WifiLadderHoldMs;
 }
 /* ==================== EspLink_HostTest_InputHoldMs ==================== */
 /**
@@ -2496,13 +2481,11 @@ void func__EspLink_Init(void)
  */
     BOOL__G__BatteryDataValid = false;
     /*
- * [EN] 2026-11-20 (option B): no recovery evidence exists at boot, so all three
-     *      windows start empty. Nothing is latched at boot either, so the first
-     *      verdict comes from the first Run that carries a measurement.
+ * [EN] No recovery evidence exists at boot, so both windows start empty. Nothing
+     *      is latched at boot either, so the first verdict comes from the first
+     *      Run that carries a measurement.
  */
-    UINT32_T__G__WifiBatVoltageMv = 0u;
-    UINT32_T__G__WifiHealthyHoldMs = 0u;
-    UINT32_T__G__WifiRestPeakMv = 0u;
+    UINT32_T__G__WifiLadderHoldMs = 0u;
     UINT32_T__G__InputPresentHoldMs = 0u;
     func__EspLink_Power(true);
 }
@@ -2639,32 +2622,37 @@ static uint32_t func__EspLink_AddSaturatingMs(uint32_t uint32_t__valueMs,
     }
     return UINT32_MAX;
 }
-/* ==================== EspLink_RecoverRestFloorMv ==================== */
+/* ==================== EspLink_LadderReleasePct ==================== */
 /**
- * @brief  [EN] Rest floor the pack must have reached while latched before the
- *              Wi-Fi may come back without mains. Read live from the Changeover
- *              parameter (id 165) so one number serves both modules; the
- *              compiled mirror is the fallback when Changeover is not built.
- * @return uint32_t Rest floor, mV /
+ * @brief  [EN] Battery percent at or above which the BatteryRun beep ladder is
+ *              released - no beep is wanted at all there, so the pack is not
+ *              merely carrying less load, it reads healthy. Read live from the
+ *              UI parameter (id 50) so ONE panel field decides both "the beep
+ *              may quiet down" and "the Wi-Fi may come back on battery", and
+ *              the two modules cannot drift apart on a percent map the user
+ *              compressed. The compiled mirror is the fallback when the UI is
+ *              not built.
+ * @return uint32_t Ladder release percent, % /
  */
-static uint32_t func__EspLink_RecoverRestFloorMv(void)
+static uint32_t func__EspLink_LadderReleasePct(void)
 {
-#if MODULE_CHANGEOVER
-    uint32_t uint32_t__floorMv = 0u;
-    if (func__Changeover_GetParam(CHANGEOVER_PARAM_WEAK_REST_FLOOR_MV,
-                                  &uint32_t__floorMv) != false)
+#if MODULE_UI
+    uint32_t uint32_t__releasePct = 0u;
+    if (func__Ui_GetAlarmParam(UI_ALARM_PARAM_RUN_BEEP_START_PCT,
+                               &uint32_t__releasePct) != false)
     {
-        return uint32_t__floorMv;
+        return uint32_t__releasePct;
     }
 #endif
-    return (uint32_t)ESPLINK_WIFI_RECOVER_REST_FLOOR_MV;
+    return (uint32_t)ESPLINK_WIFI_LADDER_RELEASE_PCT;
 }
 /* ==================== EspLink_RecoverHoldMs ==================== */
 /**
- * @brief  [EN] Unbroken healthy-voltage time required before the Wi-Fi may come
- *              back without mains. Read live from the Changeover parameter
- *              (id 150) so both modules hold the same window; the compiled
- *              mirror is the fallback when Changeover is not built.
+ * @brief  [EN] Unbroken time the pack must hold at or above the ladder release
+ *              percent before the Wi-Fi may come back without mains. Read live
+ *              from the Changeover parameter (id 150) so both modules hold the
+ *              same window; the compiled mirror is the fallback when Changeover
+ *              is not built.
  * @return uint32_t Required unbroken hold, ms /
  */
 static uint32_t func__EspLink_RecoverHoldMs(void)
@@ -2681,13 +2669,11 @@ static uint32_t func__EspLink_RecoverHoldMs(void)
 }
 /* ==================== EspLink_UpdateRecoveryEvidence ==================== */
 /**
- * @brief  [EN] Advance the three recovery windows by one cycle. Evidence only
- *              accumulates: a break (input gone, a voltage dip, or one cycle
- *              without a valid measurement) restarts the affected window from
- *              zero, exactly like the Changeover healthy-hold window. The rest
- *              peak is sampled only while the latch holds and the input pin
- *              reads absent, because that is the state in which the pack rests
- *              with the Wi-Fi load off.
+ * @brief  [EN] Advance the two recovery windows by one cycle. Evidence only
+ *              accumulates: a break (input gone, a percent dip under the ladder
+ *              release edge, or one cycle without a valid measurement) restarts
+ *              the affected window from zero, exactly like the Changeover
+ *              healthy-hold window.
  * @param  bool__inputPresent [EN] Input-detect signal of this cycle /
  * @param  bool__batteryDataValid [EN] This cycle brought a valid measurement /
  * @param  uint32_t__stepMs [EN] Elapsed step, ms /
@@ -2707,22 +2693,15 @@ static void func__EspLink_UpdateRecoveryEvidence(bool bool__inputPresent,
         UINT32_T__G__InputPresentHoldMs = 0u;
     }
     if ((bool__batteryDataValid != false) &&
-        (UINT32_T__G__WifiBatVoltageMv >= (uint32_t)ESPLINK_WIFI_RECOVER_MIN_MV))
+        ((uint32_t)UINT8_T__G__BatteryPercent >= func__EspLink_LadderReleasePct()))
     {
-        UINT32_T__G__WifiHealthyHoldMs =
-            func__EspLink_AddSaturatingMs(UINT32_T__G__WifiHealthyHoldMs,
+        UINT32_T__G__WifiLadderHoldMs =
+            func__EspLink_AddSaturatingMs(UINT32_T__G__WifiLadderHoldMs,
                                           uint32_t__stepMs);
     }
     else
     {
-        UINT32_T__G__WifiHealthyHoldMs = 0u;
-    }
-    if ((BOOL__G__WifiBatCutoffLatched != false) &&
-        (bool__inputPresent == false) &&
-        (bool__batteryDataValid != false) &&
-        (UINT32_T__G__WifiBatVoltageMv > UINT32_T__G__WifiRestPeakMv))
-    {
-        UINT32_T__G__WifiRestPeakMv = UINT32_T__G__WifiBatVoltageMv;
+        UINT32_T__G__WifiLadderHoldMs = 0u;
     }
 }
 /* ==================== EspLink_BatteryCutoffBlind ==================== */
@@ -2804,17 +2783,14 @@ void func__EspLink_NotifyWifiClientState(bool bool__connected)
         UINT32_T__G__ClientActiveHoldMs = 0u;
     }
 }
-/* ==================== EspLink_SetBatteryState ==================== */
+/* ==================== EspLink_SetBatteryPercent ==================== */
 /**
- * @brief  [EN] Record the battery evidence of one valid measurement cycle: the
- *              state-of-charge percentage (0..100) the cutoff compare uses, and
- *              the pack voltage in mV the recovery gates use. Both numbers come
- *              from the same snapshot and are stored together.
+ * @brief  [EN] Record the battery percent of one valid measurement cycle. Both
+ *              the cutoff compare and the ladder-release recovery window are
+ *              judged by this one number, so no millivolt value is stored.
  * @param  uint8_t__batteryPct [EN] Battery percentage (0..100) /
- * @param  uint32_t__voltageMv [EN] Pack voltage of the same cycle, mV /
  */
-void func__EspLink_SetBatteryState(uint8_t uint8_t__batteryPct,
-                                   uint32_t uint32_t__voltageMv)
+void func__EspLink_SetBatteryPercent(uint8_t uint8_t__batteryPct)
 {
     if (uint8_t__batteryPct > 100u)
     {
@@ -2824,7 +2800,6 @@ void func__EspLink_SetBatteryState(uint8_t uint8_t__batteryPct,
     {
         UINT8_T__G__BatteryPercent = uint8_t__batteryPct;
     }
-    UINT32_T__G__WifiBatVoltageMv = uint32_t__voltageMv;
 }
 /* ==================== EspLink_GetBatteryPercent ==================== */
 /**
@@ -2926,38 +2901,38 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
         (UINT32_T__G__InputPresentHoldMs >=
          (uint32_t)ESPLINK_WIFI_INPUT_STABLE_MS);
     /*
-     * [EN] The percent gate matters because the two numbers come from different
-     *      panel fields: the cutoff percent (id 146, this module) and the rest
-     *      floor (id 165, Changeover). Nothing stops the user from setting the
-     *      cutoff ABOVE the voltage the rest floor stands for, and then a rest
-     *      floor alone would open a latch that the very next cycle closes again
-     *      - a flap with the hold time as its period. Requiring the fresh
-     *      percent to be back at/above the cutoff too makes the stricter of the
-     *      two settings govern, so the latch can never open into an immediate
-     *      re-close. The valid-data term keeps the percent a fresh verdict and
-     *      not the cached one.
+     * [EN] 2026-11-21 (user order): the battery door is the BatteryRun ladder.
+     *      The percent gate still matters, because the two percents come from
+     *      different panel fields: the ladder top edge (id 50, UI) and the
+     *      cutoff percent (id 146, this module). Nothing stops the user from
+     *      setting the cutoff ABOVE the ladder, and then ladder evidence alone
+     *      would open a latch that the very next cycle closes again - a flap
+     *      with the hold time as its period. Requiring the fresh percent to be
+     *      at or above BOTH makes the stricter of the two settings govern, so
+     *      the latch can never open into an immediate re-close. The valid-data
+     *      term keeps the percent a fresh verdict and not the cached one.
      */
     bool__batteryRecovered =
         ((bool__batteryDataValid != false) &&
-         (UINT32_T__G__WifiRestPeakMv >= func__EspLink_RecoverRestFloorMv()) &&
-         (UINT32_T__G__WifiHealthyHoldMs >= func__EspLink_RecoverHoldMs()) &&
-         ((uint32_t)UINT8_T__G__BatteryPercent >= UINT32_T__G__WifiBatCutoffPct));
+         ((uint32_t)UINT8_T__G__BatteryPercent >= func__EspLink_LadderReleasePct()) &&
+         ((uint32_t)UINT8_T__G__BatteryPercent >= UINT32_T__G__WifiBatCutoffPct) &&
+         (UINT32_T__G__WifiLadderHoldMs >= func__EspLink_RecoverHoldMs()));
     if (BOOL__G__WifiBatCutoffLatched != false)
     {
         /*
- * [EN] 2026-11-20 (user decision, option B): a latched cutoff opens ONLY on a
-         *      deliberate human act, on an input-detect signal that held without
-         *      a break, or on a pack that rested at the Changeover rest floor
-         *      and then held the healthy window. A percent above the cutoff, one
-         *      single pin sample and a bouncing pin no longer open it.
+ * [EN] A latched cutoff opens ONLY on a deliberate human act, on an input-detect
+         *      signal that held without a break (UNCHANGED by the 2026-11-21
+         *      order: one single pin sample and a bouncing pin still do not open
+         *      it), or on a pack that reads at or above the BatteryRun ladder
+         *      top edge and held there for the full window. A percent merely
+         *      above the cutoff is still not a recovery reason.
  */
         if ((bool__deliberateOn != false) ||
             (bool__mainsStable != false) ||
             (bool__batteryRecovered != false))
         {
             BOOL__G__WifiBatCutoffLatched = false;
-            UINT32_T__G__WifiRestPeakMv = 0u;
-            UINT32_T__G__WifiHealthyHoldMs = 0u;
+            UINT32_T__G__WifiLadderHoldMs = 0u;
         }
     }
     else if ((bool__explicitOn == false) &&
@@ -2966,13 +2941,12 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
     {
         /*
  * [EN] Closing stays immediate: one sample below the cutoff is enough, and both
-         *      recovery windows restart from zero so the pack must first prove
-         *      that it rested and then hold the healthy window for its full
-         *      length before the Wi-Fi is allowed back.
+         *      recovery windows restart from zero, so the pack must read above
+         *      the ladder edge and hold there for the window's full length
+         *      before the Wi-Fi is allowed back.
  */
         BOOL__G__WifiBatCutoffLatched = true;
-        UINT32_T__G__WifiRestPeakMv = 0u;
-        UINT32_T__G__WifiHealthyHoldMs = 0u;
+        UINT32_T__G__WifiLadderHoldMs = 0u;
     }
     else
     {
@@ -3114,27 +3088,23 @@ void func__EspLink_Run(const measurement_snapshot_t *measurement_snapshot_t__sna
     if (bool__batteryDataValid != false)
     {
 #if MODULE_UI && !defined(ESPLINK_HOST_TEST)
-        func__EspLink_SetBatteryState(
-            func__Ui_BatteryVoltageToPercent(measurement_snapshot_t__snap->v_bat24_mv),
-            measurement_snapshot_t__snap->v_bat24_mv);
+        func__EspLink_SetBatteryPercent(
+            func__Ui_BatteryVoltageToPercent(measurement_snapshot_t__snap->v_bat24_mv));
 #else
         if (measurement_snapshot_t__snap->v_bat24_mv <= 21000u)
         {
-            func__EspLink_SetBatteryState(0u,
-                                          measurement_snapshot_t__snap->v_bat24_mv);
+            func__EspLink_SetBatteryPercent(0u);
         }
         else if (measurement_snapshot_t__snap->v_bat24_mv >= 29000u)
         {
-            func__EspLink_SetBatteryState(100u,
-                                          measurement_snapshot_t__snap->v_bat24_mv);
+            func__EspLink_SetBatteryPercent(100u);
         }
         else
         {
             uint32_t uint32_t__deltaMv = measurement_snapshot_t__snap->v_bat24_mv - 21000u;
             uint32_t uint32_t__scaled = uint32_t__deltaMv * 100u;
             uint32_t uint32_t__pct = uint32_t__scaled / 8000u;
-            func__EspLink_SetBatteryState((uint8_t)uint32_t__pct,
-                                          measurement_snapshot_t__snap->v_bat24_mv);
+            func__EspLink_SetBatteryPercent((uint8_t)uint32_t__pct);
         }
 #endif
     }

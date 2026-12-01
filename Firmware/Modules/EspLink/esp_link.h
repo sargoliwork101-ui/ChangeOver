@@ -175,28 +175,35 @@
 #define ESPLINK_WIFI_BAT_CUTOFF_MAX_PCT         100u
 #define ESPLINK_WIFI_CLIENT_HOLD_MS           15000u
 /*
- * [EN] Wi-Fi cutoff RECOVERY evidence (user decision 2026-11-20, option B:
- *      "exactly like Changeover"). A latched cutoff is cleared by one of:
+ * [EN] Wi-Fi cutoff RECOVERY evidence (user order 2026-11-21: "if the input
+ *      came, on whatever the battery is; and if there is no input, on when the
+ *      battery ladder is released; off whenever it goes under that adjustable
+ *      percent"). A latched cutoff is cleared by one of:
  *        1. the input-detect signal held WITHOUT A BREAK for
  *           ESPLINK_WIFI_INPUT_STABLE_MS (mirrors CHANGEOVER_INPUT_STABLE_MS),
- *           so a bouncing pin can no longer flap the ESP on and off;
- *        2. the pack having RESTED at or above the Changeover rest floor
- *           (parameter id 165, default 25000 mV) while latched and on battery,
- *           AND then holding at or above ESPLINK_WIFI_RECOVER_MIN_MV without a
- *           break for the Changeover healthy-hold time (parameter id 150,
- *           default 10000 ms). One dip below that floor, or one cycle without a
- *           valid measurement, restarts the window from zero.
+ *           so a bouncing pin cannot flap the ESP on and off - UNCHANGED by the
+ *           2026-11-21 order, which moved the battery door only;
+ *        2. the BATTERY LADDER being released: the pack reads at or above the
+ *           BatteryRun ladder top edge (live UI parameter id 50, default 40 %,
+ *           the percent at which no beep is wanted at all) and holds there
+ *           without a break for the Changeover healthy-hold time (live id 150,
+ *           default 10000 ms), and it is also at or above the cutoff percent
+ *           (id 146) so the stricter of the two panel fields governs and the
+ *           latch can never open into an immediate re-close. One dip under the
+ *           ladder edge, or one cycle without a valid measurement, restarts the
+ *           window from zero.
  *      An active manual test mode and cutoff == 0 (policy disabled from the
  *      panel) still clear the latch at once: they are deliberate human acts.
- *      The two MV/MS numbers below are compile-time FALLBACKS used only when
- *      MODULE_CHANGEOVER is 0; they mirror the Changeover defaults. Unit:
- *      millivolts and milliseconds. Effect with the factory numbers: the Wi-Fi
- *      returns at 25.0 V (about 50 % on the default 21..29 V map) instead of
- *      the former cutoff + 2 % (about 22.8 V), which is stricter, so the
- *      "must not come back" rule of the 2026-10-22 agreement still holds.
+ *      Why the ladder replaced the rest floor: the rest floor was a fixed
+ *      millivolt number (25000 mV), so on a percent map whose full ceiling the
+ *      user had set down to 25000 mV it meant "100 %" and the Wi-Fi could never
+ *      come back on battery at all. The ladder edge is a percent of the same
+ *      runtime map the beep uses, so ONE panel setting now decides both "the
+ *      beep may quiet down" and "the Wi-Fi may come back", and the two modules
+ *      cannot drift apart. The two numbers below are compile-time FALLBACKS
+ *      used only when MODULE_UI / MODULE_CHANGEOVER are 0.
  */
-#define ESPLINK_WIFI_RECOVER_MIN_MV           21200u
-#define ESPLINK_WIFI_RECOVER_REST_FLOOR_MV    25000u
+#define ESPLINK_WIFI_LADDER_RELEASE_PCT          40u
 #define ESPLINK_WIFI_RECOVER_HOLD_MS          10000u
 #define ESPLINK_WIFI_INPUT_STABLE_MS          30000u
 /*
@@ -697,16 +704,15 @@ uint32_t func__EspLink_GetBatteryIdleElapsedMs(void);
  */
 void func__EspLink_NotifyWifiClientState(bool bool__connected);
 /**
- * @brief  [EN] Record the battery evidence of one valid measurement cycle: the
- *              state-of-charge percentage (0..100) used by the cutoff compare,
- *              and the pack voltage in mV used by the recovery gates. Both come
- *              from the same snapshot, so they are written together; a percent
- *              without its voltage could not be judged against the rest floor.
+ * @brief  [EN] Record the battery percent of one valid measurement cycle: the
+ *              state-of-charge percentage (0..100) that both the cutoff compare
+ *              and the ladder-release recovery window are judged by. The pack
+ *              voltage is no longer stored: since the 2026-11-21 order the
+ *              recovery gate is a percent of the same runtime map the beep
+ *              ladder uses, so no millivolt number is needed here.
  * @param  uint8_t__batteryPct [EN] Battery percentage (0..100) /
- * @param  uint32_t__voltageMv [EN] Pack voltage of the same cycle, mV /
  */
-void func__EspLink_SetBatteryState(uint8_t uint8_t__batteryPct,
-                                   uint32_t uint32_t__voltageMv);
+void func__EspLink_SetBatteryPercent(uint8_t uint8_t__batteryPct);
 /**
  * @brief  [EN] Read the battery state-of-charge percentage (0..100) currently
  *              seen by the Wi-Fi power-saving policy.
@@ -774,8 +780,7 @@ void func__EspLink_HostTest_HandleHelloFrame(const uint8_t *uint8_t__payload,
                                              uint16_t uint16_t__length);
 uint32_t func__EspLink_HostTest_ClientHoldMs(void);
 bool func__EspLink_HostTest_WifiClientConnected(void);
-uint32_t func__EspLink_HostTest_HealthyHoldMs(void);
-uint32_t func__EspLink_HostTest_RestPeakMv(void);
+uint32_t func__EspLink_HostTest_LadderHoldMs(void);
 uint32_t func__EspLink_HostTest_InputHoldMs(void);
 #endif
 #endif /* ESP_LINK_H */

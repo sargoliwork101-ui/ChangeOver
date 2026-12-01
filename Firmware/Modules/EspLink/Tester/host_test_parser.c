@@ -19,6 +19,7 @@
 #include "imbalance.h"
 #include "cal_lut.h"
 #include "changeover.h"
+#include "ui_led.h"
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -229,13 +230,13 @@ void func__EspLink_NvmTick(void)
 {
 }
 /*
- * [EN] Changeover answers for the two recovery numbers EspLink reads LIVE since
- *      2026-11-20 (id 150 healthy-hold time, id 165 rest floor). The defaults
- *      mirror the compiled Changeover defaults; a scenario moves them to prove
- *      EspLink honours the live parameter instead of its own fallback.
+ * [EN] Changeover answer for the recovery HOLD TIME EspLink reads LIVE since
+ *      2026-11-20 (id 150). The default mirrors the compiled Changeover
+ *      default; a scenario moves it to prove EspLink honours the live parameter
+ *      instead of its own fallback. The rest floor (id 165) is no longer an
+ *      input to the Wi-Fi recovery: the battery door is the BatteryRun ladder.
  */
 static uint32_t g_changeoverHealthyHoldMs = 10000u;
-static uint32_t g_changeoverRestFloorMv = 25000u;
 bool func__Changeover_GetParam(uint8_t uint8_t__paramId, uint32_t *uint32_t__value)
 {
     if (uint32_t__value == NULL)
@@ -247,9 +248,25 @@ bool func__Changeover_GetParam(uint8_t uint8_t__paramId, uint32_t *uint32_t__val
         *uint32_t__value = g_changeoverHealthyHoldMs;
         return true;
     }
-    if (uint8_t__paramId == CHANGEOVER_PARAM_WEAK_REST_FLOOR_MV)
+    return false;
+}
+/*
+ * [EN] The UI answer for the BatteryRun ladder top edge (id 50, the percent at
+ *      or above which no beep is wanted at all and the ladder is released).
+ *      EspLink reads it LIVE since 2026-11-21 (user order): one panel setting
+ *      decides both "the beep may quiet down" and "the Wi-Fi may come back", so
+ *      the two modules cannot drift apart on a compressed percent map.
+ */
+static uint32_t g_uiLadderReleasePct = 40u;
+bool func__Ui_GetAlarmParam(uint8_t uint8_t__paramId, uint32_t *uint32_t__value)
+{
+    if (uint32_t__value == NULL)
     {
-        *uint32_t__value = g_changeoverRestFloorMv;
+        return false;
+    }
+    if (uint8_t__paramId == UI_ALARM_PARAM_RUN_BEEP_START_PCT)
+    {
+        *uint32_t__value = g_uiLadderReleasePct;
         return true;
     }
     return false;
@@ -274,13 +291,19 @@ const app_config_t APP_CONFIG =
 #define TEST_BAT_MV_22PCT   22760u
 #define TEST_BAT_MV_50PCT   25000u
 /*
- * [EN] Recovery-gate voltages (2026-11-20, option B). The healthy window floor
- *      is ESPLINK_WIFI_RECOVER_MIN_MV = 21200 mV and the rest floor is the live
- *      Changeover id 165 = 25000 mV, which splits the pack into three zones:
- *        - DIP   : below the healthy floor, breaks the unbroken hold;
- *        - MID   : healthy and above the cutoff percent, but under the rest
- *                  floor - must NOT recover on the factory numbers;
- *        - RESTED: at/above the rest floor, recovers after the full hold.
+ * [EN] Recovery-gate voltages (2026-11-21, user order). The battery door of a
+ *      latched cutoff is the BatteryRun ladder: the pack must read at or above
+ *      the ladder top edge (live UI id 50, default 40 % = 24200 mV on this host
+ *      map) and hold there for the Changeover healthy-hold time (live id 150,
+ *      default 10000 ms). The zones below are about that percent, and LADDER40
+ *      deliberately sits UNDER the 25000 mV rest floor the previous rule needed,
+ *      so a passing test proves the rest floor is no longer the gate:
+ *        - DIP      : 0 %, a break in the evidence, restarts the window;
+ *        - UNDER40  : one percent below the ladder - must NOT recover;
+ *        - LADDER40 : exactly at the ladder - recovers after the full hold;
+ *        - MID      : 25 %, above the cutoff but under the ladder - no recovery;
+ *        - RESTED   : 56 %, well above the ladder - recovers after the hold;
+ *        - HIGH     : 68 %, above a cutoff raised to 60 % as well.
  */
 #define TEST_BAT_MV_DIP     21000u
 #define TEST_BAT_MV_MID     23000u
@@ -288,6 +311,8 @@ const app_config_t APP_CONFIG =
 #define TEST_BAT_MV_HIGH    26500u
 /* [EN] Host percent map of esp_link.c: 21000 mV = 0 %, 80 mV per percent. */
 #define TEST_MV_FROM_PCT(pct) (21000u + ((uint32_t)(pct) * 80u))
+#define TEST_BAT_MV_LADDER40 TEST_MV_FROM_PCT(40u)
+#define TEST_BAT_MV_UNDER40  TEST_MV_FROM_PCT(39u)
 #define TEST_STEP_MS        100u   /* APP_CONFIG.comm_period_ms of this build */
 static measurement_snapshot_t g_snapshot;
 static fault_mask_t g_faults;
@@ -465,11 +490,11 @@ int main(void)
          to turn on even if a client notification arrives.
        - When mains input is present, ESP turns back ON even if battery < 20%. */
     func__EspLink_HostTest_Reset();
-    func__EspLink_SetBatteryState(20u, TEST_MV_FROM_PCT(20u));
+    func__EspLink_SetBatteryPercent(20u);
     CHECK(func__EspLink_GetBatteryPercent() == 20u);
     func__EspLink_PowerSaveTick(false, true, 1000u);
     CHECK(func__EspLink_IsPowerOn() == true);
-    func__EspLink_SetBatteryState(19u, TEST_MV_FROM_PCT(19u));
+    func__EspLink_SetBatteryPercent(19u);
     func__EspLink_PowerSaveTick(false, true, 100u);
     CHECK(func__EspLink_IsPowerOn() == false);
     /* v1.108: the LOGICAL off is immediate (the policy is unchanged), but the
@@ -482,61 +507,83 @@ int main(void)
     CHECK(func__EspLink_IsPinPowered() == true);
     func__EspLink_PowerSaveTick(false, true, 250u);
     CHECK(func__EspLink_IsPinPowered() == false);
-    /* 2026-11-20 (option B): a percent above the cutoff is NO LONGER a recovery
-       reason on its own. 20 %, 21 % and the former 22 % recovery point all keep
-       the ESP off, and a client notification still may not open the latch. */
+    /* 2026-11-21 (user order): the battery door of a latched cutoff is the
+       BatteryRun ladder, not a rest voltage. Under the ladder top edge (live UI
+       id 50, default 40 %) nothing opens the latch however long it holds; at or
+       above it the pack must hold for the Changeover healthy-hold time (live id
+       150, default 10 s) and the 100th unbroken cycle opens the latch. A
+       percent above the cutoff but under the ladder is still not a recovery
+       reason, and a client notification still may not open the latch. */
     {
         unsigned int index;
-        func__EspLink_SetBatteryState(20u, TEST_MV_FROM_PCT(20u));
+        func__EspLink_SetBatteryPercent(20u);
         func__EspLink_PowerSaveTick(false, true, 100u);
         CHECK(func__EspLink_IsPowerOn() == false);
-        func__EspLink_SetBatteryState(21u, TEST_MV_FROM_PCT(21u));
+        func__EspLink_SetBatteryPercent(21u);
         func__EspLink_PowerSaveTick(false, true, 100u);
         CHECK(func__EspLink_IsPowerOn() == false);
         func__EspLink_NotifyWifiClientState(true);
         CHECK(func__EspLink_IsPowerOn() == false);
         CHECK(func__EspLink_IsWifiClientConnected() == false);
-        func__EspLink_SetBatteryState(22u, TEST_MV_FROM_PCT(22u));
+        func__EspLink_SetBatteryPercent(22u);
         func__EspLink_PowerSaveTick(false, true, 100u);
         CHECK(func__EspLink_IsPowerOn() == false);
-        /* 20 s of a healthy voltage that rests UNDER the rest floor: the hold
-           window is long past the required 10 s, yet the Wi-Fi stays off, so the
-           rest floor (live Changeover id 165) is the binding gate. */
+        /* 20 s above the cutoff but under the ladder: the window never even
+           starts, so the ladder percent is the binding gate, not the hold. */
         for (index = 0u; index < 200u; index++)
         {
             func__EspLink_PowerSaveTick(false, true, 100u);
         }
         CHECK(func__EspLink_IsPowerOn() == false);
-        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_MV_FROM_PCT(22u));
-        CHECK(func__EspLink_HostTest_HealthyHoldMs() > 10000u);
-        /* One dip under the healthy floor breaks the unbroken hold. */
-        func__EspLink_SetBatteryState(0u, TEST_BAT_MV_DIP);
-        func__EspLink_PowerSaveTick(false, true, 100u);
-        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 0u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 0u);
+        /* One percent under the ladder edge, for 20 s as well: still nothing. */
+        func__EspLink_SetBatteryPercent(39u);
+        for (index = 0u; index < 200u; index++)
+        {
+            func__EspLink_PowerSaveTick(false, true, 100u);
+        }
         CHECK(func__EspLink_IsPowerOn() == false);
-        /* The pack now rests ABOVE the floor: 10 s of unbroken healthy voltage
-           is required, and the 100th tick is the one that opens the latch. */
-        func__EspLink_SetBatteryState(60u, TEST_BAT_MV_RESTED);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 0u);
+        /* At the ladder edge the window starts - 24200 mV, well UNDER the
+           25000 mV rest floor the previous rule needed, which is the point. */
+        func__EspLink_SetBatteryPercent(40u);
         func__EspLink_PowerSaveTick(false, true, 100u);
-        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_RESTED);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 100u);
         CHECK(func__EspLink_IsPowerOn() == false);
+        /* Half a window earned, then one percent below the ladder breaks it. */
+        for (index = 0u; index < 49u; index++)
+        {
+            func__EspLink_PowerSaveTick(false, true, 100u);
+        }
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 5000u);
+        func__EspLink_SetBatteryPercent(39u);
+        func__EspLink_PowerSaveTick(false, true, 100u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 0u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        /* A cycle without a valid measurement breaks it exactly the same way. */
+        func__EspLink_SetBatteryPercent(40u);
+        func__EspLink_PowerSaveTick(false, false, 100u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 0u);
+        /* Earning it again from zero: the 100th unbroken cycle opens the latch,
+           not the 99th. */
+        func__EspLink_PowerSaveTick(false, true, 100u);
         for (index = 0u; index < 98u; index++)
         {
             func__EspLink_PowerSaveTick(false, true, 100u);
         }
-        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 9900u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 9900u);
         CHECK(func__EspLink_IsPowerOn() == false);
         func__EspLink_PowerSaveTick(false, true, 100u);
         CHECK(func__EspLink_IsPowerOn() == true);
-        CHECK(func__EspLink_HostTest_RestPeakMv() == 0u);
-        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 0u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 0u);
         /* Closing stays immediate after a recovery: one sample below the cutoff
            switches the ESP off again, with the usual 400 ms CH_PD grace. */
-        func__EspLink_SetBatteryState(19u, TEST_MV_FROM_PCT(19u));
+        func__EspLink_SetBatteryPercent(19u);
         func__EspLink_PowerSaveTick(false, true, 100u);
         CHECK(func__EspLink_IsPowerOn() == false);
-        /* A single input-detect sample no longer opens the latch either: the
-           signal must hold WITHOUT A BREAK for ESPLINK_WIFI_INPUT_STABLE_MS. */
+        /* The INPUT door is untouched by this change: a single sample does not
+           open the latch, the signal must hold WITHOUT A BREAK for
+           ESPLINK_WIFI_INPUT_STABLE_MS. */
         func__EspLink_PowerSaveTick(true, true, 100u);
         CHECK(func__EspLink_IsPowerOn() == false);
         CHECK(func__EspLink_HostTest_InputHoldMs() == 100u);
@@ -575,7 +622,7 @@ int main(void)
         CHECK(func__EspLink_GetParam(ESPLINK_PARAM_WIFI_CYCLE_ON_MS, &readBack) == true && readBack == 45000u);
         CHECK(func__EspLink_GetParam(ESPLINK_PARAM_WIFI_CYCLE_OFF_MS, &readBack) == true && readBack == 90000u);
         CHECK(func__EspLink_GetParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT, &readBack) == true && readBack == 35u);
-        func__EspLink_SetBatteryState(30u, TEST_MV_FROM_PCT(30u));
+        func__EspLink_SetBatteryPercent(30u);
         func__EspLink_PowerSaveTick(false, true, 100u);
         CHECK(func__EspLink_IsPowerOn() == false);
     }
@@ -1003,11 +1050,11 @@ int main(void)
         CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
         CHECK(func__EspLink_GetBatteryPercent() == 50u);
     }
-    /* J) 2026-11-20 (option B), through the real Run(): the cutoff still closes
-          at once below 20 %, but the former +2 % recovery point (22 %) is no
-          longer a recovery reason on its own. Only the Changeover evidence opens
-          the latch again - a rest peak at or above id 165 AND id 150 of
-          unbroken healthy voltage. */
+    /* J) 2026-11-21 (user order), through the real Run(): the cutoff still
+          closes at once below 20 %, and the battery door that opens it again is
+          the BatteryRun ladder read LIVE from the UI (id 50), not a rest
+          voltage. Under the ladder a whole minute of healthy samples earns
+          nothing; at the ladder the 100th unbroken cycle opens it. */
     {
         func__EspLink_HostTest_Reset();
         g_input24vPresent = false;
@@ -1022,22 +1069,26 @@ int main(void)
         run_repeat(100u);
         CHECK(func__EspLink_IsPowerOn() == false);
         CHECK(func__EspLink_GetBatteryPercent() == 22u);
-        CHECK(func__EspLink_HostTest_HealthyHoldMs() > 10000u);
-        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_22PCT);
-        /* One dip under the healthy floor breaks the window, so the recovery has
-           to be earned again from zero. */
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 0u);
+        /* One percent under the ladder edge: a whole minute earns nothing. */
+        snapshot_set(true, false, TEST_BAT_MV_UNDER40);
+        run_repeat(600u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 0u);
+        CHECK(func__EspLink_IsPowerOn() == false);
+        /* A dip to zero percent breaks the evidence and the latch stays closed. */
         snapshot_set(true, false, TEST_BAT_MV_DIP);
         run_once();
-        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 0u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 0u);
         CHECK(func__EspLink_IsPowerOn() == false);
-        /* Rested above the floor: the 100th unbroken cycle opens the latch. */
-        snapshot_set(true, false, TEST_BAT_MV_RESTED);
+        /* At the ladder edge - 24200 mV, under the 25000 mV rest floor the
+           previous rule needed - the 100th unbroken cycle opens the latch. */
+        snapshot_set(true, false, TEST_BAT_MV_LADDER40);
         run_repeat(99u);
-        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 9900u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 9900u);
         CHECK(func__EspLink_IsPowerOn() == false);
         run_once();
         CHECK(func__EspLink_IsPowerOn() == true);
-        CHECK(func__EspLink_GetBatteryPercent() == 56u);
+        CHECK(func__EspLink_GetBatteryPercent() == 40u);
     }
     /* K) The power-saving cycle with valid data, and missing data inside its
           OFF phase: the schedule keeps advancing (it is never postponed by a
@@ -1108,33 +1159,41 @@ int main(void)
         CHECK(func__EspLink_HostTest_ChPdHighWrites() == writesAfterBoot);
         g_input24vPresent = false;
     }
-    /* M) The two recovery numbers are read LIVE from Changeover (ids 150 and 165),
-          not from a private copy: moving them moves the Wi-Fi recovery point too,
-          so one setting on the panel serves both modules. */
+    /* M) The two recovery numbers are read LIVE - the hold time from Changeover
+          (id 150) and the ladder top edge from the UI (id 50) - not from a
+          private copy: moving either one moves the Wi-Fi recovery point too, so
+          one setting on the panel serves both modules. */
     {
         func__EspLink_HostTest_Reset();
-        g_changeoverRestFloorMv = 22000u;
         g_changeoverHealthyHoldMs = 1000u;
+        g_uiLadderReleasePct = 20u;
         g_input24vPresent = false;
         func__EspLink_Init();
         snapshot_set(true, false, TEST_BAT_MV_19PCT);
         run_once();
         CHECK(func__EspLink_IsPowerOn() == false);
-        CHECK(func__EspLink_HostTest_RestPeakMv() == 0u);
-        /* 23000 mV is 25 % on the host map: above the lowered rest floor AND
-           above the 20 % cutoff, so the shortened hold window opens the latch on
-           its 10th unbroken cycle. */
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 0u);
+        /* 23000 mV is 25 %: above the lowered ladder edge (20 %) and above the
+           cutoff, so the shortened hold window opens the latch on its 10th
+           unbroken cycle. */
         snapshot_set(true, false, TEST_BAT_MV_MID);
         run_repeat(9u);
-        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_MID);
-        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 900u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 900u);
         CHECK(func__EspLink_IsPowerOn() == false);
         run_once();
         CHECK(func__EspLink_IsPowerOn() == true);
-        /* And the same numbers under the FACTORY rest floor prove the read is
-           live in both directions: 23000 mV no longer rests high enough. */
-        g_changeoverRestFloorMv = 25000u;
+        /* And the same voltage under the FACTORY ladder edge proves the read is
+           live in both directions: 25 % is no longer enough, and the hold window
+           does not even start. */
+        g_uiLadderReleasePct = 40u;
         g_changeoverHealthyHoldMs = 10000u;
+        snapshot_set(true, false, TEST_BAT_MV_19PCT);
+        run_once();
+        CHECK(func__EspLink_IsPowerOn() == false);
+        snapshot_set(true, false, TEST_BAT_MV_MID);
+        run_repeat(200u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 0u);
+        CHECK(func__EspLink_IsPowerOn() == false);
     }
     /* N) A cycle without a valid measurement is a BREAK in the evidence, exactly
           like a voltage dip: the healthy window restarts and the recovery is
@@ -1148,12 +1207,11 @@ int main(void)
         CHECK(func__EspLink_IsPowerOn() == false);
         snapshot_set(true, false, TEST_BAT_MV_RESTED);
         run_repeat(50u);
-        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 5000u);
-        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_RESTED);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 5000u);
         CHECK(func__EspLink_IsPowerOn() == false);
         snapshot_set(false, false, TEST_BAT_MV_RESTED);
         run_once();
-        CHECK(func__EspLink_HostTest_HealthyHoldMs() == 0u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() == 0u);
         CHECK(func__EspLink_IsPowerOn() == false);
         snapshot_set(true, false, TEST_BAT_MV_RESTED);
         run_repeat(99u);
@@ -1186,12 +1244,11 @@ int main(void)
         CHECK(func__EspLink_ApplyParam(ESPLINK_PARAM_WIFI_BAT_CUTOFF_PCT,
                                        20u, &applied) == true);
     }
-    /* P) The cutoff percent (id 146, this module) and the rest floor (id 165,
-          Changeover) are two separate panel fields, so a user CAN set the cutoff
-          above the voltage the rest floor stands for. Rest evidence alone must
-          not open the latch then: the next cycle would close it again and the ESP
-          would flap with the hold time as its period. The stricter of the two
-          settings has to govern. */
+    /* P) The cutoff percent (id 146, this module) and the ladder top edge (id
+          50, UI) are two separate panel fields, so a user CAN set the cutoff
+          above the ladder. Ladder evidence alone must not open the latch then:
+          the next cycle would close it again and the ESP would flap with the
+          hold time as its period. The stricter of the two settings governs. */
     {
         unsigned int index;
         uint32_t applied = 0u;
@@ -1204,12 +1261,12 @@ int main(void)
                                        60u, &applied) == true);
         CHECK(applied == 60u);
         /* 25500 mV is 56 %: under the raised cutoff, so the latch closes, even
-           though it is above the 25000 mV rest floor. */
+           though it is above the 40 % ladder edge. */
         snapshot_set(true, false, TEST_BAT_MV_RESTED);
         run_once();
         CHECK(func__EspLink_GetBatteryPercent() == 56u);
         CHECK(func__EspLink_IsPowerOn() == false);
-        /* 300 cycles = 30 s = three full hold windows with the rest floor
+        /* 300 cycles = 30 s = three full hold windows with the ladder edge
            satisfied the whole time: no wake-up, and not one extra CH_PD write,
            so there was no flap even for a single cycle. */
         for (index = 0u; index < 300u; index++)
@@ -1217,8 +1274,7 @@ int main(void)
             run_once();
             CHECK(func__EspLink_IsPowerOn() == false);
         }
-        CHECK(func__EspLink_HostTest_RestPeakMv() == TEST_BAT_MV_RESTED);
-        CHECK(func__EspLink_HostTest_HealthyHoldMs() > 10000u);
+        CHECK(func__EspLink_HostTest_LadderHoldMs() > 10000u);
         CHECK(func__EspLink_HostTest_ChPdHighWrites() == writesAfterBoot);
         /* 26500 mV is 68 %: above BOTH gates, and the hold window is long since
            earned, so the latch opens on this very cycle - and stays open. */
