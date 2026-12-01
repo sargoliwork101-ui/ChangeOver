@@ -1083,20 +1083,28 @@ def test_charger_persistence_v114():
     #      with no echo stays queued so that resend actually has something to
     #      send.
     check('id="sres"' in ino and "function sdlg(" in ino and "function sdlgx()" in ino
-          and "دوباره بفرست" in ino and "#sres.on{display:flex}" in ino
-          and "⛔ هیچ‌کدام ارسال نشد" in ino and "⚠ ارسال ناقص" in ino
-          and "✅ همه نشست" in ino,
-          "every send must end in a result card that survives the queue emptying, "
-          "with a resend button whenever part of the batch did not land")
-    # [EN] no echo must NOT clear the pending flag - otherwise the resend
-    #      button would have an empty queue and silently do nothing.
-    body = ino[ino.index("async function sendall()"):]
-    body = body[:body.index("function xlabel(id)")]
+          and "#sres.on{display:flex}" in ino and "function sendresult(" in ino
+          and "مقدار برد مطابق درخواست است" in ino
+          and "مقدار برد با درخواست فرق دارد" in ino
+          and "پاسخ برد نرسیده؛ نتیجه معلوم نیست" in ino
+          and 'onclick="sendRetry()"' in ino and 'onclick="sendRecheck()"' in ino,
+          "send results must remain dismissible and distinguish matching, differing "
+          "and unknown readbacks with explicit recheck and selective retry actions")
+    # [EN] Missing/mismatched echoes and newer edits must remain pending.
+    match = re.search(r"async function sendall\([^)]*\)\{(.*?)"
+                      r"\}finally\{CAL_BUSY=false;lupd\(\);\}\}", ino, re.S)
+    check(match is not None, "the asynchronous batch sender must release hardware ownership")
+    body = match.group(1)
     check("if(back==null){bad.push(report);sentReport.push(report);continue;}" in body
-          and body.index("continue;") < body.index("pclr(id,+back);"),
-          "an unanswered id must stay in PEND so that 'resend' has something to resend")
-    check("pclr(id,+back)" in body and "function pclr(id,applied)" in ino,
-          "a clamped/read-back value must replace the pending request in the visible editor")
+          and body.index("if(back==null)") < body.index("pclr(id,+back);"),
+          "an unanswered id must stay in PEND so that retry has something to resend")
+    check("if(back!=null&&+back===+sent[id]&&(!(id in PEND)||PEND[id]===sent[id]))pclr(id,+back);" in body
+          and "function pclr(id,applied)" in ino,
+          "only matching readbacks may clear an unchanged request; mismatches and newer edits stay queued")
+    # [EN] The gate also runs real DOM coverage; source checks are not a substitute.
+    runner = (ROOT / "ESP_Calibration/Tester/run_esp_tests.sh").read_text(encoding="utf-8")
+    check('node "${SCRIPT_DIRECTORY}/host_test_send_feedback.js" || exit 1' in runner,
+          "the ESP gate must enforce the behavioural send-feedback regression suite")
     # [EN] v1.70 (user order: "the 'board value' note under some boxes never
     #      updates after a change and is not needed - we have the factory
     #      default"): the chip is gone. The a<id> spans stay, because the
@@ -1616,8 +1624,8 @@ def test_alarms_tab_v115():
           "the alarm sub-tabs need their guard (achk), fill/defaults (afill/adef/odef), split guards (aw/aw2), live status+bars (astat) and the STAB hook")
     check("FEXP=" in ino and "آستانهٔ قطع (۲۷)" in ino and "ASB=" in ino,
           "v1.15b (user order: grouped status + fault explanations, no flicker): per-bit fault explanations and a build-once status skeleton")
-    check("function xexp()" in ino and "function ximp(f)" in ino and 'id="xim"' in ino
-          and "'changeover-settings-'" in ino and "XIDS=" in ino
+    check("async function xexp(safety=false)" in ino and "function ximp(f)" in ino and 'id="xim"' in ino
+          and "'changeover-package-'" in ino and "XIDS=" in ino
           and 'aria-label="ذخیرهٔ پشتیبان"' in ino
           and 'aria-label="بازگردانی پشتیبان"' in ino
           and 'class="sb pbg"' in ino and 'class="sb pby"' in ino
@@ -1627,12 +1635,21 @@ def test_alarms_tab_v115():
           and "📤 بازخوانی نمونه‌ها" in ino and "🗑️ پاک کردن نمونه‌ها" in ino
           and "aria-label=\"پاک کردن نمونه‌ها\"" in ino,
           "the bench sample actions are grouped beside calculation with a labeled trash control")
-    # [EN] v1.57 (user order: finish the backup): the file must carry an
-    #      identity and the import must reuse the panel's joint rules.
-    check("app:'ChangeOver-settings',v:4" in ino and "schema:xschema()" in ino
-          and "saved:new Date().toISOString()" in ino and "pending:xpending()" in ino
-          and "benchSamples:xsamples" in ino and "lut:lut" in ino,
-          "v1.81: the full backup records schema, date, pending values, raw samples and LUT")
+    # [EN] ZIP restore files hold settings/samples; tables and logs are PC-only archives.
+    check("app:'ChangeOver-settings',v:5,saved,schema:xschema()" in ino
+          and "const saved=new Date().toISOString()" in ino and "pending:xpending()" in ino
+          and "app:'ChangeOver-bench-samples',v:2" in ino and "samples:xsamples(CALS)" in ino
+          and "add('restore','settings.json',settings)" in ino
+          and "add('restore','samples.json',samples)" in ino
+          and "add('archive','tables_board.json',j.read)" in ino
+          and "add('archive','bench.csv',t)" in ino
+          and "app:'ChangeOver-package',v:1" in ino and "return xzip(files)" in ino,
+          "backup must preserve dated settings/schema/pending edits and raw samples "
+          "separately from archived tables/logs in a manifest-described ZIP")
+    runner = (ROOT / "ESP_Calibration/Tester/run_esp_tests.sh").read_text(encoding="utf-8")
+    check(all('node "${SCRIPT_DIRECTORY}/'+name+'" || exit 1' in runner
+              for name in ('host_test_backup_package.js', 'host_test_backup_browser.cjs')),
+          "the ESP gate must enforce real package-content and browser backup safety tests")
     check("const fixed=fixrules(v);" in ino and "function xclamp(id,n)" in ino,
           "v1.57: an imported file passes through fixrules and each field's own range")
     # [EN] v1.57 (user order: calibrate straight from the bench capture).
@@ -1641,8 +1658,10 @@ def test_alarms_tab_v115():
           and "function calrun()" in ino and "async function calapply()" in ino
           and "آفست ثابت صفر" in ino
           and "Math.ceil(g.max*10-1e-9)/10" in ino and "function calbuild(" in ino
-          and "calapply()" in ino and "xexp();" in ino,
-          "bench calibration directly fits signed current in each battery lead and builds battery-current LUTs (2026-10-10)")
+          and "calapply()" in ino
+          and "const backedUp=await xexp(true);if(!backedUp){CALP=[];" in ino,
+          "bench calibration fits signed per-battery currents and requires a complete "
+          "safety backup before applying the generated LUTs")
     # [EN] Stale since the scenario-card redesign and only found on 2026-10-05:
     #      the battery-supervision fields are no longer one flat group called
     #      monitoring tab keeps the input window and the safety ceilings.
