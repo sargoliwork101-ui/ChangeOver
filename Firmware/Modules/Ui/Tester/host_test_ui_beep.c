@@ -426,6 +426,74 @@ int main(void)
                (unsigned int)uint32_t__lowSamples);
         CHECK(uint32_t__lowSamples > 0u);
     }
+    /* 6) The user's own bench configuration (2026-11-20): the full-charge
+          ceiling (id 75) is set down to its clamp floor of 25000 mV, so on the
+          21000..25000 map ONE PERCENT IS 40 mV and the whole three-beep band
+          (1..10 %) is 360 mV wide. A pack wobbling 100 mV around the 10 % edge
+          therefore crosses a decision edge every half cycle, and the half cycle
+          here is 500 ms - longer than the buzzer's own 200 ms pattern guard, so
+          the guard alone cannot hold it: each side is adopted in turn, each
+          adoption re-anchors the pattern, and every pattern starts with a beep.
+          A decision may only move to a QUIETER band after the evidence held. */
+    {
+        uint32_t uint32_t__appliedMv = 0u;
+        uint32_t uint32_t__half;
+        func__Test_MeasureReset();
+        CHECK(func__Ui_SetAlarmParam(UI_ALARM_PARAM_PCT_VMAX_MV, 25000u,
+                                     &uint32_t__appliedMv) == true);
+        CHECK(uint32_t__appliedMv == 25000u);
+        /* 21350 mV reads 8 % (three-beep band), 21450 mV reads 11 % (two-beep
+           band): a 100 mV wobble is a band change on this map. */
+        CHECK(func__Ui_BatteryVoltageToPercent(21350u) == 8u);
+        CHECK(func__Ui_BatteryVoltageToPercent(21450u) == 11u);
+        for (uint32_t__half = 0u; uint32_t__half < 120u; uint32_t__half++)
+        {
+            uint32_t uint32_t__mv =
+                ((uint32_t__half % 2u) == 0u) ? 21350u : 21450u;
+            func__Test_RunTicks(50u, true, uint32_t__mv);
+        }
+        func__Test_BuzzerClose();
+        printf("10%% edge wobble on the 25 V map: high %u ms of 60000 ms, "
+               "longest run %u ms, edges %u\n",
+               (unsigned int)UINT32_T__G__BuzzerHighMs,
+               (unsigned int)UINT32_T__G__BuzzerLongestRunMs,
+               (unsigned int)UINT32_T__G__BuzzerFallingEdges);
+        /* The three-beep band is three 2 s beeps with 100 ms gaps in a 20 s
+           period, so no unbroken tone may be longer than one beep, and the
+           gaps must exist. */
+        CHECK(UINT32_T__G__BuzzerLongestRunMs <= (2000u + TEST_BOUND_ALLOW_MS));
+        CHECK(UINT32_T__G__BuzzerFallingEdges >= 6u);
+        CHECK(UINT32_T__G__BuzzerHighMs <= 20000u);
+        /* The map is a live setting: put the factory ceiling back. */
+        CHECK(func__Ui_SetAlarmParam(UI_ALARM_PARAM_PCT_VMAX_MV, UI_BAT_V_MAX_MV,
+                                     &uint32_t__appliedMv) == true);
+    }
+    /* 7) The same compressed map at the EMPTY edge: 21020 mV reads 0 % and
+          21100 mV reads 2 %, so a 80 mV wobble crosses the critical edge. The
+          announcement must stay one bounded tone here too. */
+    {
+        uint32_t uint32_t__appliedMv = 0u;
+        uint32_t uint32_t__half;
+        func__Test_MeasureReset();
+        CHECK(func__Ui_SetAlarmParam(UI_ALARM_PARAM_PCT_VMAX_MV, 25000u,
+                                     &uint32_t__appliedMv) == true);
+        CHECK(func__Ui_BatteryVoltageToPercent(21020u) == 0u);
+        CHECK(func__Ui_BatteryVoltageToPercent(21100u) == 2u);
+        for (uint32_t__half = 0u; uint32_t__half < 600u; uint32_t__half++)
+        {
+            uint32_t uint32_t__mv =
+                ((uint32_t__half % 2u) == 0u) ? 21020u : 21100u;
+            func__Test_RunTicks(10u, true, uint32_t__mv);
+        }
+        func__Test_BuzzerClose();
+        printf("empty edge wobble on the 25 V map: high %u ms of 60000 ms, "
+               "longest run %u ms\n",
+               (unsigned int)UINT32_T__G__BuzzerHighMs,
+               (unsigned int)UINT32_T__G__BuzzerLongestRunMs);
+        CHECK(UINT32_T__G__BuzzerHighMs <= (TEST_CRIT_TONE_MS + TEST_BOUND_ALLOW_MS));
+        CHECK(func__Ui_SetAlarmParam(UI_ALARM_PARAM_PCT_VMAX_MV, UI_BAT_V_MAX_MV,
+                                     &uint32_t__appliedMv) == true);
+    }
     printf("checks: %u, failures: %u\n",
            (unsigned int)UINT32_T__G__Checks,
            (unsigned int)UINT32_T__G__Fails);

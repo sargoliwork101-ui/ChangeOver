@@ -278,16 +278,35 @@
  */
 #define UI_BATTERY_RUN_BEEP_CRITICAL_DURATION_MS 10000u
 /**
- * @brief  [EN] How long the pack must stay out of the critical BatteryRun band
- *         before that band is really left. Entering stays immediate; only the
- *         exit is held. On the factory discharge map one percent is 80 mV, so a
- *         pack sitting at the empty edge crosses the band on a 150 mV wobble,
- *         and every crossing used to re-arm the one-shot 10 s announcement -
- *         which is how a single bounded beep became an endless tone (bench
- *         report 2026-11-20). The hold is a compile-time constant on purpose:
- *         it is a debounce, not a tunable threshold, and no panel id moves.
+ * @brief  [EN] Decision hysteresis of the BatteryRun bands, in milliseconds.
+ *         A decision may move to a QUIETER band only after the better percent
+ *         has been seen continuously for this long; a move to a WORSE band is
+ *         immediate, exactly like the asymmetric rule the protection side uses
+ *         (shutdown now, recovery gated). Why it is needed: the band edges are
+ *         percentages of the runtime map (ids 74/75), so their width in
+ *         millivolts is whatever the panel made it - 80 mV per percent on the
+ *         factory 21000..29000 map and only 40 mV per percent when the full
+ *         ceiling is set to its 25000 mV clamp floor. An almost empty pack
+ *         wobbles by more than that under its own load (the buzzer, the Wi-Fi
+ *         module switching), so without a hold every wobble crossed an edge,
+ *         re-armed the one-shot announcement and re-anchored the beep pattern,
+ *         which is how one bounded beep became an endless tone (bench report
+ *         2026-11-20). This is a debounce, not a threshold: no band percent and
+ *         no panel id moves, and a compile-time constant is enough.
  */
-#define UI_BATTERY_CRITICAL_EXIT_HOLD_MS 2000u
+#define UI_BATTERY_BAND_HOLD_MS 2000u
+/**
+ * @brief  [EN] The five BatteryRun bands, numbered from the worst pack upwards so
+ *         the hysteresis rule is one comparison: a number that DROPS is adopted
+ *         at once, a number that RISES has to hold for UI_BATTERY_BAND_HOLD_MS.
+ *         Band 0 owns the LEDs-off face and the one-shot announcement; bands 1..3
+ *         are the three-beep, two-beep and one-beep warnings; band 4 is silence.
+ */
+#define UI_BATTERY_RUN_BAND_CRITICAL     0u
+#define UI_BATTERY_RUN_BAND_THREE_BEEPS  1u
+#define UI_BATTERY_RUN_BAND_TWO_BEEPS    2u
+#define UI_BATTERY_RUN_BAND_ONE_BEEP     3u
+#define UI_BATTERY_RUN_BAND_SILENT       4u
 /**
  * @brief  [EN] Pulse count for the standard BatteryRun warning.
  */
@@ -436,10 +455,12 @@ void func__Ui_ScenarioBatLost_Tick(void);
  * @brief  [EN] BatteryRun: green blink from the runtime 74/75 percent map and four buzzer bands (50..53).
  *         Below the crit band (53) all LEDs turn off and the critical pattern (56/57/58/65)
  *         plays once for the latch length (61), then silence until the battery recovers.
- *         Entering that band is immediate; leaving it takes
- *         UI_BATTERY_CRITICAL_EXIT_HOLD_MS of continuous time outside, because
- *         one percent is 80 mV on the factory map and a single tick above the
- *         band used to re-arm the one-shot tone into an endless beep.
+ *         Entering that band is immediate; leaving it - like every move to a
+ *         quieter band - takes UI_BATTERY_BAND_HOLD_MS of continuous evidence,
+ *         because one percent is 80 mV on the factory map (40 mV when the full
+ *         ceiling is set to 25000 mV) and a single tick above an edge used to
+ *         re-arm the one-shot tone and re-anchor the pattern into one endless
+ *         beep. The green blink keeps following the stable percent directly.
 * @param uint32_t__batteryMv Battery voltage mV, 21000=0% 29000=100% /
  */
 void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv);

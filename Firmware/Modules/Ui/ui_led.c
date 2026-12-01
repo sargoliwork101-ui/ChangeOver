@@ -688,21 +688,18 @@ static bool BOOL__G__UiBatteryCriticalBeepCompleted = false;
  */
 static uint32_t UINT32_T__G__UiBatteryCriticalBeepStartTick = 0;
 /**
- * @brief  [EN] TRUE while the critical BatteryRun FACE holds: the pack is in the
- *         band, or it left the band less than
- *         UI_BATTERY_CRITICAL_EXIT_HOLD_MS ago. The face owns the LEDs-off look
- *         and the one-shot announcement, so a single tick outside the band must
- *         not end it (bench report 2026-11-20).
+ * @brief  [EN] The BatteryRun band the face and the buzzer are SERVING right now.
+ *         Boot value is silence, because silence is the safe default and a worse
+ *         band is always adopted on the very first tick.
  */
-static bool BOOL__G__UiBatteryCriticalFaceActive = false;
+static uint8_t UINT8_T__G__UiBatteryRunBandServed = UI_BATTERY_RUN_BAND_SILENT;
 /**
- * @brief  [EN] TRUE once the exit hold has been armed with a start tick.
+ * @brief  [EN] The quieter band that is waiting for its hold, plus the armed flag
+ *         and the tick the wait started at.
  */
-static bool BOOL__G__UiBatteryCriticalExitTimed = false;
-/**
- * @brief  [EN] RTOS tick at which the pack was first seen outside the critical band.
- */
-static uint32_t UINT32_T__G__UiBatteryCriticalExitStartTick = 0;
+static uint8_t UINT8_T__G__UiBatteryRunBandPending = UI_BATTERY_RUN_BAND_SILENT;
+static bool BOOL__G__UiBatteryRunBandPendingTimed = false;
+static uint32_t UINT32_T__G__UiBatteryRunBandPendingStartTick = 0;
 /* ==================== BatteryRun green blink state / BatteryRun ==================== */
 /**
  * @brief  [EN] Current green LED phase in the non-blocking BatteryRun blink.
@@ -776,18 +773,28 @@ static uint32_t UINT32_T__G__UiChargingYellowOnMs = 0u;
 static uint32_t UINT32_T__G__UiChargingYellowOffMs = 0u;
 /* ==================== BatteryRun critical beep reset / BatteryRun ==================== */
 /**
- * @brief  [EN] Reset the one-time critical BatteryRun beep state together with
- *         the face hold that protects it, so a scenario change or a sustained
- *         recovery starts the next empty-pack episode from a clean slate.
+ * @brief  [EN] Reset the one-time critical BatteryRun beep state.
  */
 static void func__Ui_ResetBatteryCriticalBeep(void)
 {
     BOOL__G__UiBatteryCriticalBeepActive = false;
     BOOL__G__UiBatteryCriticalBeepCompleted = false;
     UINT32_T__G__UiBatteryCriticalBeepStartTick = 0;
-    BOOL__G__UiBatteryCriticalFaceActive = false;
-    BOOL__G__UiBatteryCriticalExitTimed = false;
-    UINT32_T__G__UiBatteryCriticalExitStartTick = 0;
+}
+/* ==================== BatteryRun band hold reset / BatteryRun ==================== */
+/**
+ * @brief  [EN] Drop the served band back to silence and forget a pending hold.
+ *         Called on a real scenario change only: silence is the safe default and
+ *         a worse band is adopted on the first BatteryRun tick anyway. The two
+ *         data-gap paths deliberately do NOT call this, so a missing measurement
+ *         cannot re-arm an announcement that already ran.
+ */
+static void func__Ui_ResetBatteryRunBand(void)
+{
+    UINT8_T__G__UiBatteryRunBandServed = UI_BATTERY_RUN_BAND_SILENT;
+    UINT8_T__G__UiBatteryRunBandPending = UI_BATTERY_RUN_BAND_SILENT;
+    BOOL__G__UiBatteryRunBandPendingTimed = false;
+    UINT32_T__G__UiBatteryRunBandPendingStartTick = 0;
 }
 /* ==================== BatteryRun green blink reset / BatteryRun ==================== */
 /**
@@ -1016,6 +1023,7 @@ static __attribute__((noinline)) void func__Ui_ResetForeignScenarioLeds(void)
 static __attribute__((noinline)) void func__Ui_ResetForeignScenarioState(void)
 {
     func__Ui_ResetBatteryCriticalBeep();
+    func__Ui_ResetBatteryRunBand();
     func__Ui_ResetForeignScenarioLeds();
 }
 /* ==================== Ui_BlinkOnFromTick ==================== */
@@ -1638,8 +1646,8 @@ void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv)
     uint32_t uint32_t__greenOnMs;
     uint32_t uint32_t__nowTick;
     uint32_t uint32_t__criticalElapsedMs;
-    uint32_t uint32_t__exitElapsedMs;
-    bool bool__criticalFace;
+    uint32_t uint32_t__bandHoldMs;
+    uint8_t uint8_t__bandRequested;
 #if MODULE_FAULT
     /*
  * [EN] Defensive priority guard: if a battery-lost fault reaches this
@@ -1664,51 +1672,67 @@ void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv)
  */
     uint8_t__stablePercent = func__Ui_UpdateBatteryStablePercent(uint8_t__rawPercent);
     /*
- * [EN] Critical 0% uses stable percent: one 10s beep, then LEDs off until the
- *      battery exits the critical area. ENTERING the band stays immediate;
- *      LEAVING it is held for UI_BATTERY_CRITICAL_EXIT_HOLD_MS. On the factory
- *      discharge map one percent is 80 mV, so a pack at the empty edge crosses
- *      the band on a 150 mV wobble, and a single tick outside used to clear the
- *      one-shot latch and start a fresh 10 s tone - that is the endless beep of
- *      the bench report 2026-11-20. The stable-percent hysteresis cannot hold
- *      this on its own: it keeps 0 while raw is 0..1, but raw 2 (a 160 mV rise)
- *      already moves it to 1.
+ * [EN] Decision hysteresis (bench report 2026-11-20). The band edges are
+ *      percentages of the runtime map, so their width in millivolts is whatever
+ *      the panel made it: 80 mV per percent on the factory 21000..29000 map and
+ *      only 40 mV per percent once the full ceiling is set to its 25000 mV
+ *      clamp floor. An almost empty pack wobbles by more than that under its own
+ *      load - the buzzer and the Wi-Fi module switching - and without a hold
+ *      every wobble crossed an edge: the one-shot announcement was re-armed and
+ *      the beep pattern re-anchored into its first pulse, which is how ONE
+ *      bounded beep became an endless tone. The rule is the same asymmetric one
+ *      the protection side uses: a WORSE band is adopted on this tick, a QUIETER
+ *      band only after it has been seen continuously for
+ *      UI_BATTERY_BAND_HOLD_MS. Critical 0% still means one 10 s beep and then
+ *      LEDs off until the pack really recovers.
  */
-    bool__criticalFace =
-        (uint8_t__stablePercent < (uint8_t)UI_ALARM_T__G__Alarm.uint32_t__runBeepCritPct);
-    if (bool__criticalFace != false)
+    uint8_t__bandRequested = UI_BATTERY_RUN_BAND_SILENT;
+    if (uint8_t__stablePercent < (uint8_t)UI_ALARM_T__G__Alarm.uint32_t__runBeepCritPct)
     {
-        BOOL__G__UiBatteryCriticalFaceActive = true;
-        BOOL__G__UiBatteryCriticalExitTimed = false;
+        uint8_t__bandRequested = UI_BATTERY_RUN_BAND_CRITICAL;
     }
-    else if (BOOL__G__UiBatteryCriticalFaceActive != false)
+    else if (uint8_t__stablePercent < (uint8_t)UI_ALARM_T__G__Alarm.uint32_t__runBeepTriplePct)
     {
-        uint32_t__nowTick = osKernelGetTickCount();
-        if (BOOL__G__UiBatteryCriticalExitTimed == false)
-        {
-            BOOL__G__UiBatteryCriticalExitTimed = true;
-            UINT32_T__G__UiBatteryCriticalExitStartTick = uint32_t__nowTick;
-        }
-        uint32_t__exitElapsedMs = func__Rtos_TicksToMilliseconds(
-            uint32_t__nowTick - UINT32_T__G__UiBatteryCriticalExitStartTick);
-        if (uint32_t__exitElapsedMs < UI_BATTERY_CRITICAL_EXIT_HOLD_MS)
-        {
-            bool__criticalFace = true;
-        }
-        else
-        {
-            BOOL__G__UiBatteryCriticalFaceActive = false;
-            BOOL__G__UiBatteryCriticalExitTimed = false;
-        }
+        uint8_t__bandRequested = UI_BATTERY_RUN_BAND_THREE_BEEPS;
+    }
+    else if (uint8_t__stablePercent < (uint8_t)UI_ALARM_T__G__Alarm.uint32_t__runBeepDoublePct)
+    {
+        uint8_t__bandRequested = UI_BATTERY_RUN_BAND_TWO_BEEPS;
+    }
+    else if (uint8_t__stablePercent < (uint8_t)UI_ALARM_T__G__Alarm.uint32_t__runBeepStartPct)
+    {
+        uint8_t__bandRequested = UI_BATTERY_RUN_BAND_ONE_BEEP;
     }
     else
     {
         /*
- * [EN] Outside the band with no face held: the normal bands below own the LEDs
- *         and the buzzer, exactly as before.
+ * [EN] At or above the start band (id 50): silence, the quietest band.
  */
     }
-    if (bool__criticalFace != false)
+    if (uint8_t__bandRequested <= UINT8_T__G__UiBatteryRunBandServed)
+    {
+        UINT8_T__G__UiBatteryRunBandServed = uint8_t__bandRequested;
+        BOOL__G__UiBatteryRunBandPendingTimed = false;
+    }
+    else
+    {
+        uint32_t__nowTick = osKernelGetTickCount();
+        if ((BOOL__G__UiBatteryRunBandPendingTimed == false) ||
+            (UINT8_T__G__UiBatteryRunBandPending != uint8_t__bandRequested))
+        {
+            BOOL__G__UiBatteryRunBandPendingTimed = true;
+            UINT8_T__G__UiBatteryRunBandPending = uint8_t__bandRequested;
+            UINT32_T__G__UiBatteryRunBandPendingStartTick = uint32_t__nowTick;
+        }
+        uint32_t__bandHoldMs = func__Rtos_TicksToMilliseconds(
+            uint32_t__nowTick - UINT32_T__G__UiBatteryRunBandPendingStartTick);
+        if (uint32_t__bandHoldMs >= UI_BATTERY_BAND_HOLD_MS)
+        {
+            UINT8_T__G__UiBatteryRunBandServed = uint8_t__bandRequested;
+            BOOL__G__UiBatteryRunBandPendingTimed = false;
+        }
+    }
+    if (UINT8_T__G__UiBatteryRunBandServed == UI_BATTERY_RUN_BAND_CRITICAL)
     {
         func__Ui_ResetBatteryRunGreenBlink();
         func__green(false);
@@ -1770,11 +1794,17 @@ void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv)
         uint32_t__greenOffMs = UI_ALARM_T__G__Alarm.uint32_t__greenPeriodMs;
     }
     uint32_t__greenOnMs = UI_ALARM_T__G__Alarm.uint32_t__greenPeriodMs - uint32_t__greenOffMs;
-    if (uint8_t__stablePercent >= (uint8_t)UI_ALARM_T__G__Alarm.uint32_t__runBeepStartPct)
+    /*
+ * [EN] The four audible bands are selected from the HELD band, not from the
+ *      instant percent: that is the hysteresis above paying off. The green blink
+ *      keeps following the stable percent directly - it is a continuous display
+ *      and already has its own phase guard.
+ */
+    if (UINT8_T__G__UiBatteryRunBandServed == UI_BATTERY_RUN_BAND_SILENT)
     {
         (void)func__Ui_Buzzer_Gated(0u, 0u, 0u, 0u);
     }
-    else if (uint8_t__stablePercent >= (uint8_t)UI_ALARM_T__G__Alarm.uint32_t__runBeepDoublePct)
+    else if (UINT8_T__G__UiBatteryRunBandServed == UI_BATTERY_RUN_BAND_ONE_BEEP)
     {
         /*
  * [EN] v1.16: duty from the live window (dur/count/gap), shared
@@ -1789,7 +1819,7 @@ void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv)
             (uint8_t)UI_ALARM_T__G__Alarm.uint32_t__runStdCount,
             UI_ALARM_T__G__Alarm.uint32_t__runGapMs);
     }
-    else if (uint8_t__stablePercent >= (uint8_t)UI_ALARM_T__G__Alarm.uint32_t__runBeepTriplePct)
+    else if (UINT8_T__G__UiBatteryRunBandServed == UI_BATTERY_RUN_BAND_TWO_BEEPS)
     {
         /*
  * [EN] v1.71: band 2 plays its OWN duration (121), its OWN repeat

@@ -34,7 +34,7 @@ python3 Firmware/Modules/Ui/Tester/host_test_ui.py
 # expected: ALL HOST TESTS PASSED (buzzer + BatteryRun 2%+0/1 + Charging 5% + Full 100/95 + phase)
 
 bash Firmware/Modules/Ui/Tester/run_host_test_ui_beep.sh
-# expected: checks: 10, failures: 0  ->  UI BEEP HOST TEST: PASS
+# expected: checks: 23, failures: 0  ->  UI BEEP HOST TEST: PASS
 ```
 
 [EN] The C test is the one that runs the real code: `ui_led.c`, `ui_buzzer.c`
@@ -71,6 +71,7 @@ than hard-coding them, so the test follows the firmware when a threshold moves.
 | Charging | the 5 % step across the 53..61 band |
 | Full | the 100 / 95 latch pair (enter at 100, leave below 95) |
 | Phase | LED phase relationship |
+| Beep (C, real code) | the empty-pack announcement stays ONE bounded tone: a wobble across a band edge, a missing measurement frame, a compressed 25 V percent map and a direct pattern alternation must not hold the buzzer pin high, while a steady empty pack still sounds exactly 10 s and a real recovery still re-arms it |
 
 [EN] The 100/95 pair is the one worth knowing about: **entering** the full face
 needs 100 %, **leaving** it needs to drop below 95 %. That gap is deliberate
