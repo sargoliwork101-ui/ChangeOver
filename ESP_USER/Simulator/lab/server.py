@@ -133,7 +133,7 @@ class Board:
         """Return independent panel-period deltas; the lab is always connected and has no real flash."""
         origin = self.work_period
         return dict(valid=1, charge=self.total_charge_s-origin["charge"], uptime=self.board_uptime-origin["uptime"],
-                    revision=origin["revision"], packValid=1, upper=self.charge_counts[0]-origin["upper"],
+                    revision=origin["revision"], reason=0, packValid=1, upper=self.charge_counts[0]-origin["upper"],
                     lower=self.charge_counts[1]-origin["lower"])
 
     # ==================== 3 months of history ====================

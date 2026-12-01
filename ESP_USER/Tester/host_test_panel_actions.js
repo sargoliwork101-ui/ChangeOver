@@ -30,7 +30,7 @@ function click(button) {w.eval('(function(){'+button.getAttribute('onclick')+'})
     const preview=fs.readFileSync(path.join(__dirname,'..','simple_preview.html'),'utf8');
     check(step===500 && preview.includes('EVT_VSTEP_MV='+step+','),'generated preview log step matches the 500 mV firmware setting');
     const markup=html.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g,'');
-    check(Buffer.byteLength(markup) <= 177000 && Buffer.byteLength(html)-Buffer.byteLength(markup) <= 6000, 'panel preserves its markup budget with at most 6 KB of embedded PNG icons');
+    check(Buffer.byteLength(markup) <= 180000 && Buffer.byteLength(html)-Buffer.byteLength(markup) <= 6000, 'panel preserves its markup budget with at most 6 KB of embedded PNG icons');
     check(!d.getElementById('labBar') && !html.includes('نوار شیمیولیتور'), 'user panel never includes the simulator bottom strip');
     check(d.styleSheets.length === 1 && d.styleSheets[0].cssRules.length > 100, 'complete stylesheet parses, including mobile media queries');
     check([...d.styleSheets[0].cssRules].some(r=>r.selectorText === '.glyph'), 'line icon styles survive stylesheet parsing');

@@ -15,12 +15,12 @@ static void cutAfterOperation()
 }
 static String readFile(const char *path){File f=LittleFS.open(path,"r");String text=f.readString();f.close();return text;}
 static void seedFile(const char *path,const char *text){File f=LittleFS.open(path,"w");check(f&&f.print(text)==strlen(text),"seed sentinel");f.close();}
-static void reboot(const uint8_t *image)
+static void reboot(const uint8_t *image,bool restore=true)
 {
     check(streams.empty(),"no parent file handles");
     check(lfs_unmount(&flash)==0,"unmount parent");flash={};memcpy(medium,image,sizeof(medium));
     check(lfs_mount(&flash,&config)==0,"mount after simulated power cut");mounted=true;BOOL__G__FsOk=true;
-    func__Simple_PackLoad();func__Simple_WorkLoad();
+    if(restore){func__Simple_PackLoad();func__Simple_WorkLoad();}
 }
 int main()
 {
@@ -86,11 +86,26 @@ int main()
         int code=WEXITSTATUS(result);check(code==0||code==73,"factory origin saved or physically interrupted");reboot(snapshot->image);
         if(LittleFS.exists(SIMPLE_WORK_PERIOD_FILE)){
             check(BOOL__G__WorkActive&&readFile(SIMPLE_WORK_PERIOD_FILE)==factoryBytes&&SIMPLE_WORK__G__Period.packReady&&SIMPLE_WORK__G__Period.packUpper==270&&SIMPLE_WORK__G__Period.packLower==330,"first factory origin recovers only the complete saved pair");
-        }else check(!BOOL__G__WorkActive&&BOOL__G__WorkAuto&&!func__Simple_OriginValid(),"interrupted first creation waits for live retry, never uses a half origin");
+        }else check(!BOOL__G__WorkActive&&!func__Simple_OriginValid()&&BOOL__G__WorkAuto==!LittleFS.exists("/work_period.txt.tmp"),"interrupted first creation distinguishes truly empty storage from incomplete staging");
         check(readFile(SIMPLE_USERS_FILE)==users&&readFile("/evt-20261105.csv")=="history sentinel","initial-origin cut preserves unrelated credentials and history");
         if(code==0){check(readFile(SIMPLE_WORK_PERIOD_FILE)==factoryBytes,"successful first origin survives reboot");finished=true;break;}factoryCuts++;
     }
     check(finished,"all first-origin flash cut boundaries enumerated");
     printf("REAL LITTLEFS FACTORY ORIGIN POWER-CUT PASS: scenarios=1 interrupted_commits=%u, physical_image=65536 bytes\n",factoryCuts);
+    reboot(baseline);seedFile(SIMPLE_WORK_PERIOD_FILE,"broken");seedFile("/work_period.txt.tmp",priorWorkBytes.c_str());
+    uint8_t recoverImage[65536];memcpy(recoverImage,medium,sizeof(medium));unsigned recoveryCuts=0;finished=false;
+    for(stopAt=1;stopAt<=128;stopAt++){
+        reboot(recoverImage,false);snapshot->operations=0;memcpy(snapshot->image,recoverImage,sizeof(medium));
+        pid_t pid=fork();check(pid>=0,"fork staged-record recovery");
+        if(pid==0){afterFlashOp=cutAfterOperation;func__Simple_WorkLoad();afterFlashOp=nullptr;memcpy(snapshot->image,medium,sizeof(medium));_exit(BOOL__G__WorkActive?0:74);}
+        int result;check(waitpid(pid,&result,0)==pid&&WIFEXITED(result),"recovery exits at a defined flash boundary");
+        int code=WEXITSTATUS(result);check(code==0||code==73,"recovery completed or lost power, never a hidden storage failure");
+        reboot(snapshot->image);
+        check(BOOL__G__WorkActive&&!BOOL__G__WorkAuto&&readFile(SIMPLE_WORK_PERIOD_FILE)==priorWorkBytes,"recovery interrupted by another power cut still resumes the exact valid origin");
+        check(readFile(SIMPLE_USERS_FILE)==users&&readFile(SIMPLE_PACK_REVIEW_FILE)==committed&&readFile("/evt-20261105.csv")=="history sentinel","staged recovery cannot erase credentials, maintenance or history");
+        if(code==0){finished=true;break;}recoveryCuts++;
+    }
+    check(finished,"all staged-recovery flash cut boundaries enumerated");
+    printf("REAL LITTLEFS WORK RECOVERY POWER-CUT PASS: scenarios=1 interrupted_commits=%u, physical_image=65536 bytes\n",recoveryCuts);
     lfs_unmount(&flash);munmap(snapshot,sizeof(CutSnapshot));return 0;
 }

@@ -727,7 +727,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
     if(sim.linkUp&&!workBase){workBase={charge:workCharge,uptime:workUptime};workRevision++;}
     return JSON.stringify({
       valid: sim.linkUp ? 1 : 0,
-      workPeriod:{valid:sim.linkUp&&workBase?1:0,charge:workBase?workCharge-workBase.charge:0,uptime:workBase?workUptime-workBase.uptime:0,revision:workRevision,packValid:sim.linkUp&&packOrigin?1:0,upper:packOrigin?counters.chargeCountCh1-packOrigin.upper:0,lower:packOrigin?counters.chargeCountCh2-packOrigin.lower:0},
+      workPeriod:{valid:sim.linkUp&&workBase?1:0,charge:workBase?workCharge-workBase.charge:0,uptime:workBase?workUptime-workBase.uptime:0,revision:workRevision,reason:sim.linkUp?0:1,packValid:sim.linkUp&&packOrigin?1:0,upper:packOrigin?counters.chargeCountCh1-packOrigin.upper:0,lower:packOrigin?counters.chargeCountCh2-packOrigin.lower:0},
       totalChargeSec: counters.totalChargeSec + uptimeSec() - 86400,
       chargeCount: counters.chargeCount, chargeCountCh1: counters.chargeCountCh1,
       chargeCountCh2: counters.chargeCountCh2, chargeSecCh1: counters.chargeSecCh1,
@@ -1904,6 +1904,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="stat"><b id="stChargeTime">--</b><span>زمان شارژ این دوره</span></div>
 <div class="stat"><b id="stUptime">--</b><span>کارکرد این دوره</span></div>
 </div>
+<p id="workNotice" class="setting-note" role="status" hidden></p>
 </div>
 <div class="cd chart-card">
 <div class="ti">تقویم شارژ</div>
@@ -2949,7 +2950,7 @@ document.body.style.overflow='';
 let pt=document.getElementById('phoneTime'); if(pt) pt.textContent=fmtJalaliFull(Math.floor(Date.now()/1000));
 }
 
-let g_workEpoch=0;
+let g_workEpoch=0,g_workReason=0;
 let g_diagBase=null;
 let g_diagChargeAccumMs=0;
 let g_diagChargeTickAt=0;
@@ -2970,6 +2971,10 @@ setTxt('stChargeTime', fmtSecLive(g_diagBase.charge+Math.floor(g_diagChargeAccum
 function renderDiag(j){
 if(!j) return;
 let period=j.workPeriod,periodOk=j.valid&&period&&period.valid;
+g_workReason=periodOk?0:period&&period.reason||1;
+const notices={1:'در انتظار اطلاعات تازهٔ برد',2:'حافظه در دسترس نیست؛ ذخیرهٔ آمار ممکن نیست.',3:'آمار قبلی خوانده نشد. مدیر می‌تواند از اطلاعات فنی، فقط آمار کار را دوباره شروع کند؛ خام‌کردن پنل لازم نیست.',4:'آمار ذخیره‌شده با وضعیت فعلی برد سازگار نیست؛ مدیر از اطلاعات فنی فقط آمار کار را دوباره شروع کند.',5:'زمان شارژ برد از مبنای ذخیره‌شده کمتر است؛ مدیر فقط آمار کار را دوباره شروع کند.',6:'زمان کارکرد برد از مبنای ذخیره‌شده کمتر است؛ مدیر فقط آمار کار را دوباره شروع کند.',7:'شروع آمار هنوز ذخیره نشده؛ تلاش دوباره خودکار است.'};
+const notice=document.getElementById('workNotice');
+if(notice){notice.hidden=!g_workReason;notice.textContent=notices[g_workReason]||notices[1];}
 if(!periodOk){
 g_diagBase=null;
 g_diagChargeAccumMs=0;
@@ -3238,7 +3243,7 @@ await evtFs(0);await evtDays();await evtFetch(0);showToast('فایل حذف شد
 // Confirm erasure and explain reconnection.
 async function workPeriodReset(){
 if(!admReady){admOpen();return;}
-if(!confirm('هر دو زمان آمار کار از صفر شروع شوند؟ تاریخچه و شمارنده‌های اصلی برد تغییر نمی‌کنند.'))return;
+if(!confirm(g_workReason>=3&&g_workReason<=6?'آمار قبلی قابل استفاده نیست. فقط هر دو زمان آمار کار از صفر شروع شوند؟ رمزها، تنظیمات و تاریخچه حفظ می‌شوند.':'هر دو زمان آمار کار از صفر شروع شوند؟ تاریخچه و شمارنده‌های اصلی برد تغییر نمی‌کنند.'))return;
 const key=admToken;++g_workEpoch;
 try{
 const r=await evtHttp('/diag','GET',8000),d=await r.json();
