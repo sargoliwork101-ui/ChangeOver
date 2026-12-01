@@ -3524,6 +3524,26 @@ void func__Charger_EvaluateTechnicalFault(
  */
     if (func__Fault_BootChargerBlocked() != false)
     {
+#if MODULE_JITTER
+        /*
+ * [EN] And a trip taken during this window is thrown away, not kept. The
+         *      LM393 outputs are open-collector with pull-ups, so the rail
+         *      appearing when the mains is plugged in can dip the output once and
+         *      EXTI latches that stickily. With no load current possible there is
+         *      nothing for a comparator to be telling us, and keeping it would
+         *      leave a loaded gun pointed at the exact pass where the gate
+         *      releases: relay still open, applied duty still zero, stale trip
+         *      present => scenario 7 before the charger ever ran. A real short
+         *      trips again within microseconds once the stage does start, so the
+         *      protection is untouched - only idle-window noise is discarded.
+ */
+        for (uint8_t__channelIndex = 0u;
+             uint8_t__channelIndex < CHG_CHANNEL_COUNT;
+             uint8_t__channelIndex++)
+        {
+            func__Jitter_ClearChannel((uint8_t)(uint8_t__channelIndex + 1u));
+        }
+#endif
         return;
     }
 #endif

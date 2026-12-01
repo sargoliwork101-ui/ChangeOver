@@ -4070,6 +4070,34 @@ int main(void)
     snap.v_bat_low_mv = 12500u;
     snap.v_bat_high_mv = 12500u;
 
+    /* Boot gate holds the stage: mains present, no battery measured yet. A
+       comparator trip taken while the stage is deliberately idle says nothing
+       about the power stage - the LM393 outputs are open-collector with
+       pull-ups, so their rail coming up when the mains is plugged in can dip
+       once and EXTI latches it stickily. Such a trip must not survive to the
+       moment the gate releases (relay still open, applied duty still zero) and
+       condemn a healthy board to the three-LED face. */
+    g_boot_charger_blocked = true;
+    g_jit_tripped[0] = true;
+    for (int step = 0; step < 50; step++) {
+        g_tick += 10u;
+        func__Charger_Evaluate(&snap, APP_STATE_INPUT);
+        func__Charger_EvaluateTechnicalFault(&snap);
+        assert((g_fault_mask & FAULT_CHARGER_TECHNICAL) == 0u);
+        assert(g_jit_tripped[0] == false);
+    }
+    /* The gate is now released and everything below is the harness's own
+       scenario-7 sequence, unchanged: three JIT strikes on a running stage,
+       FINAL_FAULT, relay open, and the technical latch. That it still ends in
+       assert(func__Charger_IsTechnicalFaultLocked() == true) is the proof that
+       discarding idle-window trips removes no protection - a real trip, taken
+       while the stage is actually working, still locks the board exactly as
+       before. */
+    g_boot_charger_blocked = false;
+    func__Charger_Init();
+    g_fault_mask = FAULT_NONE;
+    g_jit_tripped[0] = false;
+
     func__Charger_Init();
     assert(g_relay_coil == false);
 
@@ -4647,6 +4675,9 @@ def test_boot_readiness_gate_v128():
           "technical-fault detection must stay quiet while the boot gate holds the stage: relay open plus zero PWM is half of the short signature, so one power-up comparator trip could latch the session")
     check(tech_body.find("func__Fault_BootChargerBlocked()") < tech_body.find("#if MODULE_JITTER"),
           "the boot gate must be consulted before any signature is examined")
+    blocked_branch = tech_body.split("func__Fault_BootChargerBlocked()", 1)[1].split("return;", 1)[0]
+    check("func__Jitter_ClearChannel" in blocked_branch,
+          "a comparator trip taken while the gate holds the stage must be DISCARDED, not kept: the LM393 outputs are open-collector with pull-ups, so their rail coming up when the mains is plugged in can latch a sticky trip, and relay-open plus zero applied PWM is already the rest of the short signature - that stale trip would condemn a healthy board on the very pass the gate releases")
     check(re.search(r"#define FAULT_BOOT_DEEP_HOLD_MS\s+1800000u", fault_h),
           "deep-discharge hold must stay 30 min before the board goes dark")
     # Charging must NOT be blocked in the dark state: charging is the way back.
