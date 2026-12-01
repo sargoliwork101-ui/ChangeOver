@@ -4086,6 +4086,51 @@ int main(void)
         assert((g_fault_mask & FAULT_CHARGER_TECHNICAL) == 0u);
         assert(g_jit_tripped[0] == false);
     }
+    /* Bench report, sequence A: the battery is connected but under the panel's
+       map floor, so the boot gate holds the stage; then the mains is plugged in.
+       While the gate holds, the charger must look EXACTLY like its own safe idle
+       - coil off, relay not open, no PWM. The first version of the gate drove the
+       relay coil from IsInputPresentForRelay() instead, which has no hysteresis:
+       the input ramping through 21 V made the coil chatter (the spark the bench
+       saw) and it set RelayOpen, which is the precondition of the short/burned
+       signature, so one comparator transient from the inrush latched scenario 7
+       on a perfectly healthy board the instant the mains arrived. */
+    g_boot_charger_blocked = true;
+    func__Charger_Init();
+    g_fault_mask = FAULT_NONE;
+    snap.v_in_mv = 0u;
+    snap.input_present = false;
+    g_input_pin = false;
+    for (int step = 0; step < 20; step++) {
+        g_tick += 10u;
+        func__Charger_Evaluate(&snap, APP_STATE_INPUT);
+        assert(g_relay_coil == false);
+        assert(func__Charger_IsRelayOpen() == false);
+        assert(g_pwm_duty[0] == 0u);
+        assert(g_pwm_duty[1] == 0u);
+    }
+    /* Now the mains arrives and ramps through the input threshold, with the
+       comparator transient that the inrush produces. */
+    g_jit_tripped[0] = true;
+    for (int step = 0; step < 30; step++) {
+        snap.v_in_mv = 20900u + (uint32_t)((step % 3) * 100u);
+        snap.input_present = (snap.v_in_mv >= 21000u);
+        g_input_pin = snap.input_present;
+        g_tick += 10u;
+        func__Charger_Evaluate(&snap, APP_STATE_INPUT);
+        func__Charger_EvaluateTechnicalFault(&snap);
+        assert(g_relay_coil == false);
+        assert(func__Charger_IsRelayOpen() == false);
+        assert((g_fault_mask & FAULT_CHARGER_TECHNICAL) == 0u);
+    }
+    g_boot_charger_blocked = false;
+    func__Charger_Init();
+    g_fault_mask = FAULT_NONE;
+    g_jit_tripped[0] = false;
+    snap.v_in_mv = 24000u;
+    snap.input_present = true;
+    g_input_pin = true;
+
     /* The gate is now released and everything below is the harness's own
        scenario-7 sequence, unchanged: three JIT strikes on a running stage,
        FINAL_FAULT, relay open, and the technical latch. That it still ends in
@@ -4696,10 +4741,11 @@ def test_boot_readiness_gate_v128():
     check(0 < eval_pos < lockout_pos < gate_pos,
           "the technical-fault lockout must stay the last safety word: the boot gate comes after it and can never bypass it")
     gate_body = charger_c.split("func__Fault_BootChargerBlocked()", 1)[1].split("\n    }", 1)[0]
-    check("func__Charger_FinalDisconnect();" in gate_body and
-          "func__Charger_FinalDisconnectIdle();" in gate_body and
-          "return;" in gate_body,
-          "while the gate is closed the charger must stop PWM and open the relay, exactly as the lockout does, and stop the pass")
+    check("func__Charger_SafeIdle();" in gate_body and "return;" in gate_body,
+          "while the gate is closed the charger must go to its own safe idle (PWM stopped, duty zero, coil off, RelayOpen false) and stop the pass")
+    check("func__Charger_FinalDisconnect" not in gate_body and
+          "func__Charger_IsInputPresentForRelay" not in gate_body,
+          "the boot gate must NEVER use FinalDisconnect/FinalDisconnectIdle: they drive the relay coil from a bare input threshold with no hysteresis, so a ramping input chatters the coil (the bench spark), and they set RelayOpen - which with zero applied PWM is the whole short/burned signature, so one comparator transient from the inrush latches scenario 7 on a healthy board")
     check("#ifdef" not in gate_body and "#ifndef" not in gate_body,
           "the boot gate must not be switchable off by a test-only ifdef")
     # Charger must not own any timing or voltage of the rule itself.

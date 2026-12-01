@@ -2811,14 +2811,25 @@ void func__Charger_Evaluate(const measurement_snapshot_t *measurement_snapshot_t
 #if MODULE_FAULT
     if (func__Fault_BootChargerBlocked() != false)
     {
-        if (func__Charger_IsInputPresentForRelay(measurement_snapshot_t__snap) != false)
-        {
-            func__Charger_FinalDisconnect();
-        }
-        else
-        {
-            func__Charger_FinalDisconnectIdle();
-        }
+        /*
+ * [EN] SafeIdle, and NOT FinalDisconnect. This was gotten wrong once and it
+         *      cost a board: FinalDisconnect/FinalDisconnectIdle drive the relay
+         *      coil from IsInputPresentForRelay(), which is a bare threshold with
+         *      no hysteresis, so an input ramping through 21 V made the coil
+         *      chatter every 10 ms pass - the spark seen at the bench - and both
+         *      of them set BOOL__G__RelayOpen, which is the precondition of the
+         *      short/burned signature. Relay open plus zero applied PWM is then
+         *      true for the whole readiness window, so the single comparator
+         *      transient that the inrush produces latched scenario 7 on a healthy
+         *      board the instant the mains arrived.
+         *      SafeIdle is the module's own "not allowed to run" primitive (the
+         *      master-disable and control-not-allowed paths use it): PWM stopped,
+         *      duty zero, coil off, RelayOpen false, strike counters held at zero.
+         *      That is exactly what "the stage must stay idle" means, and it
+         *      leaves no state behind that any detector can misread.
+ */
+        func__Charger_SafeIdle();
+        func__Charger_CaptureDiag(measurement_snapshot_t__snap);
         return;
     }
 #endif
