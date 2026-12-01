@@ -77,6 +77,17 @@ static volatile bool BOOL__G__InputPermitted     = false;
 static volatile fault_boot_gate_t FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_CHECKING;
 static uint32_t UINT32_T__G__BootDeepSinceTick = 0u;
 /*
+ * [EN] Battery-present evidence for the boot gate, latched for the power
+ *      session once seen. Deliberately separate from the gate verdict: a
+ *      permitted input is evidence about the MAINS and says nothing about the
+ *      pack, and the bench lost a board exactly that way (report 2026-11-21) -
+ *      mains first, gate open, charger pumping into an open output, the half
+ *      sense reading that same PWM back as a valid voltage with zero current,
+ *      which is the open-transistor signature. Measured while the stage is idle,
+ *      so the numbers are the pack's own and not our own PWM.
+ */
+static volatile bool BOOL__G__BootBatterySeen = false;
+/*
  * [EN] Map-floor provider, registered by the RTOS wiring layer. Kept as a
  *      pointer so Fault never includes ui_led.h: Ui already calls Fault, and a
  *      Fault -> Ui include would close a dependency loop between the two.
@@ -560,6 +571,7 @@ void func__Fault_Init(void)
     BOOL__G__InputPermitted          = false;
     FAULT_BOOT_GATE_T__G__BootGate   = FAULT_BOOT_CHECKING;
     UINT32_T__G__BootDeepSinceTick   = 0u;
+    BOOL__G__BootBatterySeen         = false;
 }
 /**
  * @brief  [EN] Latch bits (OR).
@@ -662,18 +674,49 @@ static void func__Fault_UpdateBootGate(const measurement_snapshot_t *measurement
     uint32_t uint32_t__deepMv;
     uint32_t uint32_t__batteryMv;
     uint32_t uint32_t__nowTick;
+    if ((measurement_snapshot_t__snap == NULL) ||
+        (measurement_snapshot_t__snap->valid == false))
+    {
+        return;
+    }
+    if (BOOL__G__BootBatterySeen == false)
+    {
+        /*
+ * [EN] Same notion of "a battery is really there" the shared recovery uses:
+         *      every INSTALLED half at or above the panel's battery-back
+         *      threshold (id 30, default 7 V). A half-seated pack - one lead
+         *      making contact before the other - is not evidence, and with no
+         *      pack at all the charger stays idle for the whole session, which
+         *      is safe: there is nothing to charge and the battery-lost scenario
+         *      is what tells the user. Once seen it is remembered, so a pack
+         *      pulled out mid-charge stays the battery-lost scenario's business
+         *      and the charger can still bring it back.
+ */
+        bool bool__highHalfOk;
+        bool bool__lowHalfOk;
+        bool__highHalfOk =
+            (((CHG_INSTALLED_CHANNEL_MASK & (1u << 0u)) == 0u) ||
+             (measurement_snapshot_t__snap->v_bat_high_mv >=
+              FAULT_ALARM_T__G__Alarm.uint32_t__backMv));
+        bool__lowHalfOk =
+            (((CHG_INSTALLED_CHANNEL_MASK & (1u << 1u)) == 0u) ||
+             (measurement_snapshot_t__snap->v_bat_low_mv >=
+              FAULT_ALARM_T__G__Alarm.uint32_t__backMv));
+        if ((bool__highHalfOk != false) && (bool__lowHalfOk != false))
+        {
+            BOOL__G__BootBatterySeen = true;
+        }
+    }
     if (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_READY)
     {
         /*
  * [EN] Done for this power session: the gate exists to get the board safely
          *      started, not to supervise the pack afterwards. Leaving READY is
          *      the job of the battery cutoff, the changeover cut and the ladder.
+         *      The battery-present evidence above still accumulates, because it
+         *      is what releases the charger and it can arrive after the mains
+         *      already opened the gate.
  */
-        return;
-    }
-    if ((measurement_snapshot_t__snap == NULL) ||
-        (measurement_snapshot_t__snap->valid == false))
-    {
         return;
     }
     uint32_t__floorMv = func__Fault_BootMapFloorMv();
@@ -745,12 +788,28 @@ fault_boot_gate_t func__Fault_BootGate(void)
 /* ==================== Fault_BootChargerBlocked ==================== */
 bool func__Fault_BootChargerBlocked(void)
 {
-    /*
- * [EN] Blocked ONLY while still gathering evidence. Deliberately not blocked in
- *      DEEP_DISCHARGE: charging is the only way a deeply discharged pack can
- *      come back, so blocking it there would make the dark state permanent.
+    if (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_CHECKING)
+    {
+        /* [EN] Still gathering evidence: stage completely idle. */
+        return true;
+    }
+    if (BOOL__G__BootBatterySeen == false)
+    {
+        /*
+ * [EN] The lamps may already read READY because the MAINS is permitted, but a
+         *      permitted input is not evidence about the pack. Without a measured
+         *      battery the power stage must stay idle, or it pumps into an open
+         *      output and reads its own PWM back as the open-transistor
+         *      signature. This is the bench failure of 2026-11-21.
  */
-    return (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_CHECKING);
+        return true;
+    }
+    /*
+ * [EN] Deliberately NOT blocked in DEEP_DISCHARGE once a pack has been seen:
+ *      charging is the only way a deeply discharged pack can come back, so
+ *      blocking it there would make the dark state permanent.
+ */
+    return false;
 }
 void func__Fault_Evaluate(const measurement_snapshot_t *measurement_snapshot_t__snap)
 {

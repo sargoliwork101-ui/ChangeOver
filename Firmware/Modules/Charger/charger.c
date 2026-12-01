@@ -3512,6 +3512,21 @@ void func__Charger_EvaluateTechnicalFault(
     {
         return;
     }
+#if MODULE_FAULT
+    /*
+ * [EN] No verdict about the power stage before the boot readiness gate has let
+     *      it run. While the charger is held the relay is open and the applied
+     *      PWM is zero - which is already half of the short/burned signature -
+     *      so one comparator trip at power-up could latch the whole session with
+     *      a stage that never even started. There is nothing to protect here:
+     *      the stage is idle by construction. Detection below is unchanged the
+     *      moment the gate releases, so this weakens no protection.
+ */
+    if (func__Fault_BootChargerBlocked() != false)
+    {
+        return;
+    }
+#endif
     if (measurement_snapshot_t__snap == NULL ||
         measurement_snapshot_t__snap->valid == false)
     {

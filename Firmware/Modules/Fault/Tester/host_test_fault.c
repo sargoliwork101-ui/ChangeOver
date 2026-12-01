@@ -637,6 +637,51 @@ int main(void)
     func__RunMs(10u);
     CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
     UINT32_T__G__FakeUiMapFloorMv = 21000u;
+    /* 9k. THE BENCH CASE (report 2026-11-21, after the first gate landed): the
+           mains is plugged in and no battery is connected yet. A permitted input
+           ends the readiness wait for the LAMPS, but it says nothing about the
+           pack, so the charger must stay completely idle. Otherwise it pumps into
+           an open output, the half-voltage sense reads that same PWM back as a
+           valid voltage with exactly zero charge current - which IS the
+           open-transistor signature - and the session locks into the three-LED
+           face before anybody has touched the battery. */
+    func__Reset(0u);
+    UINT32_T__G__FakeUiMapFloorMv = 21000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 24000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 0u;
+    func__RunMs(1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    /* And it stays blocked: no ceiling, no fast failure, no verdict of any kind. */
+    func__RunMs(60000u);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    /* 9l. Half-seated pack - one lead makes contact before the other, which is
+           how the board was lost on the bench. One half is not evidence either. */
+    func__Reset(0u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 24000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 12500u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 12500u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 0u;
+    func__RunMs(1000u);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    /* 9m. Both installed halves at or above the panel's own battery-back
+           threshold (id 30, default 7 V), measured while the stage is still idle
+           so the numbers are the pack's and not our own PWM: that IS evidence,
+           and a properly connected pack must never be kept waiting. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 12500u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 25000u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    /* 9n. The evidence is remembered for the session. A pack pulled out
+           mid-charge belongs to the battery-lost scenario (tested and locked
+           elsewhere), not to a boot gate that would stop the charger from ever
+           bringing it back. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 0u;
+    func__RunMs(1000u);
+    CHECK(func__Fault_BootChargerBlocked() == false);
     printf("checks: %d, fails: %d\n", INT32_T__G__Checks, INT32_T__G__Fails);
     return (INT32_T__G__Fails == 0) ? 0 : 1;
 }

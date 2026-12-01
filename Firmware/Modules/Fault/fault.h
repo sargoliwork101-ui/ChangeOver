@@ -133,11 +133,20 @@ typedef enum
  */
 fault_boot_gate_t func__Fault_BootGate(void);
 /**
- * @brief  [EN] TRUE while the charger must stay completely idle: the boot
- *              readiness gate has not found evidence yet. Deliberately FALSE in
- *              DEEP_DISCHARGE, because charging is the only way a deeply
- *              discharged pack can come back - blocking it there would make the
- *              dark state permanent.
+ * @brief  [EN] TRUE while the charger must stay completely idle. Two separate
+ *              reasons, and both must be answered before the stage may run:
+ *              (1) the readiness gate has not finished, and (2) no battery has
+ *              been MEASURED yet - every installed half at or above the panel's
+ *              battery-back threshold (id 30) in a snapshot taken while the
+ *              stage was idle. A permitted input alone opens the gate for the
+ *              lamps but is NOT evidence about the pack, so it does not release
+ *              the charger: pumping into an open output reads its own PWM back
+ *              as a valid half voltage with zero current, which is the
+ *              open-transistor signature (bench failure 2026-11-21).
+ *              Deliberately FALSE in DEEP_DISCHARGE once a pack has been seen,
+ *              because charging is the only way a deeply discharged pack can
+ *              come back - blocking it there would make the dark state
+ *              permanent.
  * @return bool true while the charger must not run /
  */
 bool func__Fault_BootChargerBlocked(void);

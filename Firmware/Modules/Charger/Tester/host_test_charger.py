@@ -4026,6 +4026,8 @@ void func__Fault_Clear(fault_mask_t m) { g_fault_mask = (fault_mask_t)(g_fault_m
 fault_mask_t func__Fault_Get(void) { return g_fault_mask; }
 bool func__Fault_IsBatteryAbsent(void) { return false; }
 bool func__Fault_IsChannelBatteryAbsent(uint8_t ch) { (void)ch; return false; }
+static bool g_boot_charger_blocked = false;
+bool func__Fault_BootChargerBlocked(void) { return g_boot_charger_blocked; }
 bool func__Fault_GetAlarmParam(uint8_t id, uint32_t *val)
 {
     if (id == FAULT_ALARM_PARAM_INPUT_MIN_MV) { *val = 21000u; return true; }
@@ -4259,6 +4261,8 @@ void func__Fault_Clear(fault_mask_t m) { g_fault_mask = (fault_mask_t)(g_fault_m
 fault_mask_t func__Fault_Get(void) { return g_fault_mask; }
 bool func__Fault_IsBatteryAbsent(void) { return false; }
 bool func__Fault_IsChannelBatteryAbsent(uint8_t ch) { (void)ch; return false; }
+static bool g_boot_charger_blocked = false;
+bool func__Fault_BootChargerBlocked(void) { return g_boot_charger_blocked; }
 bool func__Fault_GetAlarmParam(uint8_t id, uint32_t *val)
 {
     if (id == FAULT_ALARM_PARAM_INPUT_MIN_MV) { *val = 21000u; return true; }
@@ -4304,6 +4308,42 @@ int main(void)
     snap.v_bat12_mv = 12500u;
     snap.v_bat_low_mv = 12500u;
     snap.v_bat_high_mv = 12500u;
+    snap.i_ch1_ma = 200u;
+    snap.i_ch2_ma = 200u;
+
+    func__Charger_Init();
+
+    /* Boot readiness gate (user order 2026-11-21) - the bench case: mains is
+       present and no battery is connected yet. While Fault holds the stage, the
+       charger must apply no PWM at all and must not reach any technical verdict,
+       so the open-transistor signature (PWM above 20 %, a valid-looking half
+       voltage that is only our own PWM read back, exactly zero charge current)
+       cannot be built in the first place. 400 passes = 4 s, well past the 300 ms
+       the signature needs and past the 15 s start settle. */
+    /* The half voltages of this harness (12.5 V each) stay as they are on
+       purpose: that is what the bench measured with NO pack connected, because
+       the sense wires read the charger's own PWM coming back. A valid-looking
+       half voltage plus exactly zero current IS the open-transistor signature,
+       so this is the only compiled harness whose world reproduces the failure,
+       and the stage must be held before it can build one. */
+    snap.i_ch1_ma = 0u;
+    snap.i_ch2_ma = 0u;
+    g_boot_charger_blocked = true;
+    func__Charger_Init();
+    func__Charger_Evaluate(&snap, APP_STATE_INPUT);
+    g_tick += 16000u;
+    for (int step = 0; step < 400; step++) {
+        g_tick += 10u;
+        func__Charger_Evaluate(&snap, APP_STATE_INPUT);
+        func__Charger_EvaluateTechnicalFault(&snap);
+        assert(g_pwm_duty[0] == 0u);
+        assert(g_pwm_duty[1] == 0u);
+        assert(func__Charger_GetAppliedDutyPermille(0u) == 0u);
+        assert((g_fault_mask & FAULT_CHARGER_TECHNICAL) == 0u);
+    }
+    /* Battery measured present => Fault releases the gate and the stage starts
+       normally: the gate delays the charger, it never disables it. */
+    g_boot_charger_blocked = false;
     snap.i_ch1_ma = 200u;
     snap.i_ch2_ma = 200u;
 
@@ -4587,6 +4627,26 @@ def test_boot_readiness_gate_v128():
           "Fault must not reach into Ui for the map floor: Ui already calls Fault, so a Fault -> Ui include closes a dependency loop. The floor arrives through the registered provider")
     check("func__TaskControl_BootMapFloorMv" in task_c,
           "the adapter that reads id 74 must live in the RTOS wiring layer, which already includes both modules")
+    # Bench report 2026-11-21, second round: mains first, no battery yet. A
+    # permitted input opens the gate for the LAMPS but says nothing about the
+    # pack, so the stage must stay idle until a battery has been measured.
+    check("BOOL__G__BootBatterySeen" in fault_c and "uint32_t__backMv" in fault_c and
+          "CHG_INSTALLED_CHANNEL_MASK" in fault_c,
+          "the charger release must need battery evidence: every installed half at or above the panel's battery-back threshold (id 30), measured while the stage is idle")
+    blocked_body2 = fault_c.split("bool func__Fault_BootChargerBlocked(void)", 1)[1].split("\n}", 1)[0]
+    check("BOOL__G__BootBatterySeen" in blocked_body2,
+          "a permitted input alone must NOT release the charger: pumping into an open output reads its own PWM back as a valid half voltage with zero current, which is the open-transistor signature")
+    evidence_pos = fault_c.find("if (BOOL__G__BootBatterySeen == false)")
+    ready_return_pos = fault_c.find("if (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_READY)", evidence_pos - 4000)
+    check(0 < evidence_pos, "the battery-present evidence must accumulate in the boot gate update")
+    check(evidence_pos < fault_c.find("if ((BOOL__G__InputPermitted != false) ||"),
+          "the evidence must be gathered before the gate decides READY, so a pack that arrives after the mains is still seen")
+    # No technical verdict while the stage has never been allowed to run.
+    tech_body = charger_c.split("void func__Charger_EvaluateTechnicalFault", 1)[1].split("bool func__Charger_IsAnyChannelActive", 1)[0]
+    check("func__Fault_BootChargerBlocked()" in tech_body,
+          "technical-fault detection must stay quiet while the boot gate holds the stage: relay open plus zero PWM is half of the short signature, so one power-up comparator trip could latch the session")
+    check(tech_body.find("func__Fault_BootChargerBlocked()") < tech_body.find("#if MODULE_JITTER"),
+          "the boot gate must be consulted before any signature is examined")
     check(re.search(r"#define FAULT_BOOT_DEEP_HOLD_MS\s+1800000u", fault_h),
           "deep-discharge hold must stay 30 min before the board goes dark")
     # Charging must NOT be blocked in the dark state: charging is the way back.
