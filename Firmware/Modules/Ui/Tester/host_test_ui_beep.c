@@ -91,6 +91,8 @@ static uint32_t UINT32_T__G__BuzzerRunMs = 0u;
 static uint32_t UINT32_T__G__BuzzerLongestRunMs = 0u;
 static uint32_t UINT32_T__G__BuzzerFallingEdges = 0u;
 static bool BOOL__G__GreenLevel = false;
+static bool BOOL__G__RedLevel = false;
+static bool BOOL__G__YellowLevel = false;
 static void func__Test_BuzzerRecord(bool bool__level)
 {
     uint32_t uint32_t__segmentMs = UINT32_T__G__NowMs - UINT32_T__G__BuzzerLastChangeMs;
@@ -125,9 +127,17 @@ void func__BspGpio_Write(bsp_gpio_id_t bsp_gpio_id_t__id, bool bool__asserted)
     {
         BOOL__G__GreenLevel = bool__asserted;
     }
+    else if (bsp_gpio_id_t__id == BSP_GPIO_LED_RED)
+    {
+        BOOL__G__RedLevel = bool__asserted;
+    }
+    else if (bsp_gpio_id_t__id == BSP_GPIO_LED_YELLOW)
+    {
+        BOOL__G__YellowLevel = bool__asserted;
+    }
     else
     {
-        /* [EN] Red, yellow and the power-path pins are not part of this test. */
+        /* [EN] The power-path pins are not part of this test. */
     }
 }
 void func__BspGpio_Init(void)
@@ -159,6 +169,15 @@ bool func__Fault_GetInputPermission(bool *bool__snapshotValid,
     *bool__snapshotValid = true;
     *bool__permitted = false;
     return true;
+}
+/*
+ * [EN] Boot readiness verdict the UI must draw. READY is the default so every
+ *      scenario test above keeps measuring the scenario it was written for.
+ */
+static fault_boot_gate_t FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_READY;
+fault_boot_gate_t func__Fault_BootGate(void)
+{
+    return FAULT_BOOT_GATE_T__G__TestGate;
 }
 #endif
 #if MODULE_CHARGER
@@ -272,8 +291,11 @@ static void func__Test_MeasureReset(void)
     UINT32_T__G__BuzzerLongestRunMs = 0u;
     UINT32_T__G__BuzzerFallingEdges = 0u;
     BOOL__G__GreenLevel = false;
+    BOOL__G__RedLevel = false;
+    BOOL__G__YellowLevel = false;
 #if MODULE_FAULT
     FAULT_MASK_T__G__TestFaults = FAULT_NONE;
+    FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_READY;
 #endif
     func__Test_SnapshotReset();
     func__Ui_Init();
@@ -296,6 +318,19 @@ static void func__Test_RunTicks(uint32_t uint32_t__ticks,
         func__Ui_Tick(&MEASUREMENT_SNAPSHOT_T__G__Snap);
         UINT32_T__G__NowMs += UI_TICK_MS;
     }
+}
+/**
+ * @brief  [EN] Move the fake clock to one exact millisecond and run a single UI
+ *              tick there, so a lamp pattern anchored on the absolute clock can
+ *              be sampled at a chosen phase. The clock only ever moves forward.
+ */
+static void func__Test_TickAt(uint32_t uint32_t__nowMs,
+                              uint32_t uint32_t__batteryMv)
+{
+    func__Test_BuzzerClose();
+    UINT32_T__G__NowMs = uint32_t__nowMs;
+    func__Test_BatteryOnly(true, uint32_t__batteryMv);
+    func__Ui_Tick(&MEASUREMENT_SNAPSHOT_T__G__Snap);
 }
 /* ==================== Battery voltage fixtures ==================== */
 /*
@@ -542,6 +577,143 @@ int main(void)
         CHECK(UINT32_T__G__BuzzerFallingEdges >= 4u);
         CHECK(func__Ui_SetAlarmParam(UI_ALARM_PARAM_PCT_VMAX_MV, UI_BAT_V_MAX_MV,
                                      &uint32_t__appliedMv) == true);
+    }
+    /* 9) Boot readiness, CHECKING face (user order 2026-12-01): while the gate
+          is still gathering evidence the panel must stay silent. This is the
+          very pack and the very minute test 1 measures a 10 s announcement on,
+          so silence here can only come from the gate holding the scenario
+          back - the one-shot tone is not spent by anything else. */
+    {
+        func__Test_MeasureReset();
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_CHECKING;
+        func__Test_RunTicks(6000u, true, TEST_MV_CRITICAL);
+        func__Test_BuzzerClose();
+        printf("checking face, one continuous minute: high %u ms, edges %u\n",
+               (unsigned int)UINT32_T__G__BuzzerHighMs,
+               (unsigned int)UINT32_T__G__BuzzerFallingEdges);
+        CHECK(UINT32_T__G__BuzzerHighMs == 0u);
+        CHECK(UINT32_T__G__BuzzerFallingEdges == 0u);
+    }
+    /* 9b) The lamp walk itself (user order 2026-12-01, second message: the walk
+           runs BACK TO BACK for the whole wait, with no dark gap - the operator
+           must see a board that is working, not a board that looks switched
+           off): RED -> YELLOW -> GREEN, 500 ms each, and the next walk starts
+           the moment the green lamp ends. Sampled at exact phases of the
+           absolute clock, which is what makes it non-blocking: no pass waits
+           for a lamp. */
+    {
+        uint32_t uint32_t__ms;
+        uint32_t uint32_t__darkSamples = 0u;
+        func__Test_MeasureReset();
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_CHECKING;
+        func__Test_TickAt(0u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__RedLevel == true);
+        CHECK(BOOL__G__YellowLevel == false);
+        CHECK(BOOL__G__GreenLevel == false);
+        func__Test_TickAt(490u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__RedLevel == true);
+        func__Test_TickAt(500u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__RedLevel == false);
+        CHECK(BOOL__G__YellowLevel == true);
+        CHECK(BOOL__G__GreenLevel == false);
+        func__Test_TickAt(990u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__YellowLevel == true);
+        func__Test_TickAt(1000u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__RedLevel == false);
+        CHECK(BOOL__G__YellowLevel == false);
+        CHECK(BOOL__G__GreenLevel == true);
+        func__Test_TickAt(1490u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__GreenLevel == true);
+        /* The very next tick starts the walk again: no dark gap between rounds. */
+        func__Test_TickAt(1500u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__RedLevel == true);
+        CHECK(BOOL__G__YellowLevel == false);
+        CHECK(BOOL__G__GreenLevel == false);
+        func__Test_TickAt(2000u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__YellowLevel == true);
+        /* The whole first minute, sampled every task tick: exactly one lamp is
+           on at every sample, so the wait is visibly a blink and never a dark
+           panel. This is the check the once-per-minute walk failed. */
+        func__Test_MeasureReset();
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_CHECKING;
+        for (uint32_t__ms = 0u;
+             uint32_t__ms < FAULT_BOOT_MIN_CHECK_MS;
+             uint32_t__ms += UI_TICK_MS)
+        {
+            func__Test_TickAt(uint32_t__ms, TEST_MV_CRITICAL);
+            if ((BOOL__G__RedLevel == false) &&
+                (BOOL__G__YellowLevel == false) &&
+                (BOOL__G__GreenLevel == false))
+            {
+                uint32_t__darkSamples++;
+            }
+        }
+        printf("checking face, the whole first minute: dark samples %u of %u\n",
+               (unsigned int)uint32_t__darkSamples,
+               (unsigned int)(FAULT_BOOT_MIN_CHECK_MS / UI_TICK_MS));
+        CHECK(uint32_t__darkSamples == 0u);
+        func__Test_BuzzerClose();
+        CHECK(UINT32_T__G__BuzzerHighMs == 0u);
+    }
+    /* 10) Boot readiness, DEEP_DISCHARGE face: the pack stayed a volt under the
+          map floor for the whole hold, so the board is dark and silent - no
+          scenario, no beep - and it stays that way for a full minute even
+          though the same voltage would otherwise announce itself. */
+    {
+        func__Test_MeasureReset();
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_DEEP_DISCHARGE;
+        func__Test_TickAt(0u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__RedLevel == false);
+        CHECK(BOOL__G__YellowLevel == false);
+        CHECK(BOOL__G__GreenLevel == false);
+        func__Test_TickAt(2500u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__RedLevel == false);
+        CHECK(BOOL__G__YellowLevel == false);
+        CHECK(BOOL__G__GreenLevel == false);
+        func__Test_MeasureOnlyReset();
+        func__Test_RunTicks(6000u, true, TEST_MV_CRITICAL);
+        func__Test_BuzzerClose();
+        printf("deep discharge face: high %u ms of 60000 ms, edges %u\n",
+               (unsigned int)UINT32_T__G__BuzzerHighMs,
+               (unsigned int)UINT32_T__G__BuzzerFallingEdges);
+        CHECK(UINT32_T__G__BuzzerHighMs == 0u);
+        CHECK(BOOL__G__GreenLevel == false);
+    }
+    /* 11) Boot readiness, the READY edge: ONE beep of UI_BOOT_BEEP_MS at the
+          moment the gate closes, and nothing more. A minute of steady READY
+          must not repeat it; leaving READY and coming back is a new edge and
+          announces again. */
+    {
+        func__Test_MeasureReset();
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_READY;
+        func__Test_RunTicks(40u, true, TEST_MV_RECOVERED);
+        func__Test_BuzzerClose();
+        printf("ready edge: high %u ms, longest run %u ms, edges %u\n",
+               (unsigned int)UINT32_T__G__BuzzerHighMs,
+               (unsigned int)UINT32_T__G__BuzzerLongestRunMs,
+               (unsigned int)UINT32_T__G__BuzzerFallingEdges);
+        CHECK((UINT32_T__G__BuzzerHighMs + TEST_BOUND_ALLOW_MS) >= UI_BOOT_BEEP_MS);
+        CHECK(UINT32_T__G__BuzzerHighMs <= (UI_BOOT_BEEP_MS + TEST_BOUND_ALLOW_MS));
+        CHECK(UINT32_T__G__BuzzerLongestRunMs <= (UI_BOOT_BEEP_MS + TEST_BOUND_ALLOW_MS));
+        CHECK(UINT32_T__G__BuzzerFallingEdges == 1u);
+        func__Test_MeasureOnlyReset();
+        func__Test_RunTicks(6000u, true, TEST_MV_RECOVERED);
+        func__Test_BuzzerClose();
+        printf("steady ready: high %u ms of 60000 ms\n",
+               (unsigned int)UINT32_T__G__BuzzerHighMs);
+        CHECK(UINT32_T__G__BuzzerHighMs == 0u);
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_CHECKING;
+        func__Test_RunTicks(10u, true, TEST_MV_RECOVERED);
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_READY;
+        func__Test_MeasureOnlyReset();
+        func__Test_RunTicks(40u, true, TEST_MV_RECOVERED);
+        func__Test_BuzzerClose();
+        printf("second ready edge: high %u ms, edges %u\n",
+               (unsigned int)UINT32_T__G__BuzzerHighMs,
+               (unsigned int)UINT32_T__G__BuzzerFallingEdges);
+        CHECK((UINT32_T__G__BuzzerHighMs + TEST_BOUND_ALLOW_MS) >= UI_BOOT_BEEP_MS);
+        CHECK(UINT32_T__G__BuzzerHighMs <= (UI_BOOT_BEEP_MS + TEST_BOUND_ALLOW_MS));
+        CHECK(UINT32_T__G__BuzzerFallingEdges == 1u);
     }
     printf("checks: %u, failures: %u\n",
            (unsigned int)UINT32_T__G__Checks,

@@ -77,6 +77,13 @@ static volatile bool BOOL__G__InputPermitted     = false;
 static volatile fault_boot_gate_t FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_CHECKING;
 static uint32_t UINT32_T__G__BootDeepSinceTick = 0u;
 /*
+ * [EN] The tick of this power-up, taken in Fault_Init(). It anchors the shortest
+ *      wait the first start-up owes (FAULT_BOOT_MIN_CHECK_MS, user order
+ *      2026-12-01) and it is never re-seeded afterwards, so the minute is paid
+ *      once per power session and not again on the way back from the dark state.
+ */
+static uint32_t UINT32_T__G__BootStartTick = 0u;
+/*
  * [EN] Battery-present evidence for the boot gate, latched for the power
  *      session once seen. Deliberately separate from the gate verdict: a
  *      permitted input is evidence about the MAINS and says nothing about the
@@ -572,6 +579,7 @@ void func__Fault_Init(void)
     FAULT_BOOT_GATE_T__G__BootGate   = FAULT_BOOT_CHECKING;
     UINT32_T__G__BootDeepSinceTick   = 0u;
     BOOL__G__BootBatterySeen         = false;
+    UINT32_T__G__BootStartTick       = osKernelGetTickCount();
 }
 /**
  * @brief  [EN] Latch bits (OR).
@@ -658,6 +666,27 @@ static uint32_t func__Fault_BootMapFloorMv(void)
     /* [EN] Not wired, or the panel has no value yet: compiled mirror. */
     return (uint32_t)FAULT_BOOT_MAP_FLOOR_FALLBACK_MV;
 }
+/* ==================== Fault_BootMinCheckDone (internal) ==================== */
+/**
+ * @brief  [EN] TRUE once this power session has been running for at least
+ *              FAULT_BOOT_MIN_CHECK_MS. Same wrap-safe tick arithmetic and same
+ *              zero-tick-frequency rule as the debounce helper below: if the tick
+ *              frequency converts the wait to zero ticks the answer stays FALSE,
+ *              i.e. the board keeps waiting rather than starting on a clock it
+ *              cannot measure.
+ * @param  uint32_t__nowTick Current kernel tick /
+ * @return bool TRUE when the shortest first-start-up wait has run /
+ */
+static bool func__Fault_BootMinCheckDone(uint32_t uint32_t__nowTick)
+{
+    uint32_t uint32_t__minTicks;
+    uint32_t__minTicks = func__Rtos_MillisecondsToTicks((uint32_t)FAULT_BOOT_MIN_CHECK_MS);
+    if (uint32_t__minTicks == 0u)
+    {
+        return false;
+    }
+    return ((uint32_t)(uint32_t__nowTick - UINT32_T__G__BootStartTick) >= uint32_t__minTicks);
+}
 /* ==================== Fault_UpdateBootGate (internal) ==================== */
 /**
  * @brief  [EN] Advance the boot readiness gate by one pass. Called right after
@@ -731,10 +760,21 @@ static void func__Fault_UpdateBootGate(const measurement_snapshot_t *measurement
         /*
  * [EN] Either evidence ends the wait: a permitted input (the shared Schmitt, so
          *      a bouncing pin does not count) or a pack that reads at or above
-         *      its own 0 % floor.
+         *      its own 0 % floor. The evidence is what opens the gate, but the
+         *      first power-up also owes FAULT_BOOT_MIN_CHECK_MS of lamp walk
+         *      before the board starts working (user order 2026-12-01), so the
+         *      verdict waits for that minute while the evidence keeps being
+         *      re-read on every pass: nothing is stored, nothing is debounced
+         *      twice, and the gate opens on the first pass at or after it. The
+         *      deep-discharge accumulator is cleared either way, because a
+         *      permitted input or a pack at its floor is by definition not a pack
+         *      one volt under the floor.
  */
-        FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_READY;
         UINT32_T__G__BootDeepSinceTick = 0u;
+        if (func__Fault_BootMinCheckDone(uint32_t__nowTick) != false)
+        {
+            FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_READY;
+        }
         return;
     }
     if (uint32_t__batteryMv < uint32_t__deepMv)

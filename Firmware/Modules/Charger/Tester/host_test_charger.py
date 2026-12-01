@@ -4749,7 +4749,7 @@ def test_boot_readiness_gate_v128():
     check("#ifdef" not in gate_body and "#ifndef" not in gate_body,
           "the boot gate must not be switchable off by a test-only ifdef")
     # Charger must not own any timing or voltage of the rule itself.
-    check("FAULT_BOOT_DEEP_HOLD_MS" not in charger_c and "FAULT_BOOT_CHECK_CYCLE_MS" not in charger_c,
+    check("FAULT_BOOT_DEEP_HOLD_MS" not in charger_c and "FAULT_BOOT_MIN_CHECK_MS" not in charger_c,
           "the boot rule lives in Fault; the charger only reads the verdict")
 
 def main():

@@ -100,8 +100,21 @@
  */
 #define FAULT_BOOT_READY_MARGIN_MV        0u  /* [EN] ready threshold = id 74 + margin */
 #define FAULT_BOOT_DEEP_MARGIN_MV      1000u  /* [EN] deep threshold  = id 74 - this */
-#define FAULT_BOOT_CHECK_CYCLE_MS     60000u  /* [EN] one lamp-check round, ms */
 #define FAULT_BOOT_DEEP_HOLD_MS     1800000u  /* [EN] 30 min under the deep threshold */
+/*
+ * [EN] The first power-up waits at least this long (user order 2026-12-01: "for
+ *      the first time the board is switched on it must stay in the waiting,
+ *      blinking state for at least 60 seconds, and only then start working").
+ *      It is a FLOOR on the wait and never a timeout: evidence still decides
+ *      when the gate opens, so a board with no pack and no mains keeps walking
+ *      its lamps for as long as it takes. Measured from Fault_Init(), i.e. from
+ *      the power-up, and only there - a pack that comes back from the dark state
+ *      is not made to wait a second minute. Deliberately the same length as one
+ *      lamp cycle, so the operator always sees the walk complete once before the
+ *      end-of-check beep. Compile-time for the same panel-id cap as the two
+ *      times above.
+ */
+#define FAULT_BOOT_MIN_CHECK_MS       60000u  /* [EN] shortest wait after power-up, ms */
 /*
  * [EN] Fallback for the map floor when the UI module is not built: the same
  *      boot default the UI uses for id 74.

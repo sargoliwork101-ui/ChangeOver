@@ -489,7 +489,9 @@ int main(void)
     func__RunMs(100u);
     CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = FAULT_BOOT_MAP_FLOOR_FALLBACK_MV;
-    func__RunMs(100u);
+    /* [EN] The first-start-up minute (user order 2026-12-01) is part of every
+            wait now, so the fallback floor is proved at the end of it. */
+    func__RunMs(FAULT_BOOT_MIN_CHECK_MS);
     CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
     /* From here the panel value is wired, as it is on the board. */
     func__Fault_SetBootMapFloorProvider(func__Test_BootMapFloorMv);
@@ -502,9 +504,9 @@ int main(void)
     func__RunMs(1000u);
     CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
     CHECK(func__Fault_BootChargerBlocked() == true);
-    /* A whole check cycle changes nothing: the window repeats, it does not give
+    /* A whole further minute changes nothing: the wait repeats, it does not give
        up and it does not declare ready on its own. */
-    func__RunMs(FAULT_BOOT_CHECK_CYCLE_MS);
+    func__RunMs(FAULT_BOOT_MIN_CHECK_MS);
     CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
     CHECK(func__Fault_BootChargerBlocked() == true);
     /* 9b. One volt under the floor is NOT deep discharge. The deep threshold is
@@ -521,8 +523,12 @@ int main(void)
            it must free the charger: blocking it in the dark state would make
            that state permanent, and charging is the way back. */
     func__Reset(0u);
-    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 24000u;
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 15000u;
+    /* [EN] The first-start-up minute runs with no evidence at all, so what it is
+            followed by still measures the input and not the wait. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    func__RunMs(FAULT_BOOT_MIN_CHECK_MS);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 24000u;
     func__RunMs(10u);
     CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
     CHECK(func__Fault_BootChargerBlocked() == false);
@@ -531,6 +537,11 @@ int main(void)
            re-arm band (q33 + hysteresis), so neither counts. */
     func__Reset(0u);
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 15000u;
+    /* [EN] Minute first, evidence second: the band edges below must stay the
+            reason the gate opens, not the wait running out. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    func__RunMs(FAULT_BOOT_MIN_CHECK_MS);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 20999u;
     func__RunMs(1000u);
     CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
@@ -651,7 +662,9 @@ int main(void)
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 0u;
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 0u;
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 0u;
-    func__RunMs(1000u);
+    /* [EN] Past the first-start-up minute: the lamps are ready and the charger is
+            still completely idle, which is the whole point of this scenario. */
+    func__RunMs(FAULT_BOOT_MIN_CHECK_MS);
     CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
     CHECK(func__Fault_BootChargerBlocked() == true);
     /* And it stays blocked: no ceiling, no fast failure, no verdict of any kind. */
@@ -664,7 +677,9 @@ int main(void)
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 12500u;
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 12500u;
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 0u;
-    func__RunMs(1000u);
+    /* [EN] Past the first-start-up minute, so "blocked" here can only mean "no
+            battery evidence": the gate itself is already open on the mains. */
+    func__RunMs(FAULT_BOOT_MIN_CHECK_MS + 1000u);
     CHECK(func__Fault_BootChargerBlocked() == true);
     /* 9m. Both installed halves at or above the panel's own battery-back
            threshold (id 30, default 7 V), measured while the stage is still idle
@@ -682,6 +697,58 @@ int main(void)
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 0u;
     func__RunMs(1000u);
     CHECK(func__Fault_BootChargerBlocked() == false);
+    /* 9o. THE FIRST POWER-UP WAITS (user order 2026-12-01): even with a
+           permitted input AND a pack above the map floor on the very first pass,
+           the gate stays in the lamp walk for FAULT_BOOT_MIN_CHECK_MS and the
+           charger stays completely idle. The minute is up on the pass that
+           reaches it, with no extra debounce of its own. */
+    func__Reset(0u);
+    UINT32_T__G__FakeUiMapFloorMv = 21000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 24000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 25000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 12500u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 12500u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    func__RunMs(FAULT_BOOT_MIN_CHECK_MS - 20u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    /* 9p. The minute belongs to the power-up, not to every entry into CHECKING:
+           a pack that comes back from the dark state is not made to wait again,
+           and one that never had evidence is not let through when the minute
+           ends. Both halves matter: the wait is a floor, never a timeout. */
+    func__Reset(0u);
+    UINT32_T__G__FakeUiMapFloorMv = 21000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 20500u;
+    func__RunMs(FAULT_BOOT_MIN_CHECK_MS + 10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    /* Four more minutes of "nothing proved yet": still checking, still idle. */
+    func__RunMs(4u * FAULT_BOOT_MIN_CHECK_MS);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    /* The evidence, whenever it arrives, opens the gate on that same pass. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 21000u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    /* And a return from the dark state costs no second minute. */
+    func__Reset(0u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 19000u;
+    func__RunMs(FAULT_BOOT_DEEP_HOLD_MS + 10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_DEEP_DISCHARGE);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 20000u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 21000u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
     printf("checks: %d, fails: %d\n", INT32_T__G__Checks, INT32_T__G__Fails);
     return (INT32_T__G__Fails == 0) ? 0 : 1;
 }

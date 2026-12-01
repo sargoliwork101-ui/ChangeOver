@@ -1861,6 +1861,122 @@ void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv)
     func__yellow(false);
     func__Ui_UpdateBatteryRunGreenBlink(uint32_t__greenOnMs, uint32_t__greenOffMs);
 }
+#if MODULE_FAULT
+/* ==================== Boot readiness: last verdict ==================== */
+/**
+ * @brief  [EN] The verdict the previous Ui pass drew. It starts at CHECKING so a
+ *         board whose pack is healthy on the very first pass still announces
+ *         the move to READY once; the Fault module publishes CHECKING from its
+ *         own init, so this is the same starting face the gate has.
+ */
+static fault_boot_gate_t FAULT_BOOT_GATE_T__G__UiBootGatePrev = FAULT_BOOT_CHECKING;
+/* ==================== Boot readiness: end-of-check beep ==================== */
+/**
+ * @brief  [EN] TRUE only while the one-shot "we are ready" beep is sounding, and
+ *         the tick it started at. Armed on the move to READY, disarmed by its
+ *         own elapsed time, so no scenario can repeat it and no tick waits for
+ *         it (user order 2026-12-01: one beep of 150 ms on the edge only).
+ */
+static bool BOOL__G__UiBootReadyBeepArmed = false;
+static uint32_t UINT32_T__G__UiBootReadyBeepStartTick = 0u;
+/* ==================== Ui_BootReadiness_Tick ==================== */
+/**
+ * @brief  [EN] Draw the boot readiness verdict published by the Fault module and
+ *         report whether that verdict owns the panel on this pass. Three faces,
+ *         all of them non-blocking: CHECKING walks RED -> YELLOW -> GREEN,
+ *         UI_BOOT_CHECK_STEP_MS each, and starts the next walk the moment the
+ *         green lamp ends, so the panel blinks for the whole wait with no dark
+ *         gap (user order 2026-12-01) while the buzzer stays silent - a board
+ *         that has not decided yet has nothing to announce. The phase comes from
+ *         the absolute clock, so no pass ever waits for a lamp; DEEP_DISCHARGE is dark and silent, with every scenario phase
+ *         reset so the pack that comes back starts clean; READY hands the panel
+ *         back to the scenarios, except for the one pass-window in which the
+ *         end-of-check beep sounds. The verdict is read, never recomputed: the
+ *         UI owns no threshold and no timer of the gate.
+ * @return bool TRUE while the gate owns the panel and the caller must stop /
+ */
+static bool func__Ui_BootReadiness_Tick(void)
+{
+    fault_boot_gate_t fault_boot_gate_t__gate;
+    uint32_t uint32_t__phaseMs;
+    uint32_t uint32_t__elapsedMs;
+    uint32_t uint32_t__yellowStartMs;
+    uint32_t uint32_t__greenStartMs;
+    bool bool__redOn;
+    bool bool__yellowOn;
+    bool bool__greenOn;
+    fault_boot_gate_t__gate = func__Fault_BootGate();
+    if (fault_boot_gate_t__gate == FAULT_BOOT_CHECKING)
+    {
+        BOOL__G__UiBootReadyBeepArmed = false;
+        FAULT_BOOT_GATE_T__G__UiBootGatePrev = fault_boot_gate_t__gate;
+        func__Ui_ResetForeignScenarioState();
+        /*
+ * [EN] all_off() is the sanctioned silence: it takes the buzzer pin low, and
+ *      the walk below redraws the three lamps on this same pass, so the
+ *      checking face owns no direct buzzer call of its own.
+ */
+        func__all_off();
+        uint32_t__phaseMs =
+            func__Rtos_TicksToMilliseconds(osKernelGetTickCount()) %
+            UI_BOOT_CHECK_WALK_MS;
+        uint32_t__yellowStartMs = UI_BOOT_CHECK_STEP_MS;
+        uint32_t__greenStartMs = UI_BOOT_CHECK_STEP_MS * 2u;
+        bool__redOn = (uint32_t__phaseMs < uint32_t__yellowStartMs);
+        bool__yellowOn = ((uint32_t__phaseMs >= uint32_t__yellowStartMs) &&
+                          (uint32_t__phaseMs < uint32_t__greenStartMs));
+        bool__greenOn = ((uint32_t__phaseMs >= uint32_t__greenStartMs) &&
+                         (uint32_t__phaseMs < (uint32_t__greenStartMs +
+                                               UI_BOOT_CHECK_STEP_MS)));
+        func__red(bool__redOn);
+        func__yellow(bool__yellowOn);
+        func__green(bool__greenOn);
+        return true;
+    }
+    if (fault_boot_gate_t__gate == FAULT_BOOT_DEEP_DISCHARGE)
+    {
+        BOOL__G__UiBootReadyBeepArmed = false;
+        FAULT_BOOT_GATE_T__G__UiBootGatePrev = fault_boot_gate_t__gate;
+        func__all_off();
+        func__Ui_ResetForeignScenarioState();
+        return true;
+    }
+    if (FAULT_BOOT_GATE_T__G__UiBootGatePrev != FAULT_BOOT_READY)
+    {
+        BOOL__G__UiBootReadyBeepArmed = true;
+        UINT32_T__G__UiBootReadyBeepStartTick = osKernelGetTickCount();
+    }
+    FAULT_BOOT_GATE_T__G__UiBootGatePrev = FAULT_BOOT_READY;
+    if (BOOL__G__UiBootReadyBeepArmed == false)
+    {
+        return false;
+    }
+    uint32_t__elapsedMs =
+        func__Rtos_TicksToMilliseconds(osKernelGetTickCount() -
+                                       UINT32_T__G__UiBootReadyBeepStartTick);
+    if (uint32_t__elapsedMs >= UI_BOOT_BEEP_MS)
+    {
+        /*
+ * [EN] The beep is over: all_off() takes the pin low through the sanctioned
+ *      helper - without it the adopted 1000 ms pattern would keep its own
+ *      phase and sound a second pulse - and the scenarios redraw the panel on
+ *      this same pass, so the ready face is never one beep late.
+ */
+        BOOL__G__UiBootReadyBeepArmed = false;
+        func__all_off();
+        return false;
+    }
+    func__red(false);
+    func__yellow(false);
+    func__green(false);
+    func__Ui_Buzzer_SetDutyWindowMs(UI_BOOT_BEEP_MS);
+    (void)func__Ui_Buzzer_Tick(UI_BOOT_READY_BEEP_PERIOD_MS,
+                               (uint8_t)UI_BOOT_READY_BEEP_DUTY_PERCENT,
+                               1u,
+                               0u);
+    return true;
+}
+#endif
 /* ==================== Ui Tick / UI ==================== */
 /**
  * @brief  [EN] Ui main tick - decides which scenario from the real Measurement snapshot.
@@ -1936,6 +2052,19 @@ void func__Ui_Tick(const measurement_snapshot_t *measurement_snapshot_t__snap)
         (func__Ui_ScenarioAlarmOn(7u) != false))
     {
         func__Ui_ScenarioTechnicalFault_Tick();
+        return;
+    }
+#endif
+#if MODULE_FAULT
+    /*
+ * [EN] Boot readiness (user order 2026-12-01): drawn after the technical fault
+ * face and before every operating face, because a board that has not finished
+ * checking has no scenario to announce yet. The verdict, both thresholds and
+ * the repeat period belong to the Fault module; the UI only draws what it is
+ * told and owns no gate timer of its own.
+ */
+    if (func__Ui_BootReadiness_Tick() != false)
+    {
         return;
     }
 #endif
@@ -2142,6 +2271,15 @@ void func__Ui_Init(void)
     BOOL__G__UiInputPresent = false;
     BOOL__G__UiInputOverVoltage = false;
     UINT32_T__G__UiInputOverVoltageStartTick = 0u;
+#if MODULE_FAULT
+    /*
+ * [EN] The readiness face restarts where the gate itself restarts: still
+ * checking, no end-of-check beep owed, so the first READY announces once.
+ */
+    FAULT_BOOT_GATE_T__G__UiBootGatePrev = FAULT_BOOT_CHECKING;
+    BOOL__G__UiBootReadyBeepArmed = false;
+    UINT32_T__G__UiBootReadyBeepStartTick = 0u;
+#endif
     func__Ui_ResetForeignScenarioState();
     func__Ui_ResetBatteryStablePercent();
     func__Ui_ResetChargingStablePercent();
