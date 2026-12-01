@@ -690,16 +690,15 @@ static uint32_t UINT32_T__G__UiBatteryCriticalBeepStartTick = 0;
 /**
  * @brief  [EN] The BatteryRun band the face and the buzzer are SERVING right now.
  *         Boot value is silence, because silence is the safe default and a worse
- *         band is always adopted on the very first tick.
+ *         band is always adopted on the very first tick. The ladder ratchets:
+ *         this only ever moves to a worse band on its own, and it comes back
+ *         down when the pack reads above the top edge (band SILENT) or when a
+ *         scenario change resets it. A quieter percent that still lands inside
+ *         the ladder is refused, because the firmware sheds its own Wi-Fi load
+ *         when the pack reads low and that shed load lifts the terminal voltage
+ *         for as long as it stays off.
  */
 static uint8_t UINT8_T__G__UiBatteryRunBandServed = UI_BATTERY_RUN_BAND_SILENT;
-/**
- * @brief  [EN] The quieter band that is waiting for its hold, plus the armed flag
- *         and the tick the wait started at.
- */
-static uint8_t UINT8_T__G__UiBatteryRunBandPending = UI_BATTERY_RUN_BAND_SILENT;
-static bool BOOL__G__UiBatteryRunBandPendingTimed = false;
-static uint32_t UINT32_T__G__UiBatteryRunBandPendingStartTick = 0;
 /* ==================== BatteryRun green blink state / BatteryRun ==================== */
 /**
  * @brief  [EN] Current green LED phase in the non-blocking BatteryRun blink.
@@ -781,20 +780,20 @@ static void func__Ui_ResetBatteryCriticalBeep(void)
     BOOL__G__UiBatteryCriticalBeepCompleted = false;
     UINT32_T__G__UiBatteryCriticalBeepStartTick = 0;
 }
-/* ==================== BatteryRun band hold reset / BatteryRun ==================== */
+/* ==================== BatteryRun band ratchet reset / BatteryRun ==================== */
 /**
- * @brief  [EN] Drop the served band back to silence and forget a pending hold.
- *         Called on a real scenario change only: silence is the safe default and
- *         a worse band is adopted on the first BatteryRun tick anyway. The two
- *         data-gap paths deliberately do NOT call this, so a missing measurement
- *         cannot re-arm an announcement that already ran.
+ * @brief  [EN] Release the ratchet: drop the served band back to silence.
+ *         Called on a real scenario change only (input back, charging started,
+ *         any other face), because that is a recovery EVENT rather than a
+ *         voltage reading - the load the firmware shed cannot fake it. Silence
+ *         is the safe default and a worse band is adopted on the first
+ *         BatteryRun tick anyway. The two data-gap paths deliberately do NOT
+ *         call this, so a missing measurement cannot re-arm an announcement
+ *         that already ran.
  */
 static void func__Ui_ResetBatteryRunBand(void)
 {
     UINT8_T__G__UiBatteryRunBandServed = UI_BATTERY_RUN_BAND_SILENT;
-    UINT8_T__G__UiBatteryRunBandPending = UI_BATTERY_RUN_BAND_SILENT;
-    BOOL__G__UiBatteryRunBandPendingTimed = false;
-    UINT32_T__G__UiBatteryRunBandPendingStartTick = 0;
 }
 /* ==================== BatteryRun green blink reset / BatteryRun ==================== */
 /**
@@ -1646,7 +1645,6 @@ void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv)
     uint32_t uint32_t__greenOnMs;
     uint32_t uint32_t__nowTick;
     uint32_t uint32_t__criticalElapsedMs;
-    uint32_t uint32_t__bandHoldMs;
     uint8_t uint8_t__bandRequested;
 #if MODULE_FAULT
     /*
@@ -1672,19 +1670,24 @@ void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv)
  */
     uint8_t__stablePercent = func__Ui_UpdateBatteryStablePercent(uint8_t__rawPercent);
     /*
- * [EN] Decision hysteresis (bench report 2026-11-20). The band edges are
- *      percentages of the runtime map, so their width in millivolts is whatever
- *      the panel made it: 80 mV per percent on the factory 21000..29000 map and
- *      only 40 mV per percent once the full ceiling is set to its 25000 mV
- *      clamp floor. An almost empty pack wobbles by more than that under its own
- *      load - the buzzer and the Wi-Fi module switching - and without a hold
- *      every wobble crossed an edge: the one-shot announcement was re-armed and
- *      the beep pattern re-anchored into its first pulse, which is how ONE
- *      bounded beep became an endless tone. The rule is the same asymmetric one
- *      the protection side uses: a WORSE band is adopted on this tick, a QUIETER
- *      band only after it has been seen continuously for
- *      UI_BATTERY_BAND_HOLD_MS. Critical 0% still means one 10 s beep and then
- *      LEDs off until the pack really recovers.
+ * [EN] Step 3: the decision ratchets (bench report 2026-11-20). The band edges
+ *      are percentages of the runtime map, so their width in millivolts is
+ *      whatever the panel made it: 80 mV per percent on the factory
+ *      21000..29000 map and only 40 mV per percent once the full ceiling is set
+ *      to its 25000 mV clamp floor. An almost empty pack wobbles by more than
+ *      that under its own load, and worse, the Wi-Fi module is switched off
+ *      BECAUSE the pack reads below its cutoff percent: shedding that load
+ *      lifts the terminal voltage and keeps it lifted for as long as the module
+ *      stays off, which is seconds to minutes. A time hold could not cover
+ *      that - it only delayed the flip - and once the band moved the one-shot
+ *      announcement was re-armed or the beep pattern re-anchored into its first
+ *      pulse, which is how ONE bounded beep became an endless tone. So the
+ *      rule is one-way instead of timed: a WORSE band is served on the tick it
+ *      is asked for, and a QUIETER band is refused unless the pack reads above
+ *      the whole ladder (band SILENT), which a load-shedding rebound of a few
+ *      hundred millivolts never reaches. The scenario reset is the other way
+ *      out, and that one is an event the shed load cannot fake. Critical 0%
+ *      still means one 10 s beep and then LEDs off until the pack recovers.
  */
     uint8_t__bandRequested = UI_BATTERY_RUN_BAND_SILENT;
     if (uint8_t__stablePercent < (uint8_t)UI_ALARM_T__G__Alarm.uint32_t__runBeepCritPct)
@@ -1711,26 +1714,35 @@ void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv)
     }
     if (uint8_t__bandRequested <= UINT8_T__G__UiBatteryRunBandServed)
     {
+        /*
+ * [EN] A worse pack, or the same band: serve it on this tick. Nothing that
+ *      makes the announcement louder or the face more urgent is ever delayed,
+ *      so the ratchet cannot weaken a warning.
+ */
         UINT8_T__G__UiBatteryRunBandServed = uint8_t__bandRequested;
-        BOOL__G__UiBatteryRunBandPendingTimed = false;
+    }
+    else if (uint8_t__bandRequested == (uint8_t)UI_BATTERY_RUN_BAND_SILENT)
+    {
+        /*
+ * [EN] Released. At or above the start band (id 50) no beep is wanted at all,
+ *      which means the pack itself reads healthy - swapped, rested or charged -
+ *      rather than merely lighter: shedding this firmware's own Wi-Fi load
+ *      lifts an almost empty pack by a few hundred millivolts, never by the
+ *      whole ladder. Following the pack back down here is also what re-arms the
+ *      one-shot critical announcement for the next real discharge.
+ */
+        UINT8_T__G__UiBatteryRunBandServed = (uint8_t)UI_BATTERY_RUN_BAND_SILENT;
     }
     else
     {
-        uint32_t__nowTick = osKernelGetTickCount();
-        if ((BOOL__G__UiBatteryRunBandPendingTimed == false) ||
-            (UINT8_T__G__UiBatteryRunBandPending != uint8_t__bandRequested))
-        {
-            BOOL__G__UiBatteryRunBandPendingTimed = true;
-            UINT8_T__G__UiBatteryRunBandPending = uint8_t__bandRequested;
-            UINT32_T__G__UiBatteryRunBandPendingStartTick = uint32_t__nowTick;
-        }
-        uint32_t__bandHoldMs = func__Rtos_TicksToMilliseconds(
-            uint32_t__nowTick - UINT32_T__G__UiBatteryRunBandPendingStartTick);
-        if (uint32_t__bandHoldMs >= UI_BATTERY_BAND_HOLD_MS)
-        {
-            UINT8_T__G__UiBatteryRunBandServed = uint8_t__bandRequested;
-            BOOL__G__UiBatteryRunBandPendingTimed = false;
-        }
+        /*
+ * [EN] A quieter band that still sits inside the ladder is refused, for however
+ *      long it keeps being requested. The only way to reach one is a rise of a
+ *      few hundred millivolts, and on a pack this empty that rise is caused by
+ *      the load this firmware just shed. Serving it would quiet the warning
+ *      because the warning worked, and the next time the load came back the
+ *      band would flip again - that is the loop the bench reported.
+ */
     }
     if (UINT8_T__G__UiBatteryRunBandServed == UI_BATTERY_RUN_BAND_CRITICAL)
     {

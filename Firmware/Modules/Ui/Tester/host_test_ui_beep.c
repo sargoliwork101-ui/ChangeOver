@@ -301,12 +301,16 @@ static void func__Test_RunTicks(uint32_t uint32_t__ticks,
 /*
  * [EN] The discharge map is UI_BAT_V_MIN_MV..UI_BAT_V_MAX_MV, so with the
  *      factory numbers one percent is exactly 80 mV: 21050 mV reads 0 %,
- *      21200 mV reads 2 %, 24000 mV reads 37 %. The bench pack sat around
+ *      21200 mV reads 2 %, 25000 mV reads 50 %. The bench pack sat around
  *      21.1 V, i.e. right on the 0 %/1 % edge.
+ *      RECOVERED must read ABOVE the whole ladder (the start band, id 50, is
+ *      40 % = 24200 mV on this map): a rebound that still lands inside a beep
+ *      band is a load that was shed, not a pack that recovered, and the ladder
+ *      deliberately refuses to move back down for it.
  */
 #define TEST_MV_CRITICAL   21050u
 #define TEST_MV_ABOVE_EXIT 21200u
-#define TEST_MV_RECOVERED  24000u
+#define TEST_MV_RECOVERED  25000u
 /*
  * [EN] The announcement of the critical band: ids 56/57/58 give a 10 s period
  *      with one 10 s beep, i.e. a 100 % duty window, and id 61 makes it a
@@ -378,6 +382,8 @@ int main(void)
     }
     /* 4) The other side of the contract: a REAL recovery must still re-arm the
           announcement, so the fix may not turn the one-shot into "once ever".
+          Real means the pack reads above the whole ladder (TEST_MV_RECOVERED),
+          not merely one band quieter than it was.
           The clock and the UI state run straight through all three phases. */
     {
         func__Test_MeasureReset();
@@ -491,6 +497,49 @@ int main(void)
                (unsigned int)UINT32_T__G__BuzzerHighMs,
                (unsigned int)UINT32_T__G__BuzzerLongestRunMs);
         CHECK(UINT32_T__G__BuzzerHighMs <= (TEST_CRIT_TONE_MS + TEST_BOUND_ALLOW_MS));
+        CHECK(func__Ui_SetAlarmParam(UI_ALARM_PARAM_PCT_VMAX_MV, UI_BAT_V_MAX_MV,
+                                     &uint32_t__appliedMv) == true);
+    }
+    /* 8) The loop the bench actually reported (2026-11-20), and the reason a
+          TIME hold cannot fix it: the Wi-Fi module is switched off BECAUSE the
+          pack reads below its cutoff percent, and shedding that load lets the
+          terminal voltage rise - here 21100 mV (2 %, three beeps) to 21400 mV
+          (10 %, two beeps). The rise is real and it lasts as long as the module
+          stays off, i.e. far longer than any debounce window, so a timer only
+          postpones the flip. The announcement must not read a load it shed as
+          evidence that the pack recovered: while running on battery the ladder
+          moves to a WORSE band on the tick it is asked, and it only becomes
+          QUIETER again when the pack reads above the whole ladder (or the
+          scenario changes), which a 300 mV rebound never does. */
+    {
+        uint32_t uint32_t__appliedMv = 0u;
+        func__Test_MeasureReset();
+        CHECK(func__Ui_SetAlarmParam(UI_ALARM_PARAM_PCT_VMAX_MV, 25000u,
+                                     &uint32_t__appliedMv) == true);
+        CHECK(func__Ui_BatteryVoltageToPercent(21100u) == 2u);
+        CHECK(func__Ui_BatteryVoltageToPercent(21400u) == 10u);
+        /* Phase A: three-beep band under load, one full 20 s period. */
+        func__Test_RunTicks(2000u, true, 21100u);
+        /* Phase B: the module is off, the pack reads 300 mV higher for a whole
+           minute - 30x longer than the hold the previous revision used. Only
+           the measurement window restarts here: the clock and the UI state run
+           straight through, because the story is one continuous discharge. */
+        func__Test_MeasureOnlyReset();
+        func__Test_RunTicks(6000u, true, 21400u);
+        func__Test_BuzzerClose();
+        printf("load shed for 60 s on the 25 V map: high %u ms of 60000 ms, "
+               "longest run %u ms, edges %u\n",
+               (unsigned int)UINT32_T__G__BuzzerHighMs,
+               (unsigned int)UINT32_T__G__BuzzerLongestRunMs,
+               (unsigned int)UINT32_T__G__BuzzerFallingEdges);
+        /* The two-beep band is two 1 s beeps in a 60 s period (2.1 s high, no
+           tone longer than 1 s). The three-beep band is three 2 s beeps in a
+           20 s period (about 6.2 s high per period). Holding the ladder means
+           the pin keeps the THREE-beep shape for the whole minute. */
+        CHECK(UINT32_T__G__BuzzerHighMs >= 12000u);
+        CHECK(UINT32_T__G__BuzzerLongestRunMs >= (2000u - TEST_BOUND_ALLOW_MS));
+        CHECK(UINT32_T__G__BuzzerLongestRunMs <= (2000u + TEST_BOUND_ALLOW_MS));
+        CHECK(UINT32_T__G__BuzzerFallingEdges >= 4u);
         CHECK(func__Ui_SetAlarmParam(UI_ALARM_PARAM_PCT_VMAX_MV, UI_BAT_V_MAX_MV,
                                      &uint32_t__appliedMv) == true);
     }
