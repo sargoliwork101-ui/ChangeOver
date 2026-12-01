@@ -1329,7 +1329,6 @@ int main(void)
             /* fresh join on battery -> max, for the viewer window */
             UINT8_T__G__TlmFlags = 0u;
             UINT32_T__G__TlmField[15] = 25000u;   /* 50 % battery */
-            BOOL__G__WifiBatCutoffLatched = false;
             BOOL__G__BrowserSeen = false;
             UINT32_T__G__WifiStationSinceMs = 0u;
             WiFi.stationNum = 1;
@@ -1366,12 +1365,12 @@ int main(void)
             BOOL__G__WifiBatteryIdleTracking = false;
         }
 
-        /* 6) Battery < 20% on battery power -> AP turns completely OFF even if a client is present */
+        /* 6) Battery cutoff belongs to STM32; keep the AP until CH_PD removes power. */
         WiFi.stationNum = 1;
         UINT32_T__G__TlmField[15] = 22000u; /* 12% (< 20% default cutoff) */
         func__Esp_WifiPowerSaveTick(2000u + 1800000u + 210000u);
-        check(!WiFi.apActive,
-              "when battery drops below 20% on battery power, Wi-Fi AP turns completely OFF");
+        check(WiFi.apActive,
+              "battery percent cannot stop the AP while STM32 still powers the chip");
 
         /* 7) Mains input returns -> AP turns back ON at max TX power even if battery < 20% */
         UINT8_T__G__TlmFlags = ESP_TLM_FLAG_INPUT_PRESENT;
@@ -3688,11 +3687,15 @@ int main(void)
         {
             BOOL__G__TlmSeen = true;
             UINT8_T__G__TlmFlags = 0u; /* battery */
-            UINT32_T__G__TlmField[15] = 22000u; /* <20% -> cutoff WIFI_OFF */
+            UINT32_T__G__TlmField[15] = 22000u; /* Low battery does not bypass the regular idle radio schedule. */
             WiFi.stationNum = 0;
+            BOOL__G__WifiBatteryIdleTracking = true;
+            BOOL__G__BrowserSeen = false;
+            G_StubMillis = 9000000u;
+            UINT32_T__G__WifiBatteryIdleStartMs = G_StubMillis - ESP_WIFI_IDLE_LOW_POWER_MS;
             func__Esp_WifiPowerSaveTick(G_StubMillis);
             check(!WiFi.apActive && !WiFi.sleepDisabled && !BOOL__G__DnsRunning,
-                  "WIFI_OFF battery cutoff stops SoftAP, resets sleep flag, and closes DNS UDP");
+                  "WIFI_OFF idle phase stops SoftAP, resets sleep flag, and closes DNS UDP");
 
             UINT8_T__G__TlmFlags = ESP_TLM_FLAG_INPUT_PRESENT; /* mains returns -> WIFI_AP */
             func__Esp_WifiPowerSaveTick(G_StubMillis + 1000u);

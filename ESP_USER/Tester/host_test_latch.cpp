@@ -697,12 +697,12 @@ static void func__T_TestWifiPowerSave(void)
     func__T_Check(WiFi.isApActive() && (WiFi.outputPowerDbm() < 0.1f),
                   "پس از قطع اتصال کاربر روی باتری: شروع مجدد ۳۰ دقیقهٔ اول با قدرت آنتن پایین");
 
-    /* ۶. باتری زیر ۲۰ درصد روی باتری: خاموش شدن کامل وای‌فای حتی در صورت حضور کاربر */
+    /* STM32 owns battery cutoff; a powered ESP must keep the last telemetry available. */
     WiFi.setStationNum(1);
     UINT32_T__G__TlmField[15] = 22000u; /* ۱۲ درصد (< ۲۰٪) */
     func__Simple_WifiPowerSaveTick(2000u + 1800000u + 210000u);
-    func__T_Check(!WiFi.isApActive(),
-                  "وقتی باتری زیر ۲۰ درصد بیاید، وای‌فای کاملاً خاموش می‌شود و روشن نمی‌شود");
+    func__T_Check(WiFi.isApActive(),
+                  "تا زمانی که STM32 تغذیه را قطع نکرده، ESP با درصد باتری شبکه را جداگانه خاموش نمی‌کند");
 
     /* ۷. بازگشت برق ورودی: روشن شدن مجدد با بیشترین قدرت آنتن */
     UINT8_T__G__TlmFlags = SIMPLE_TLM_FLAG_INPUT_PRESENT;
@@ -731,7 +731,6 @@ static void func__T_TestWifiViewerPower(void)
     WiFi.setOutputPower(SIMPLE_WIFI_TX_MAX_DBM);
     BOOL__G__WifiApActive = true;
     BOOL__G__WifiHighPower = true;
-    BOOL__G__WifiBatCutoffLatched = false;
     BOOL__G__WifiBatteryIdleTracking = false;
     BOOL__G__WifiLastReportedConnected = false;
     BOOL__G__BrowserSeen = false;
@@ -2063,8 +2062,11 @@ static void func__T_TestClearOrphansAndUpdateRow(void)
         {
             BOOL__G__TlmSeen = true;
             UINT8_T__G__TlmFlags = 0u;
-            UINT32_T__G__TlmField[15] = 22000u; /* زیر ۲۰٪ -> خاموشی کامل وای‌فای */
+            UINT32_T__G__TlmField[15] = 22000u; /* Regular idle OFF phase exercises DNS shutdown, not battery cutoff. */
             WiFi.setStationNum(0);
+            BOOL__G__WifiBatteryIdleTracking = true;
+            UINT32_T__G__WifiBatteryIdleStartMs = 7200000u;
+            BOOL__G__BrowserSeen = false;
             func__Simple_WifiPowerSaveTick(9000000u);
             func__T_Check(!WiFi.isApActive() && !WiFi.sleepDisabled && !BOOL__G__DnsRunning,
                           "در حالت WIFI_OFF رادیو خاموش و سوکت درگاه ۵۳ بسته می‌شود");

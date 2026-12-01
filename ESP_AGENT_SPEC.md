@@ -45,6 +45,7 @@ Authoritative endpoint contract for the current firmware/panel pair:
 | 146 | `WIFI_BAT_CUTOFF_PCT` | u32 | % | 20 | 0..100 | Battery % shutdown threshold; 0 disables cutoff; recovery rules below |
 
 ### Wi-Fi cutoff recovery and BatteryRun announcement
+- The STM32 is the sole owner of low-battery cutoff and recovery through CH_PD. Both ESP programs no longer maintain a second percent latch; their ordinary radio idle cycles and viewer TX management remain. A received manual-mode bit keeps the radio on and bypasses idle cycling. This requires the real CH_PD connection: independently powered ESPs do not provide a standalone battery cutoff. No protocol or STM32 code changed in this correction.
 - `146` remains the cutoff setting (default 20%). Shutdown is logical immediately; physical CH_PD has the existing 400 ms grace.
 - Once cutoff is latched, recovery requires either 30 s uninterrupted input-detect presence, or valid fresh mapped percent at/above live UI id `50` (default 40%) continuously for live Changeover id `150` (default 10000 ms). At battery recovery, current percent must also be at/above `146`.
 - The battery timer tests `50` only, not `max(50,146)`; a sample below `50` or missing valid data resets it. Thus the entire hold need not be above `146` if that threshold is higher. Manual mode or `146=0` deliberately unlocks immediately. A client-connect command cannot unlock a latched cutoff. Without a latch, input still powers ESP immediately.

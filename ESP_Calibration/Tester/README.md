@@ -198,3 +198,6 @@ been newly validated by these host/browser runs.
 No fixture or simulated fault is embedded in the production HTML.
 
 Earlier execution notes are preserved in [HISTORY.md](HISTORY.md). They are not the current run guide.
+
+## رگرسیون مالکیت قطع باتری وای‌فای
+`host_test_wifi_authority.cpp` کد واقعی پنل را در جهان میزبانِ هارنس موجود اجرا می‌کند. این فایل در runner معمول همین پوشه اجباری است؛ در ESP_USER از مسیر release نیز اجرا می‌شود. ۴۰ بررسی: نداشتن قفل درصدی دوم با حدهای ۰/۲۰/۶۰/۱۰۰، حفظ شبکه در حالت دستی و هنگام پایان چرخهٔ بی‌کاری، ورود/خروج دستی با فریم CRC واقعی، برگشت ورودی، توان پایین در بی‌کاری، خاموش/روشن چرخه و DNS و شروع بدون تله‌متری. روی مبنای پیش از اصلاح در هر پنل ۱۸ شکست داشت؛ پس از اصلاح باید صفر باشد. تست قطع فیزیکی چیپ نیست؛ شرط‌های باتری و زمان بازگشتِ STM32 در مجموعهٔ EspLink خود برد سنجیده می‌شوند.

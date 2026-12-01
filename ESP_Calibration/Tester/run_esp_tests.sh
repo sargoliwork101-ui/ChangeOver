@@ -34,6 +34,12 @@ echo "[2/2] running / اجرا"
 export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"
 export ASAN_OPTIONS="detect_leaks=0"
 "${BINARY}"
+# [EN] Radio cutoff authority and manual-mode regression using the actual sketch.
+g++ -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-function -Wno-unused-variable \
+    -fsanitize=address,undefined -fno-omit-frame-pointer -g \
+    -I "${SCRIPT_DIRECTORY}" -I "${SCRIPT_DIRECTORY}/stubinc" \
+    "${SCRIPT_DIRECTORY}/host_test_wifi_authority.cpp" -o "${BUILD_DIRECTORY}/host_test_wifi_authority"
+"${BUILD_DIRECTORY}/host_test_wifi_authority"
 # [EN] Core-style String overloads must not capture codec buffer arithmetic.
 echo "[bench codec] compiling and running String-overload regression"
 g++ -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-parameter \
