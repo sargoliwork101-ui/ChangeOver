@@ -1,8 +1,16 @@
 # مدرک آزمون ESP_USER — ۲۰۲۶-۱۱-۰۴
 ## محدوده و نتیجهٔ آخرین بازبینی
-- این گزارش با نتیجهٔ اجرای پس از تغییرات امروز به‌روز شده و جای خلاصهٔ قبلیِ مبتنی بر `3ca254c` را می‌گیرد. نسخهٔ آزموده‌شده، درخت کاریِ ذخیره‌نشده در commit روی شاخهٔ `arena/f6158093-changeover` با HEAD پایهٔ `20c9c3becf92899fa5807af175c430aa46a68365` است؛ شناسهٔ پایه به‌تنهایی نمایندهٔ کد فعلی نیست.
+- این گزارش با نتیجهٔ اجرای پس از تغییرات امروز به‌روز شده و جای خلاصهٔ قبلیِ مبتنی بر `3ca254c` را می‌گیرد. نسخهٔ آزموده‌شده، درخت کاریِ ذخیره‌نشده در commit روی شاخهٔ `arena/f6158093-changeover` با HEAD پایهٔ `2a83252892ea4ad561555df91f7abe83f0bdbf8e` است؛ شناسهٔ پایه به‌تنهایی نمایندهٔ کد فعلی نیست.
 - تغییرات اخیرِ بررسی‌شده شامل اصلاح بازگشت کارخانه و ارتباط واقعی پیش‌نمایش HTTP، پیش‌فرض واقعی ۳۰۰ برای حد بررسی پک، PNG نشان، زیرنویس «مدیریت هوشمند باتری» و صفرکردن دو زمان دوره و کارکرد پک/هر دو باتری پس از کارخانه با ذخیرهٔ مبنا در ESP است. نام `ChangeOver` باقی مانده است. مقایسه با ثبت هشِ پیش از بازبینی بازگشت کارخانه، تغییری در STM32 و کالیبراسیون نشان نداد؛ تغییرات از قبل موجود آن بخش‌ها به این مرحله نسبت داده نمی‌شوند.
 - اجرای کامل `run_release_tests.sh` با خروج ۰ و بدون `SKIP` پایان یافت. خطای عملکردی تازه در محدودهٔ آزموده‌شده پیدا نشد؛ این نتیجه تضمین نبود همهٔ اشکالات یا قبولی کل مخزن نیست. در مرحلهٔ آمار کار، کد ESP_USER و تست‌های مرتبط تغییر کردند؛ STM32 و کالیبراسیون تغییر نکردند.
+## حذف محدود قفل درصدی محلی وای‌فای
+- فقط تابعِ محاسبهٔ درصدِ مخصوص قطع وای‌فای، شاخهٔ قفل قطع/بازگشت «حد +۲٪» و متغیر RAM آن حذف شدند. محاسبهٔ درصد نمایش و نمودار حذف نشده است. `simple_config.h`، حد/پیش‌فرض 146، UART، قالب ذخیره‌سازی، صفحه، STM32 و ESP_Calibration تغییر نکردند؛ هیچ رفتار دستی اضافه نشد. مرجع قطع/بازگشت، STM32 و اتصال مؤثر آن به CH_PD/EN است؛ ESP مستقل دیگر حفاظت درصدی جدا ندارد.
+- تست جدید روی کد قبلی: ۲۰۳ بررسی افزوده، ۵۴ شکست؛ به‌اضافهٔ انتظار جایگزین‌شدهٔ باتری ضعیف، جمع شکست‌ها ۵۵ و خروج ۱ (`/tmp/wifi-cutoff-red.log`). پس از حذف قفل، هر ۲۰۳ بررسی جدید پاس شد. اجرای اول کامل یک انتظار قدیمی دیگر برای تست DNS را آشکار کرد؛ محرک آن از قطع درصدی به خاموشی عادیِ بی‌کاری تغییر کرد، خود بررسی توقف/شروع رادیو و پاسخ NXDOMAIN حفظ شد.
+- اجرای نهایی کامل: PASS با خروج ۰؛ FAIL نهایی صفر؛ SKIP صفر. تست اصلی میزبان اکنون ۸۶۲ بررسی و صفر شکست دارد؛ پنجرهٔ توان تماشاگر، گزارش اتصال و فاصلهٔ ارسال UART نیز در همان مجموعه پاس شدند. سه فشار ۹۰روزهٔ LittleFS، قطع برق شبیه‌سازی‌شده، DOM و مرورگر زنده هم پاس شدند. لاگ نشست `/tmp/wifi-cutoff-release.log` است. این نتیجه تأیید CH_PD یا رادیوی برد واقعی نیست؛ ساخت هدف و تست سخت‌افزار اجرا نشدند. گیت‌های سراسری خارج از ESP_USER در این نوبت اجرا نشدند؛ وضعیت تاریخی پایین این سند نتیجهٔ نوبت قبلی است.
+## ثبت مرحلهٔ شارژ فقط پس از پایداری، بدون تکرار
+- نامزدِ مرحلهٔ هر کانال در RAM نگه داشته می‌شود؛ پس از ۱۰۰۰۰ میلی‌ثانیه مشاهدهٔ پیوسته تأیید می‌شود. برگشت به آخرین مرحلهٔ تأییدشده، نامزد را لغو می‌کند؛ ادامهٔ همان مرحله هیچ رویداد تازه‌ای نمی‌سازد. فاصلهٔ داده بیشتر از `SIMPLE_LINK_TIMEOUT_MS` پنجرهٔ نامزد را از نو آغاز می‌کند. ردیف‌های مستقل مثل خطا/برق تأخیر تازه ندارند، ولی ستون مرحلهٔ شارژشان از مقدار تأییدشده است. ردیف مستقل با مرحلهٔ تکراری حذف نمی‌شود، چون علت دیگری دارد.
+- `host_test_log_stability.cpp`: پیش از اصلاح روی سناریوی لغزش پی‌درپی با خروج ۱۳۴ شکست خورد (`/tmp/log-stability-red.log`). پس از اصلاح ۱۴ بررسی از مسیر فریم CRC، پارسر، نویسنده و بازخوانی فایل روز واقعی میزبان با ASan/UBSan پاس شدند (`/tmp/log-stability-green.log`). نمایش زنده، شارژر، تقویم و قالب فایل تغییر نکردند؛ فقط دو نامزد کوچک ثابت در RAM افزوده شدند، نه فایل یا نوشتن دوره‌ای جدید. اندازهٔ خروجی هدف اندازه‌گیری نشده است.
+- اجرای کامل نهایی `/tmp/log-stability-release.log`: خروج ۰؛ PASS تمام مراحل اجباری؛ FAIL صفر؛ SKIP صفر. این اجرا شامل اصلاح محدود وای‌فایِ قبلی، ۸۶۲ بررسی میزبان موجود، ۱۴ بررسی پایداری تازه، DOM، مرورگر واقعی، LittleFS اصلی و قطع برق شبیه‌سازی‌شده است. گیت‌های سراسری این نوبت اجرا نشدند. STM32، کالیبراسیون و پیش‌فرض‌ها نسبت به آغاز این کار تغییر نکردند. تست روی برد فیزیکی اجرا نشده است.
 ## محیط و بازتولید
 - Linux، GCC/G++ 12.2.0، Node 22.22.3، jsdom 30.1.3، playwright-core 1.65.1 و Chromium 133.0.6943.0؛ نسخه‌های بسته‌های Node در `package-lock.json` ثابت‌اند. نسخهٔ مرورگر این اجرا با گزارش قبلی متفاوت است.
 - LittleFS اصلی در نسخهٔ `6a53d76e90af33f0656333c1db09bd337fa75d23` استفاده شد؛ هش چهار فایل منبع پیش از اجرا کنترل می‌شود.
@@ -12,17 +20,19 @@ CHROMIUM_PATH=/tmp/chromium \
 LITTLEFS_SOURCE=/tmp/changeover-littlefs \
 bash ESP_USER/Tester/run_release_tests.sh
 ```
-- مسیرها وابسته به محیط‌اند؛ نصب و اجرای مستقل در [راهنمای تست‌ها](README.md) آمده است. لاگ کامل این نشست `/tmp/work-recovery-release.log` است؛ فایل‌های `/tmp` جزو مخزن و تضمین‌شده برای نشست آینده نیستند. خطوط نتیجه در همین سند حفظ شده‌اند.
+- مسیرها وابسته به محیط‌اند؛ نصب و اجرای مستقل در [راهنمای تست‌ها](README.md) آمده است. لاگ کامل این نشست `/tmp/log-stability-release.log` است؛ فایل‌های `/tmp` جزو مخزن و تضمین‌شده برای نشست آینده نیستند. خطوط نتیجه در همین سند حفظ شده‌اند.
 ## خروجی ثبت‌شدهٔ اجرای کامل
 - چهار تست آماده‌سازی، ده تست تولید پیش‌نمایش و ده تست سیاست آزمایشگاه Python نیز پاس شدند. تعدادها، بررسی‌ها/ورودی‌های اجراشده‌اند، نه درصد پوشش یا تعداد خرابی‌های کشف‌شده.
 ```text
-== بررسی‌ها: 659، شکست‌ها: 0 ==
+WIFI CUTOFF REMOVAL: checks=203 failures=0
+== بررسی‌ها: 862، شکست‌ها: 0 ==
 ALL 845 REAL CHARGE SESSION CHECKS PASSED
 ALL 53 PRODUCTION PACK CHECKS PASSED
 ALL 608 PACK EDGE CHECKS PASSED
 ALL 62 WORK PERIOD CHECKS PASSED
 ALL 56 FACTORY PACK CHECKS PASSED
 ALL 18 WORK RECOVERY CHECKS PASSED
+ALL 14 LOG STABILITY CHECKS PASSED
 ALL ESP_USER OV TESTS PASSED
 ALL ESP_USER DIAG CLOCK TESTS PASSED
 ALL 130 PANEL ACTION CHECKS PASSED
@@ -101,9 +111,9 @@ ALL MANDATORY ESP RELEASE TESTS PASSED (host, DOM, real LittleFS, power cuts, li
 8e2db21ebe60cf4d396c2c18f9c32215aba879f164acda0d07fd0a14ed13ed75  ESP_USER/simple_config.h
 704edeaaaf087311f3c318b32cd09d1b9d2ac97326cf12b086feeb8b3b4822fd  ESP_USER/simple_pack_review.h
 c9b5f224661a50ebe74f3579ad7f08a6570cb5e2fe1fdfc280ed0011a3e89127  ESP_USER/simple_work_period.h
-c366a6e5986ff47e0e3f9e7c8f816b9544c4021bb02ba68d6c43610d0eda3394  ESP_USER/simple_state.h
-666a02f1eadbbfa21e9956f59f5379815e7243826d2b92367c698a72b926faca  ESP_USER/simple_link.h
-51f733cd3c82c1e6f8fe130d96c5718094b338c39ff1745c7c75314377703744  ESP_USER/simple_log.h
+20704366e5b11f7dcbc4b4900a0e7183a9a18ea914f7131aee6474331c0f5e9a  ESP_USER/simple_state.h
+f4313b5386623b1bbc46a4a74344b53b003636fc07f6e655f748dfd120bd83fc  ESP_USER/simple_link.h
+451eddc0c01b09dde8f27987159bde3cbbc911b823d2771c8b28f679565af36d  ESP_USER/simple_log.h
 001a459dd1dacc52784c0fb34b270acc948c049189ed9449c474a352713b0711  ESP_USER/simple_preview.html
 11f1e49c30c9b2c65a0b57d2d02d02ecf21fad42ac0d14de8ca405cb6613426a  ESP_USER/make_simple_preview.py
 d935aca69efd49f539c554e82268e88c59c988a72de34dc22293a59b9edefea4  ESP_USER/Simulator/lab/server.py
@@ -112,7 +122,7 @@ b89b749886fae7e9d70d5726ec7e00fb62098e939a9dc03b7df5c406f109ee1c  ESP_USER/Teste
 502c9d8b44b7818d0fbaf5700745d3aeb938da2f123df9ad0951dd3dd527bf5d  ESP_USER/Tester/host_test_factory_browser.js
 91c0ffdb11c3b6c19ed5785630d650a7d76362bc93241675211f2417d4dd8ee5  ESP_USER/Tester/host_test_pack_browser.js
 7ddbac182f8109a4d75a80aa736c1f908310d56f891d62ce79a35fd0886d8e51  ESP_USER/Tester/host_test_panel_actions.js
-b82f57f0bafea381c000e8fc58d7057046c92d616fb3dba7861b9bf721a12ecd  ESP_USER/Tester/run_simple_tests.sh
+a535902b3e1a1fe0221d86a0ef7d4cb5a943e3d3321910c21ed42df9ec7b0b29  ESP_USER/Tester/run_simple_tests.sh
 506358146d2f163802fc0ce91fdc7aa63a53b4c6686992f0179b6c10ec34b864  ESP_USER/Tester/host_test_diag_clock.js
 94906e2879d72a17b00af9eddd8212ccca01a1f33593ef1de0effaa72cf01a81  ESP_USER/Tester/host_test_work_recovery.cpp
 699eb596d7ef99d2bfc87c39663603f80209ae07410eca3770a5f2a2419d2e1d  ESP_USER/Tester/host_test_work_period.js
