@@ -689,10 +689,16 @@ int main(void)
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 25000u;
     func__RunMs(10u);
     CHECK(func__Fault_BootChargerBlocked() == false);
-    /* 9n. The evidence is remembered for the session. A pack pulled out
-           mid-charge belongs to the battery-lost scenario (tested and locked
-           elsewhere), not to a boot gate that would stop the charger from ever
-           bringing it back. */
+    /* The stage really starts pumping: from this pass on the evidence belongs to
+       the session, which is what 9n is about. */
+    BOOL__G__Ch0Active = true;
+    BOOL__G__Ch1Active = true;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    /* 9n. The evidence is remembered for the session ONCE THE STAGE HAS STARTED.
+           A pack pulled out mid-charge belongs to the battery-lost scenario
+           (tested and locked elsewhere), not to a boot gate that would stop the
+           charger from ever bringing it back. */
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 0u;
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 0u;
     func__RunMs(1000u);
@@ -749,6 +755,57 @@ int main(void)
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 21000u;
     func__RunMs(10u);
     CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    /* 9q. THE GAP (bench analysis 2026-12-01, reproduced with a probe before
+           this test was written: gate=ready, blocked=0): both packs are measured
+           while the stage is idle, then ONE is pulled while the first-start-up
+           wait is still running and nothing has pumped yet. When the wait ends
+           the stage must NOT be released - at the moment of the first charge
+           start both packs have to be there, or the missing half's channel pumps
+           into an open output and reads its own PWM back as the open-transistor
+           signature. The battery-lost detector is a second net, not the first:
+           it needs a valid input and a half under 6 V, and a cut wire can float
+           above that. */
+    func__Reset(0u);
+    UINT32_T__G__FakeUiMapFloorMv = 21000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 24000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 25000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 12500u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 12500u;
+    func__RunMs(1000u);
+    CHECK(func__Fault_BootChargerBlocked() == true);   /* [EN] the wait itself */
+    /* One pack is pulled, still inside the wait, still nothing pumping. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 12500u;
+    func__RunMs(FAULT_BOOT_MIN_CHECK_MS);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_READY);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    /* And it stays blocked for as long as the pack is missing. */
+    func__RunMs(60000u);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    /* The pack comes back: released on that same pass, no second wait. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 12500u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 25000u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    /* Pulled again before the first start: blocked again. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 0u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootChargerBlocked() == true);
+    /* 9r. The other side, which must NOT change: once the stage has really
+           started pumping, the evidence belongs to the session and a pulled pack
+           is the battery-lost scenario's business - re-blocking there would stop
+           the charger from ever bringing the pack back. */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 12500u;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    BOOL__G__Ch0Active = true;
+    BOOL__G__Ch1Active = true;
+    func__RunMs(10u);
+    CHECK(func__Fault_BootChargerBlocked() == false);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 0u;
+    func__RunMs(60000u);
+    CHECK(func__Fault_BootChargerBlocked() == false);
     printf("checks: %d, fails: %d\n", INT32_T__G__Checks, INT32_T__G__Fails);
     return (INT32_T__G__Fails == 0) ? 0 : 1;
 }

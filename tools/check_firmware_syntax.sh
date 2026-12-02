@@ -89,6 +89,13 @@ python3 Firmware/Modules/Ui/Tester/host_test_ui.py
 #      compiles both production files and measures the buzzer pin.
 echo "--- UI beep host test / تست هاست بوق UI ---"
 ./Firmware/Modules/Ui/Tester/run_host_test_ui_beep.sh
+# [EN] host_test_charger.py reads charger.c as TEXT, so it pins contracts, but
+#      never measured WHEN the stage is allowed to leave zero duty. This
+#      harness compiles the production charger.c against a stub world and
+#      measures it: the pack connection settle (id 104), the confirmed input
+#      (user order 2026-12-02) and the boot readiness gate, together.
+echo "--- Charger start host test / تست هاست شروع شارژر ---"
+./Firmware/Modules/Charger/Tester/run_host_test_charger_start.sh
 echo "--- Charger host tests / تست هاست شارژر ---"
 python3 Firmware/Modules/Charger/Tester/host_test_charger.py
 # [EN] Run deterministic scenario-6 regression checks in the panel preview simulator.

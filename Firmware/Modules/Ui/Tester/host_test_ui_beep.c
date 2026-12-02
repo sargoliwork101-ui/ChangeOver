@@ -655,6 +655,90 @@ int main(void)
         func__Test_BuzzerClose();
         CHECK(UINT32_T__G__BuzzerHighMs == 0u);
     }
+    /* 9c) The blink has NO CEILING (user order 2026-12-01, third message: it
+           keeps blinking until the board is ready). Five minutes with no
+           evidence at all: not one dark sample, and still not one beep - the
+           wait is open-ended, the announcement is not owed until the verdict. */
+    {
+        uint32_t uint32_t__ms;
+        uint32_t uint32_t__darkSamples = 0u;
+        func__Test_MeasureReset();
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_CHECKING;
+        for (uint32_t__ms = 0u; uint32_t__ms < (5u * 60000u);
+             uint32_t__ms += UI_TICK_MS)
+        {
+            func__Test_TickAt(uint32_t__ms, TEST_MV_CRITICAL);
+            if ((BOOL__G__RedLevel == false) &&
+                (BOOL__G__YellowLevel == false) &&
+                (BOOL__G__GreenLevel == false))
+            {
+                uint32_t__darkSamples++;
+            }
+        }
+        func__Test_BuzzerClose();
+        printf("checking face, five minutes with no evidence: dark samples %u "
+               "of %u, buzzer high %u ms\n",
+               (unsigned int)uint32_t__darkSamples,
+               (unsigned int)((5u * 60000u) / UI_TICK_MS),
+               (unsigned int)UINT32_T__G__BuzzerHighMs);
+        CHECK(uint32_t__darkSamples == 0u);
+        CHECK(UINT32_T__G__BuzzerHighMs == 0u);
+    }
+    /* 9d) The readiness face belongs to the start-up, and to the whole of it:
+           after the dark state the walk COMES BACK (the board has still not
+           started working, user order 2026-12-01, third message), and once the
+           board is READY the face is over for that power session - no walk and
+           no second beep, however long the session runs. */
+    {
+        uint32_t uint32_t__ms;
+        uint32_t uint32_t__walkSamples = 0u;
+        func__Test_MeasureReset();
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_CHECKING;
+        func__Test_TickAt(0u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__RedLevel == true);
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_DEEP_DISCHARGE;
+        func__Test_TickAt(1000u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__RedLevel == false);
+        CHECK(BOOL__G__YellowLevel == false);
+        CHECK(BOOL__G__GreenLevel == false);
+        /* Back to checking on the same power session: the walk resumes. */
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_CHECKING;
+        func__Test_TickAt(3000u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__RedLevel == true);
+        func__Test_TickAt(3500u, TEST_MV_CRITICAL);
+        CHECK(BOOL__G__YellowLevel == true);
+        /* Ready: one beep, then the panel belongs to the scenarios for good. */
+        FAULT_BOOT_GATE_T__G__TestGate = FAULT_BOOT_READY;
+        func__Test_MeasureOnlyReset();
+        func__Test_RunTicks(40u, true, TEST_MV_RECOVERED);
+        func__Test_BuzzerClose();
+        CHECK((UINT32_T__G__BuzzerHighMs + TEST_BOUND_ALLOW_MS) >= UI_BOOT_BEEP_MS);
+        CHECK(UINT32_T__G__BuzzerHighMs <= (UI_BOOT_BEEP_MS + TEST_BOUND_ALLOW_MS));
+        CHECK(UINT32_T__G__BuzzerFallingEdges == 1u);
+        /* Two more minutes of steady READY: the walk must never be drawn again
+           (its red lamp is the fingerprint - the recovered-pack face keeps red
+           off) and the beep must never sound again. */
+        func__Test_MeasureOnlyReset();
+        for (uint32_t__ms = 10000u; uint32_t__ms < 130000u;
+             uint32_t__ms += UI_TICK_MS)
+        {
+            func__Test_TickAt(uint32_t__ms, TEST_MV_RECOVERED);
+            if (BOOL__G__RedLevel != false)
+            {
+                uint32_t__walkSamples++;
+            }
+        }
+        func__Test_BuzzerClose();
+        printf("two minutes after ready: red samples %u of %u, buzzer high %u "
+               "ms, edges %u\n",
+               (unsigned int)uint32_t__walkSamples,
+               (unsigned int)(120000u / UI_TICK_MS),
+               (unsigned int)UINT32_T__G__BuzzerHighMs,
+               (unsigned int)UINT32_T__G__BuzzerFallingEdges);
+        CHECK(uint32_t__walkSamples == 0u);
+        CHECK(UINT32_T__G__BuzzerHighMs == 0u);
+        CHECK(UINT32_T__G__BuzzerFallingEdges == 0u);
+    }
     /* 10) Boot readiness, DEEP_DISCHARGE face: the pack stayed a volt under the
           map floor for the whole hold, so the board is dark and silent - no
           scenario, no beep - and it stays that way for a full minute even

@@ -95,6 +95,15 @@ static uint32_t UINT32_T__G__BootStartTick = 0u;
  */
 static volatile bool BOOL__G__BootBatterySeen = false;
 /*
+ * [EN] TRUE once either charge channel has REALLY started pumping. Until then
+ *      the battery-present evidence stays provisional and is re-read on every
+ *      valid frame; from then on it belongs to the power session, so a pack
+ *      pulled mid-charge is the battery-lost scenario's business and never a
+ *      reason to idle the stage again. Written only by the control task inside
+ *      Fault_Evaluate, like the deep-discharge accumulator above.
+ */
+static bool BOOL__G__BootStageStarted = false;
+/*
  * [EN] Map-floor provider, registered by the RTOS wiring layer. Kept as a
  *      pointer so Fault never includes ui_led.h: Ui already calls Fault, and a
  *      Fault -> Ui include would close a dependency loop between the two.
@@ -579,6 +588,7 @@ void func__Fault_Init(void)
     FAULT_BOOT_GATE_T__G__BootGate   = FAULT_BOOT_CHECKING;
     UINT32_T__G__BootDeepSinceTick   = 0u;
     BOOL__G__BootBatterySeen         = false;
+    BOOL__G__BootStageStarted        = false;
     UINT32_T__G__BootStartTick       = osKernelGetTickCount();
 }
 /**
@@ -687,6 +697,31 @@ static bool func__Fault_BootMinCheckDone(uint32_t uint32_t__nowTick)
     }
     return ((uint32_t)(uint32_t__nowTick - UINT32_T__G__BootStartTick) >= uint32_t__minTicks);
 }
+/* ==================== Fault_BootBothHalvesPresent (internal) ==================== */
+/**
+ * @brief  [EN] TRUE when every INSTALLED half reads at or above the panel's
+ *              battery-back threshold (id 30, default 7 V) in this snapshot: the
+ *              gate's single notion of "a pack is really connected". One code
+ *              copy, used both to accept the evidence and to keep re-reading it
+ *              until the stage has started, so the two can never drift apart.
+ * @param  measurement_snapshot_t__snap Valid snapshot, never NULL here /
+ * @return bool TRUE when all installed halves are present /
+ */
+static bool func__Fault_BootBothHalvesPresent(
+    const measurement_snapshot_t *measurement_snapshot_t__snap)
+{
+    bool bool__highHalfOk;
+    bool bool__lowHalfOk;
+    bool__highHalfOk =
+        (((CHG_INSTALLED_CHANNEL_MASK & (1u << 0u)) == 0u) ||
+         (measurement_snapshot_t__snap->v_bat_high_mv >=
+          FAULT_ALARM_T__G__Alarm.uint32_t__backMv));
+    bool__lowHalfOk =
+        (((CHG_INSTALLED_CHANNEL_MASK & (1u << 1u)) == 0u) ||
+         (measurement_snapshot_t__snap->v_bat_low_mv >=
+          FAULT_ALARM_T__G__Alarm.uint32_t__backMv));
+    return ((bool__highHalfOk != false) && (bool__lowHalfOk != false));
+}
 /* ==================== Fault_UpdateBootGate (internal) ==================== */
 /**
  * @brief  [EN] Advance the boot readiness gate by one pass. Called right after
@@ -708,32 +743,51 @@ static void func__Fault_UpdateBootGate(const measurement_snapshot_t *measurement
     {
         return;
     }
-    if (BOOL__G__BootBatterySeen == false)
+    if (BOOL__G__BootStageStarted == false)
     {
         /*
  * [EN] Same notion of "a battery is really there" the shared recovery uses:
          *      every INSTALLED half at or above the panel's battery-back
          *      threshold (id 30, default 7 V). A half-seated pack - one lead
          *      making contact before the other - is not evidence, and with no
-         *      pack at all the charger stays idle for the whole session, which
-         *      is safe: there is nothing to charge and the battery-lost scenario
-         *      is what tells the user. Once seen it is remembered, so a pack
-         *      pulled out mid-charge stays the battery-lost scenario's business
-         *      and the charger can still bring it back.
+         *      pack at all the charger stays idle, which is safe: there is
+         *      nothing to charge and the battery-lost scenario is what tells the
+         *      user. Read from frames taken while the stage is idle, so the
+         *      numbers are the pack's own and not our own PWM.
+         *      UNTIL the stage has really started pumping this evidence is
+         *      provisional and is re-read on every valid frame (bench analysis
+         *      2026-12-01): a pack pulled inside the first-start-up wait used to
+         *      stay "seen", so the stage was released with one half missing and
+         *      that half's channel pumped into an open output, reading its own
+         *      PWM back as the open-transistor signature - the very failure this
+         *      gate exists to prevent. The battery-lost detector is only a second
+         *      net here: it needs a valid input and a half under id 29 (6 V), and
+         *      a cut wire can float above that. A frame that did not arrive says
+         *      nothing, so it neither grants nor drops the evidence.
  */
-        bool bool__highHalfOk;
-        bool bool__lowHalfOk;
-        bool__highHalfOk =
-            (((CHG_INSTALLED_CHANNEL_MASK & (1u << 0u)) == 0u) ||
-             (measurement_snapshot_t__snap->v_bat_high_mv >=
-              FAULT_ALARM_T__G__Alarm.uint32_t__backMv));
-        bool__lowHalfOk =
-            (((CHG_INSTALLED_CHANNEL_MASK & (1u << 1u)) == 0u) ||
-             (measurement_snapshot_t__snap->v_bat_low_mv >=
-              FAULT_ALARM_T__G__Alarm.uint32_t__backMv));
-        if ((bool__highHalfOk != false) && (bool__lowHalfOk != false))
+        bool bool__bothHalvesPresent;
+        bool__bothHalvesPresent =
+            func__Fault_BootBothHalvesPresent(measurement_snapshot_t__snap);
+        if (BOOL__G__BootBatterySeen == false)
         {
-            BOOL__G__BootBatterySeen = true;
+            if (bool__bothHalvesPresent != false)
+            {
+                BOOL__G__BootBatterySeen = true;
+            }
+        }
+        else if (bool__bothHalvesPresent == false)
+        {
+            /*
+ * [EN] Still before the first charge start: a pack that is no longer there is
+             *      no evidence any more, and the stage stays idle until it is
+             *      back. No timer, no ceiling, no fast failure.
+ */
+            BOOL__G__BootBatterySeen = false;
+        }
+        else if ((func__Charger_IsChannelActive(0u) != false) ||
+                 (func__Charger_IsChannelActive(1u) != false))
+        {
+            BOOL__G__BootStageStarted = true;
         }
     }
     if (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_READY)
