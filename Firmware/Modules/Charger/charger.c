@@ -177,6 +177,20 @@ static volatile uint32_t UINT32_T__G__ChargerValidFloorMv = CHG_MIN_VALID_BATTER
 static volatile bool BOOL__G__ChargerSuspended = false;
 static volatile uint8_t UINT8_T__G__ChargerSuspendDepth = 0u;
 /*
+ * [EN] Confirmed-input stamp (user order 2026-12-02: "when the input arrives,
+ *      that settle must be served on the INPUT before the charger starts").
+ *      The tick at which the shared Fault input permission was last published
+ *      true together with a trustworthy frame; 0 = not confirmed. ANY lapse
+ *      clears it - the permission dropping out of the Schmitt band, or a frame
+ *      that did not arrive - so every arrival of the mains owes the full knob
+ *      again and no wall-clock time spent without evidence is ever counted.
+ *      Deliberately ONE module-level stamp and not a per-channel one: there is
+ *      a single input, and the per-channel connection stamp keeps its own
+ *      meaning (the pack), so the battery-lost flap-killer and the mid-cycle
+ *      resumes that rely on it are untouched.
+ */
+static uint32_t UINT32_T__G__InputConfirmFromTick = 0u;
+/*
  * [EN] Live diag array - see the layout map in charger.h (user order
  *      2026-09-22: all charge-decision values visible in one Live
  *      Expressions entry).
@@ -841,14 +855,58 @@ static void func__Charger_BringupRegulateChannel(uint8_t uint8_t__channelIndex,
     func__Charger_ApplyDuty(uint8_t__channelIndex, uint16_t__nextDuty);
 }
 /* ==================== Regulation ==================== */
+/* ==================== Charger_ConfirmInputTick (internal) ==================== */
 /**
- * @brief  [EN] True when the channel has seen installed + valid input +
- *         valid battery voltage continuously for at least
+ * @brief  [EN] Serve the confirmed-input stamp for one pass: start it on the
+ *              first pass the shared permission is published true with a
+ *              trustworthy frame, clear it on ANY lapse. Idempotent inside a
+ *              pass, so calling it more than once per pass is harmless.
+ * @param  bool__permitted Shared input permission for this pass /
+ * @param  uint32_t__nowTick Current kernel tick /
+ */
+static void func__Charger_ConfirmInputTick(bool bool__permitted,
+                                           uint32_t uint32_t__nowTick)
+{
+    if (bool__permitted == false)
+    {
+        UINT32_T__G__InputConfirmFromTick = 0u;
+        return;
+    }
+    if (UINT32_T__G__InputConfirmFromTick == 0u)
+    {
+        UINT32_T__G__InputConfirmFromTick = uint32_t__nowTick;
+    }
+}
+/* ==================== Charger_InputConfirmed (internal) ==================== */
+/**
+ * @brief  [EN] True when the shared input permission has been continuously
+ *              true, on trustworthy frames, for at least the panel's settle
+ *              knob (id 104, factory CHG_CONNECT_SETTLE_MS). Same wrap-safe
+ *              subtraction and SAME knob as the pack connection stamp, so one
+ *              panel setting owns both waits and setting it to zero removes
+ *              both - no second, unreachable timer is introduced.
+ * @param  uint32_t__nowTick Current kernel tick /
+ * @return bool true = the input is confirmed, a cold start may pump /
+ */
+static bool func__Charger_InputConfirmed(uint32_t uint32_t__nowTick)
+{
+    if (UINT32_T__G__InputConfirmFromTick == 0u)
+    {
+        return false;
+    }
+    return ((uint32_t)(uint32_t__nowTick - UINT32_T__G__InputConfirmFromTick) >=
+            func__Charger_DurationTicks(CHG_LIM(CHG_LIMIT_PARAM_CONNECT_SETTLE_MS)));
+}
+/**
+ * @brief  [EN] True when BOTH settle stamps are served: this channel has seen
+ *         installed + valid battery voltage continuously for at least
  *         CHG_CONNECT_SETTLE_MS (user directive 2026-09-19: let the
- *         connection settle 10..20 s, THEN start the charge). Used as the
- *         mandatory gate for every OFF -> BULK cold start; JIT resume and
- *         the 12.8 V reentry keep their already-live stamps so mid-cycle
- *         paths are not delayed.
+ *         connection settle 10..20 s, THEN start the charge) AND the input has
+ *         been confirmed for the same knob (user order 2026-12-02: a mains
+ *         arrival is confirmed before the stage pumps - every arrival, no
+ *         grace window). Used as the mandatory gate for every OFF -> BULK cold
+ *         start; JIT resume and the 12.8 V reentry keep their already-live
+ *         stamps so mid-cycle paths are not delayed.
 * @param uint8_t__channelIndex channel 0 or 1 /
 * @param uint32_t__nowTick current kernel tick /
 * @return bool true = settled, bulk may start / true =
@@ -857,6 +915,10 @@ static bool func__Charger_BulkStartSettled(uint8_t uint8_t__channelIndex,
                                            uint32_t uint32_t__nowTick)
 {
     uint32_t uint32_t__stableFromTick;
+    if (func__Charger_InputConfirmed(uint32_t__nowTick) == false)
+    {
+        return false;
+    }
     uint32_t__stableFromTick =
         CHARGER_CHANNEL_T__G__State[uint8_t__channelIndex].uint32_t__stableFromTick;
     if (uint32_t__stableFromTick == 0u)
@@ -1888,6 +1950,7 @@ void func__Charger_Init(void)
     UINT32_T__G__ThermalRestUntilTick[0u] = 0u;
     UINT32_T__G__ThermalRestUntilTick[1u] = 0u;
     UINT32_T__G__BlindLastValidVinMv = 0u;
+    UINT32_T__G__InputConfirmFromTick = 0u;
     func__Charger_SafeIdle();
 }
 /* ==================== Manual test mode helpers ==================== */
@@ -2792,6 +2855,71 @@ void func__Charger_Evaluate(const measurement_snapshot_t *measurement_snapshot_t
         func__Charger_CaptureDiag(measurement_snapshot_t__snap);
         return;
     }
+#if MODULE_FAULT
+    /*
+ * [EN] Confirmed-input stamp (user order 2026-12-02), served here BEFORE the
+     *      boot readiness gate below can return early: the confirmation runs in
+     *      parallel with the gate's minute, because the input is perfectly
+     *      visible while the stage is held idle, and the gate opening must not
+     *      stack a second wait on top of the pack's own connection settle.
+     *      Fault publishes valid=false / permitted=false for a frame that did
+     *      not arrive, so blindness confirms nothing and clears the stamp - the
+     *      same fail-closed rule every other consumer of this permission
+     *      already follows.
+ */
+    {
+        bool bool__confirmSnapshotValid = false;
+        bool bool__confirmPermitted     = false;
+        if ((func__Fault_GetInputPermission(&bool__confirmSnapshotValid,
+                                            &bool__confirmPermitted) != true) ||
+            (bool__confirmSnapshotValid == false))
+        {
+            bool__confirmPermitted = false;
+        }
+        func__Charger_ConfirmInputTick(bool__confirmPermitted, uint32_t__nowTick);
+    }
+#endif
+    /*
+ * [EN] Boot readiness gate (user order 2026-11-21): until the Fault module has
+     *      evidence that the pack is really there - a permitted input, or a pack
+     *      voltage at or above the discharge map floor the panel owns (UI id 74)
+     *      - the charger stays completely idle, exactly like the technical
+     *      lockout above does. This is what stops the false open-transistor
+     *      verdict when the board is powered up with the mains arriving before
+     *      the battery, against the manual's own install order: PWM above 20 %
+     *      into a half-seated pack reads a valid half voltage with exactly zero
+     *      charge current, which IS that signature, and it used to latch the
+     *      power stage off for the whole session.
+     *      Deliberately NOT applied to the deep-discharge verdict: charging is
+     *      the only way a deeply discharged pack can come back, so blocking it
+     *      there would make the dark state permanent. The safety lockout above
+     *      still runs first and is never bypassed by this gate.
+ */
+#if MODULE_FAULT
+    if (func__Fault_BootChargerBlocked() != false)
+    {
+        /*
+ * [EN] SafeIdle, and NOT FinalDisconnect. This was gotten wrong once and it
+         *      cost a board: FinalDisconnect/FinalDisconnectIdle drive the relay
+         *      coil from IsInputPresentForRelay(), which is a bare threshold with
+         *      no hysteresis, so an input ramping through 21 V made the coil
+         *      chatter every 10 ms pass - the spark seen at the bench - and both
+         *      of them set BOOL__G__RelayOpen, which is the precondition of the
+         *      short/burned signature. Relay open plus zero applied PWM is then
+         *      true for the whole readiness window, so the single comparator
+         *      transient that the inrush produces latched scenario 7 on a healthy
+         *      board the instant the mains arrived.
+         *      SafeIdle is the module's own "not allowed to run" primitive (the
+         *      master-disable and control-not-allowed paths use it): PWM stopped,
+         *      duty zero, coil off, RelayOpen false, strike counters held at zero.
+         *      That is exactly what "the stage must stay idle" means, and it
+         *      leaves no state behind that any detector can misread.
+ */
+        func__Charger_SafeIdle();
+        func__Charger_CaptureDiag(measurement_snapshot_t__snap);
+        return;
+    }
+#endif
     /*
  * [EN] Manual test mode transitions (user order 2026-09-23, protocol
  * v1.2 param 19): the ESP link task only writes the REQUEST; every
@@ -3051,6 +3179,11 @@ void func__Charger_Evaluate(const measurement_snapshot_t *measurement_snapshot_t
         {
         }
         bool__inputPermitted = BOOL__S__InputArmed;
+        /*
+ * [EN] Fault-off builds have no early boot-gate return, so this is the single
+         *      place the stamp can be served; the rule is identical.
+ */
+        func__Charger_ConfirmInputTick(bool__inputPermitted, uint32_t__nowTick);
     }
 #endif
     /*
@@ -3482,6 +3615,41 @@ void func__Charger_EvaluateTechnicalFault(
     {
         return;
     }
+#if MODULE_FAULT
+    /*
+ * [EN] No verdict about the power stage before the boot readiness gate has let
+     *      it run. While the charger is held the relay is open and the applied
+     *      PWM is zero - which is already half of the short/burned signature -
+     *      so one comparator trip at power-up could latch the whole session with
+     *      a stage that never even started. There is nothing to protect here:
+     *      the stage is idle by construction. Detection below is unchanged the
+     *      moment the gate releases, so this weakens no protection.
+ */
+    if (func__Fault_BootChargerBlocked() != false)
+    {
+#if MODULE_JITTER
+        /*
+ * [EN] And a trip taken during this window is thrown away, not kept. The
+         *      LM393 outputs are open-collector with pull-ups, so the rail
+         *      appearing when the mains is plugged in can dip the output once and
+         *      EXTI latches that stickily. With no load current possible there is
+         *      nothing for a comparator to be telling us, and keeping it would
+         *      leave a loaded gun pointed at the exact pass where the gate
+         *      releases: relay still open, applied duty still zero, stale trip
+         *      present => scenario 7 before the charger ever ran. A real short
+         *      trips again within microseconds once the stage does start, so the
+         *      protection is untouched - only idle-window noise is discarded.
+ */
+        for (uint8_t__channelIndex = 0u;
+             uint8_t__channelIndex < CHG_CHANNEL_COUNT;
+             uint8_t__channelIndex++)
+        {
+            func__Jitter_ClearChannel((uint8_t)(uint8_t__channelIndex + 1u));
+        }
+#endif
+        return;
+    }
+#endif
     if (measurement_snapshot_t__snap == NULL ||
         measurement_snapshot_t__snap->valid == false)
     {

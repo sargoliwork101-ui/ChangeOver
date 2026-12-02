@@ -642,8 +642,12 @@ def run_ui_alarm_tests():
     # [EN] v1.75 audit: 8 now - the dead-battery lock turns the buzzer off
     #      explicitly like the OV-clear path does.
     # [EN] Scenario 8 also turns the buzzer off explicitly when its period is 0.
-    assert_equal(ui_led_c.count("func__Ui_Buzzer_Tick("), 9,
-                 "direct Tick only in Gated/all_off/OV-clear/BoardTest/lock")
+    # [EN] Boot readiness (user order 2026-12-01) added exactly ONE direct site:
+    #      the 150 ms end-of-check beep on the move to READY. Its two silences
+    #      (the checking walk and the end of the beep) go through all_off(), so
+    #      the pin is never left with an adopted pattern that could sound again.
+    assert_equal(ui_led_c.count("func__Ui_Buzzer_Tick("), 10,
+                 "direct Tick only in Gated/all_off/OV-clear/BoardTest/lock/boot-ready beep")
     assert_true("uint32_t__pctVminMv" in ui_led_c and "uint32_t__pctVmaxMv" in ui_led_c,
                 "discharge percent map reads live 74/75")
     # [EN] v1.49 separation: the discharge map feeds BatteryRun only, and the

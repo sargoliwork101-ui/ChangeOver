@@ -4045,6 +4045,8 @@ void func__Fault_Clear(fault_mask_t m) { g_fault_mask = (fault_mask_t)(g_fault_m
 fault_mask_t func__Fault_Get(void) { return g_fault_mask; }
 bool func__Fault_IsBatteryAbsent(void) { return false; }
 bool func__Fault_IsChannelBatteryAbsent(uint8_t ch) { (void)ch; return false; }
+static bool g_boot_charger_blocked = false;
+bool func__Fault_BootChargerBlocked(void) { return g_boot_charger_blocked; }
 bool func__Fault_GetAlarmParam(uint8_t id, uint32_t *val)
 {
     if (id == FAULT_ALARM_PARAM_INPUT_MIN_MV) { *val = 21000u; return true; }
@@ -4086,6 +4088,79 @@ int main(void)
     snap.v_bat12_mv = 12500u;
     snap.v_bat_low_mv = 12500u;
     snap.v_bat_high_mv = 12500u;
+
+    /* Boot gate holds the stage: mains present, no battery measured yet. A
+       comparator trip taken while the stage is deliberately idle says nothing
+       about the power stage - the LM393 outputs are open-collector with
+       pull-ups, so their rail coming up when the mains is plugged in can dip
+       once and EXTI latches it stickily. Such a trip must not survive to the
+       moment the gate releases (relay still open, applied duty still zero) and
+       condemn a healthy board to the three-LED face. */
+    g_boot_charger_blocked = true;
+    g_jit_tripped[0] = true;
+    for (int step = 0; step < 50; step++) {
+        g_tick += 10u;
+        func__Charger_Evaluate(&snap, APP_STATE_INPUT);
+        func__Charger_EvaluateTechnicalFault(&snap);
+        assert((g_fault_mask & FAULT_CHARGER_TECHNICAL) == 0u);
+        assert(g_jit_tripped[0] == false);
+    }
+    /* Bench report, sequence A: the battery is connected but under the panel's
+       map floor, so the boot gate holds the stage; then the mains is plugged in.
+       While the gate holds, the charger must look EXACTLY like its own safe idle
+       - coil off, relay not open, no PWM. The first version of the gate drove the
+       relay coil from IsInputPresentForRelay() instead, which has no hysteresis:
+       the input ramping through 21 V made the coil chatter (the spark the bench
+       saw) and it set RelayOpen, which is the precondition of the short/burned
+       signature, so one comparator transient from the inrush latched scenario 7
+       on a perfectly healthy board the instant the mains arrived. */
+    g_boot_charger_blocked = true;
+    func__Charger_Init();
+    g_fault_mask = FAULT_NONE;
+    snap.v_in_mv = 0u;
+    snap.input_present = false;
+    g_input_pin = false;
+    for (int step = 0; step < 20; step++) {
+        g_tick += 10u;
+        func__Charger_Evaluate(&snap, APP_STATE_INPUT);
+        assert(g_relay_coil == false);
+        assert(func__Charger_IsRelayOpen() == false);
+        assert(g_pwm_duty[0] == 0u);
+        assert(g_pwm_duty[1] == 0u);
+    }
+    /* Now the mains arrives and ramps through the input threshold, with the
+       comparator transient that the inrush produces. */
+    g_jit_tripped[0] = true;
+    for (int step = 0; step < 30; step++) {
+        snap.v_in_mv = 20900u + (uint32_t)((step % 3) * 100u);
+        snap.input_present = (snap.v_in_mv >= 21000u);
+        g_input_pin = snap.input_present;
+        g_tick += 10u;
+        func__Charger_Evaluate(&snap, APP_STATE_INPUT);
+        func__Charger_EvaluateTechnicalFault(&snap);
+        assert(g_relay_coil == false);
+        assert(func__Charger_IsRelayOpen() == false);
+        assert((g_fault_mask & FAULT_CHARGER_TECHNICAL) == 0u);
+    }
+    g_boot_charger_blocked = false;
+    func__Charger_Init();
+    g_fault_mask = FAULT_NONE;
+    g_jit_tripped[0] = false;
+    snap.v_in_mv = 24000u;
+    snap.input_present = true;
+    g_input_pin = true;
+
+    /* The gate is now released and everything below is the harness's own
+       scenario-7 sequence, unchanged: three JIT strikes on a running stage,
+       FINAL_FAULT, relay open, and the technical latch. That it still ends in
+       assert(func__Charger_IsTechnicalFaultLocked() == true) is the proof that
+       discarding idle-window trips removes no protection - a real trip, taken
+       while the stage is actually working, still locks the board exactly as
+       before. */
+    g_boot_charger_blocked = false;
+    func__Charger_Init();
+    g_fault_mask = FAULT_NONE;
+    g_jit_tripped[0] = false;
 
     func__Charger_Init();
     assert(g_relay_coil == false);
@@ -4278,6 +4353,8 @@ void func__Fault_Clear(fault_mask_t m) { g_fault_mask = (fault_mask_t)(g_fault_m
 fault_mask_t func__Fault_Get(void) { return g_fault_mask; }
 bool func__Fault_IsBatteryAbsent(void) { return false; }
 bool func__Fault_IsChannelBatteryAbsent(uint8_t ch) { (void)ch; return false; }
+static bool g_boot_charger_blocked = false;
+bool func__Fault_BootChargerBlocked(void) { return g_boot_charger_blocked; }
 bool func__Fault_GetAlarmParam(uint8_t id, uint32_t *val)
 {
     if (id == FAULT_ALARM_PARAM_INPUT_MIN_MV) { *val = 21000u; return true; }
@@ -4323,6 +4400,42 @@ int main(void)
     snap.v_bat12_mv = 12500u;
     snap.v_bat_low_mv = 12500u;
     snap.v_bat_high_mv = 12500u;
+    snap.i_ch1_ma = 200u;
+    snap.i_ch2_ma = 200u;
+
+    func__Charger_Init();
+
+    /* Boot readiness gate (user order 2026-11-21) - the bench case: mains is
+       present and no battery is connected yet. While Fault holds the stage, the
+       charger must apply no PWM at all and must not reach any technical verdict,
+       so the open-transistor signature (PWM above 20 %, a valid-looking half
+       voltage that is only our own PWM read back, exactly zero charge current)
+       cannot be built in the first place. 400 passes = 4 s, well past the 300 ms
+       the signature needs and past the 15 s start settle. */
+    /* The half voltages of this harness (12.5 V each) stay as they are on
+       purpose: that is what the bench measured with NO pack connected, because
+       the sense wires read the charger's own PWM coming back. A valid-looking
+       half voltage plus exactly zero current IS the open-transistor signature,
+       so this is the only compiled harness whose world reproduces the failure,
+       and the stage must be held before it can build one. */
+    snap.i_ch1_ma = 0u;
+    snap.i_ch2_ma = 0u;
+    g_boot_charger_blocked = true;
+    func__Charger_Init();
+    func__Charger_Evaluate(&snap, APP_STATE_INPUT);
+    g_tick += 16000u;
+    for (int step = 0; step < 400; step++) {
+        g_tick += 10u;
+        func__Charger_Evaluate(&snap, APP_STATE_INPUT);
+        func__Charger_EvaluateTechnicalFault(&snap);
+        assert(g_pwm_duty[0] == 0u);
+        assert(g_pwm_duty[1] == 0u);
+        assert(func__Charger_GetAppliedDutyPermille(0u) == 0u);
+        assert((g_fault_mask & FAULT_CHARGER_TECHNICAL) == 0u);
+    }
+    /* Battery measured present => Fault releases the gate and the stage starts
+       normally: the gate delays the charger, it never disables it. */
+    g_boot_charger_blocked = false;
     snap.i_ch1_ma = 200u;
     snap.i_ch2_ma = 200u;
 
@@ -4578,6 +4691,86 @@ int main(void)
               "blind resume harness runtime assertions must pass:\n" + r.stdout + r.stderr)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+def test_boot_readiness_gate_v128():
+    """Boot readiness gate contract (user order 2026-11-21).
+
+    After the existing wiring self-test the board enters a readiness window: the
+    charger stays fully idle until the Fault module has evidence the pack is
+    really there (permitted input, or battery at/above the panel's own discharge
+    map floor), so the false open-transistor verdict cannot be latched by a
+    mains-first power-up. The rule itself lives in Fault and is covered
+    behaviourally by the Fault host test; this function is the source contract
+    for the charger side and for the shared thresholds.
+    """
+    charger_c = CHARGER_C.read_text()
+    fault_h = FAULT_H.read_text()
+    fault_c = FAULT_C.read_text()
+    # Thresholds are derived from the panel's map floor, never compiled in twice.
+    check(re.search(r"#define FAULT_BOOT_READY_MARGIN_MV\s+0u", fault_h),
+          "boot ready threshold must be the map floor itself (id 74), not a second compiled number")
+    check(re.search(r"#define FAULT_BOOT_DEEP_MARGIN_MV\s+1000u", fault_h),
+          "deep-discharge threshold must be one volt under the map floor (user choice), so no new panel id is needed")
+    task_c = TASK_CONTROL_C.read_text()
+    check("UI_ALARM_PARAM_PCT_VMIN_MV" in task_c and
+          "func__Fault_SetBootMapFloorProvider" in task_c and
+          "FAULT_BOOT_MAP_FLOOR_FALLBACK_MV" in fault_c,
+          "the gate must read the map floor live from the panel table through the wiring layer, with the compiled mirror only as fallback")
+    check("#include \"ui_led.h\"" not in fault_c and "func__Ui_" not in fault_c,
+          "Fault must not reach into Ui for the map floor: Ui already calls Fault, so a Fault -> Ui include closes a dependency loop. The floor arrives through the registered provider")
+    check("func__TaskControl_BootMapFloorMv" in task_c,
+          "the adapter that reads id 74 must live in the RTOS wiring layer, which already includes both modules")
+    # Bench report 2026-11-21, second round: mains first, no battery yet. A
+    # permitted input opens the gate for the LAMPS but says nothing about the
+    # pack, so the stage must stay idle until a battery has been measured.
+    check("BOOL__G__BootBatterySeen" in fault_c and "uint32_t__backMv" in fault_c and
+          "CHG_INSTALLED_CHANNEL_MASK" in fault_c,
+          "the charger release must need battery evidence: every installed half at or above the panel's battery-back threshold (id 30), measured while the stage is idle")
+    blocked_body2 = fault_c.split("bool func__Fault_BootChargerBlocked(void)", 1)[1].split("\n}", 1)[0]
+    check("BOOL__G__BootBatterySeen" in blocked_body2,
+          "a permitted input alone must NOT release the charger: pumping into an open output reads its own PWM back as a valid half voltage with zero current, which is the open-transistor signature")
+    evidence_pos = fault_c.find("if (BOOL__G__BootBatterySeen == false)")
+    ready_return_pos = fault_c.find("if (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_READY)", evidence_pos - 4000)
+    check(0 < evidence_pos, "the battery-present evidence must accumulate in the boot gate update")
+    check(evidence_pos < fault_c.find("if ((BOOL__G__InputPermitted != false) ||"),
+          "the evidence must be gathered before the gate decides READY, so a pack that arrives after the mains is still seen")
+    # No technical verdict while the stage has never been allowed to run.
+    tech_body = charger_c.split("void func__Charger_EvaluateTechnicalFault", 1)[1].split("bool func__Charger_IsAnyChannelActive", 1)[0]
+    check("func__Fault_BootChargerBlocked()" in tech_body,
+          "technical-fault detection must stay quiet while the boot gate holds the stage: relay open plus zero PWM is half of the short signature, so one power-up comparator trip could latch the session")
+    check(tech_body.find("func__Fault_BootChargerBlocked()") < tech_body.find("#if MODULE_JITTER"),
+          "the boot gate must be consulted before any signature is examined")
+    blocked_branch = tech_body.split("func__Fault_BootChargerBlocked()", 1)[1].split("return;", 1)[0]
+    check("func__Jitter_ClearChannel" in blocked_branch,
+          "a comparator trip taken while the gate holds the stage must be DISCARDED, not kept: the LM393 outputs are open-collector with pull-ups, so their rail coming up when the mains is plugged in can latch a sticky trip, and relay-open plus zero applied PWM is already the rest of the short signature - that stale trip would condemn a healthy board on the very pass the gate releases")
+    check(re.search(r"#define FAULT_BOOT_DEEP_HOLD_MS\s+1800000u", fault_h),
+          "deep-discharge hold must stay 30 min before the board goes dark")
+    # Charging must NOT be blocked in the dark state: charging is the way back.
+    blocked_body = fault_c.split("bool func__Fault_BootChargerBlocked(void)", 1)[1].split("\n}", 1)[0]
+    check("FAULT_BOOT_CHECKING" in blocked_body and "FAULT_BOOT_DEEP_DISCHARGE" not in blocked_body,
+          "boot charger block must apply only while still gathering evidence; blocking it in the dark state would make that state permanent")
+    # The gate is cleared at init, so a power cycle always restarts the window.
+    init_body = fault_c.split("void func__Fault_Init", 1)[1].split("\n}", 1)[0]
+    check("FAULT_BOOT_CHECKING" in init_body and "UINT32_T__G__BootDeepSinceTick   = 0u;" in init_body,
+          "Fault_Init must restart the boot gate and its deep-discharge accumulator")
+    # Charger side: the gate must exist, sit AFTER the technical lockout, and idle the stage.
+    gate_pos = charger_c.find("func__Fault_BootChargerBlocked()")
+    lockout_pos = charger_c.find("if (BOOL__G__TechnicalFaultLockout != false)")
+    eval_pos = charger_c.find("void func__Charger_Evaluate(const measurement_snapshot_t")
+    check(gate_pos > 0, "charger must consult the boot readiness gate")
+    check(0 < eval_pos < lockout_pos < gate_pos,
+          "the technical-fault lockout must stay the last safety word: the boot gate comes after it and can never bypass it")
+    gate_body = charger_c.split("func__Fault_BootChargerBlocked()", 1)[1].split("\n    }", 1)[0]
+    check("func__Charger_SafeIdle();" in gate_body and "return;" in gate_body,
+          "while the gate is closed the charger must go to its own safe idle (PWM stopped, duty zero, coil off, RelayOpen false) and stop the pass")
+    check("func__Charger_FinalDisconnect" not in gate_body and
+          "func__Charger_IsInputPresentForRelay" not in gate_body,
+          "the boot gate must NEVER use FinalDisconnect/FinalDisconnectIdle: they drive the relay coil from a bare input threshold with no hysteresis, so a ramping input chatters the coil (the bench spark), and they set RelayOpen - which with zero applied PWM is the whole short/burned signature, so one comparator transient from the inrush latches scenario 7 on a healthy board")
+    check("#ifdef" not in gate_body and "#ifndef" not in gate_body,
+          "the boot gate must not be switchable off by a test-only ifdef")
+    # Charger must not own any timing or voltage of the rule itself.
+    check("FAULT_BOOT_DEEP_HOLD_MS" not in charger_c and "FAULT_BOOT_MIN_CHECK_MS" not in charger_c,
+          "the boot rule lives in Fault; the charger only reads the verdict")
+
 def main():
     tests = [
         test_modules_enabled_build,
@@ -4638,6 +4831,7 @@ def main():
         test_boundary_concurrency_hardening_v126,
         test_relay_coil_gated_on_input_presence,
         test_blind_snapshot_resumes_from_70_percent,
+        test_boot_readiness_gate_v128,
     ]
     for test in tests:
         test()

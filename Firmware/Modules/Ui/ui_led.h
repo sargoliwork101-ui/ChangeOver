@@ -377,6 +377,35 @@
  * @brief  [EN] Base UI task delay in milliseconds.
  */
 #define UI_TICK_MS                      10u
+/* ==================== Boot readiness face ==================== */
+/**
+ * @brief  [EN] Length of ONE lamp of the "getting ready" walk: RED, then
+ *         YELLOW, then GREEN, 500 ms each. The walks follow each other back to
+ *         back with no dark gap between them, for as long as the Fault module
+ *         reports CHECKING (user order 2026-12-01, second message: the operator
+ *         must see a board that is working, not one that looks switched off).
+ *         How LONG the walk lasts is not the UI's business: the UI draws the
+ *         verdict, it does not time the decision.
+ */
+#define UI_BOOT_CHECK_STEP_MS           500u
+/**
+ * @brief  [EN] Length of one whole walk: three lamps of UI_BOOT_CHECK_STEP_MS,
+ *         and also its repeat period, so the phase never has a dark remainder.
+ */
+#define UI_BOOT_CHECK_WALK_MS           (UI_BOOT_CHECK_STEP_MS * 3u)
+/**
+ * @brief  [EN] Pattern period the end-of-check beep is served with. The buzzer
+ *         service refuses a period below UI_BUZZER_MIN_PERIOD_MS, and the beep
+ *         is cut short by the caller after UI_BOOT_BEEP_MS, so the period never
+ *         produces a second pulse.
+ */
+#define UI_BOOT_READY_BEEP_PERIOD_MS    UI_BUZZER_MIN_PERIOD_MS
+/**
+ * @brief  [EN] Duty percent that turns the period above into the one-shot beep
+ *         length: 150 ms of 1000 ms = 15 %.
+ */
+#define UI_BOOT_READY_BEEP_DUTY_PERCENT \
+    ((UI_BOOT_BEEP_MS * UI_PERCENT_SCALE) / UI_BOOT_READY_BEEP_PERIOD_MS)
 /* ==================== Battery Voltage To Percent ==================== */
 /**
  * @brief  [EN] Convert battery voltage to percent 0..100. Non-linear broken into steps: range, offset, scaled, percent.

@@ -89,6 +89,9 @@ python3 Firmware/Modules/Ui/Tester/host_test_ui.py
 #      compiles both production files and measures the buzzer pin.
 echo "--- UI beep host test / تست هاست بوق UI ---"
 ./Firmware/Modules/Ui/Tester/run_host_test_ui_beep.sh
+# [EN] Compile production STM charger start policy and enforce input/battery settle timing.
+echo "--- Charger start host test / تست هاست شروع شارژر ---"
+./Firmware/Modules/Charger/Tester/run_host_test_charger_start.sh
 echo "--- Charger host tests / تست هاست شارژر ---"
 python3 Firmware/Modules/Charger/Tester/host_test_charger.py
 # [EN] Run deterministic scenario-6 regression checks in the panel preview simulator.
