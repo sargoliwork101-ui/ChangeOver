@@ -1369,8 +1369,11 @@ function main() {
                 const rCut = w.mpre(tCut);
                 check(!rCut[2].ok && rCut[2].why.indexOf("قطع") >= 0,
                       "a panel-disabled channel names it", rCut[2].why);
-                check(w.mchk({ on: 1, fl: 2, t: [], p: [] }).indexOf("همه سبز") >= 0,
-                      "the checklist line says ready when all green");
+                const availableChecks = w.mchk({ on: 1, fl: 2, t: [], p: [] });
+                check(availableChecks.includes("شرط‌های موجود برقرارند") &&
+                      availableChecks.includes("آمادگی اولیهٔ برد در این پیام گزارش نمی‌شود") &&
+                      availableChecks.includes("تأیید مود دستی لازم است"),
+                      "green available checks do not claim unreported boot readiness");
                 check(w.mchk(tTech).indexOf("وارد نمی") >= 0 &&
                       w.mchk(tTech).indexOf("خرابی فنی") >= 0,
                       "the checklist line lists the blocking reason");

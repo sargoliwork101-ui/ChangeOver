@@ -201,3 +201,25 @@ Earlier execution notes are preserved in [HISTORY.md](HISTORY.md). They are not 
 
 ## رگرسیون مالکیت قطع باتری وای‌فای
 `host_test_wifi_authority.cpp` کد واقعی پنل را در جهان میزبانِ هارنس موجود اجرا می‌کند. این فایل در runner معمول همین پوشه اجباری است؛ در ESP_USER از مسیر release نیز اجرا می‌شود. ۴۰ بررسی: نداشتن قفل درصدی دوم با حدهای ۰/۲۰/۶۰/۱۰۰، حفظ شبکه در حالت دستی و هنگام پایان چرخهٔ بی‌کاری، ورود/خروج دستی با فریم CRC واقعی، برگشت ورودی، توان پایین در بی‌کاری، خاموش/روشن چرخه و DNS و شروع بدون تله‌متری. روی مبنای پیش از اصلاح در هر پنل ۱۸ شکست داشت؛ پس از اصلاح باید صفر باشد. تست قطع فیزیکی چیپ نیست؛ شرط‌های باتری و زمان بازگشتِ STM32 در مجموعهٔ EspLink خود برد سنجیده می‌شوند.
+
+## New-firmware startup guidance regression
+`host_test_start_guidance.js` is mandatory in the Calibration runner (Node only).
+It executes the actual `wprepare` and `mset` functions with controlled replies:
+no manual acknowledgement, an earlier parameter-readback failure, cancellation,
+confirmed selected-channel capture, and direct manual entry/exit errors. It also
+checks that the static guide distinguishes new STM firmware policy from live
+readiness; no browser boot countdown or new protocol field is introduced.
+Reference STM source: `2eecfee232104b33d400a6f1570f17a6b4ba9256`, read-only.
+
+Verified startup-guidance result: 14 checks / zero failures; final full
+`tools/check_firmware_syntax.sh` PASS (including 619 sketch, 40 Wi-Fi,
+287 DOM click, 288 Chromium layout and 58 Charger suite cases, plus remaining
+STM hosts), no SKIP. `tools/check_ai_rules.sh` PASS, 565 consistency invariants /
+zero findings. The existing click test was updated to require an explicit
+"boot readiness not reported" caveat instead of an unconditional ready claim.
+The first enlarged guide exceeded the existing transfer limit and was shortened,
+not given a higher budget: final panel literal is 491457 UTF-8 bytes excluding
+the C terminator, under the unchanged 491520-byte ceiling. Build `f57b1d3`.
+Only Calibration UI messages/guidance/tests and its generated preview changed;
+STM32 source/tests, USER, parameter values and the UART contract did not change.
+Live boot readiness remains pending a corresponding STM telemetry contract.

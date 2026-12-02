@@ -64,6 +64,7 @@ if command -v node >/dev/null 2>&1; then
     # [EN] v1.118: the Persian label of a history row is JavaScript, so it needs
     #      its own runner. This one needs no DOM and no jsdom, so it always runs.
     node "${SCRIPT_DIRECTORY}/host_test_panel_labels.js" || exit 1
+    node "${SCRIPT_DIRECTORY}/host_test_start_guidance.js" || exit 1
     node "${SCRIPT_DIRECTORY}/host_test_panel_click.js" || exit 1
     node "${SCRIPT_DIRECTORY}/host_test_bench_repeat.js" || exit 1
     node "${SCRIPT_DIRECTORY}/host_test_cal_point_edit.js" || exit 1

@@ -450,7 +450,7 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 <button class="sb sb2" onclick="pundo()">لغو و برگرداندن از برد</button>
 <span id="sbst"></span></div>
 <div id="sres" role="dialog" aria-modal="true"><div class="rb"><b id="srst"></b><div id="srsm"></div><div id="srsa"></div></div></div>
-<header><h1>پنل ChangeOver</h1><span class="bs" id="bs">build d7d3125</span><div class="lk" id="lk"><span id="lt">در حال اتصال…</span><i></i></div></header>
+<header><h1>پنل ChangeOver</h1><span class="bs" id="bs">build f57b1d3</span><div class="lk" id="lk"><span id="lt">در حال اتصال…</span><i></i></div></header>
 <nav><button class="a" data-t="0">پنل</button><button data-t="1">داده‌برداری بنچ</button><button data-t="2">تنظیمات</button></nav>
 <div class="wn gb" id="mb"><div class="mx"><div><b>مود تست دستی فعال است</b> — شارژر خودکار و محافظت‌های باتری متوقف‌اند. <span id="ka"></span></div><button class="sb stp2" id="mx">خروج از مود دستی</button></div></div>
 <main>
@@ -505,7 +505,7 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 <div class="sgx a" id="s0">
 <div class="cd">
 <div class="hd"><b>نمودار مراحل شارژ</b></div>
-<div class="sx"><b>نمودار فقط ولتاژ و جریان را نشان می‌دهد</b> — اعداد روی محورها روی خود نمودار زیرخط‌دار و کلیک‌پذیرند. سیزده عدد زیر نمودار (تراشه‌ها) ولتاژ/جریان نیستند و با یک کلیک ویرایش می‌شوند؛ در سه دسته:<br><b>۱ · رسیدن نرم به هدف</b> — <b>duty step</b> سقف سرعت duty به‌سمت هدف PID، <b>hyst</b> نادیده‌گرفتن جنبش‌های ریز خروجی PID تا PWM نلرزد، <b>V filter</b> نرم‌کردن ولتاژ پیش از PID.<br><b>۲ · ترمز اضطراری و حاشیهٔ امن</b> — <b>Backstop gain I</b> و <b>Backstop gain V</b> برش تناسبی سقف duty هنگام تجاوز از حد جریان یا ولتاژ (صفر = خاموش؛ این‌ها PID نیستند) و <b>margin</b> فاصله امن از لبه سقف جریان.<br><b>۳ · تصمیم‌های زمانی</b> — <b>Absorb max</b> سقف زمان Absorb (ورود اجباری به Float / شارژ کامل)، <b>Absorb hold</b> حداقل ماندن در Absorb، <b>Taper sustain</b> مدت زیر Taper برای اعلام «شارژ کامل»، <b>settle</b> صبر بعد از وصل باتری، <b>JIT lockout</b> خاموشی اجباری بعد از هر تریپ، <b>manual deadman</b> انقضای duty دستی با سکوت پنل، <b>ramp down</b> فاصله پله‌های خاموشی نرم.<br><b>قاعدهٔ تنظیم:</b> هر بار یک عدد را عوض کنید و یک چرخه کامل ببینید؛ برای آرام‌کردن حلقه اول duty step، بعد hyst و در آخر V filter.<br><b>ماندگاری:</b> هر مقدار ثبت‌شده روی فلش برد می‌ماند؛ برد عدد را به بازه مجازش گیره می‌زند و اگر نتیجه با آنچه تایپ کردید فرق داشت، برچسبش زرد می‌شود.</div>
+<div class="sx"><b>نمودار فقط ولتاژ و جریان را نشان می‌دهد</b> — اعداد روی محورها روی خود نمودار زیرخط‌دار و کلیک‌پذیرند. سیزده عدد زیر نمودار (تراشه‌ها) ولتاژ/جریان نیستند و با یک کلیک ویرایش می‌شوند؛ در سه دسته:<br><b>۱ · رسیدن نرم به هدف</b> — <b>duty step</b> سقف سرعت duty به‌سمت هدف PID، <b>hyst</b> نادیده‌گرفتن جنبش‌های ریز خروجی PID تا PWM نلرزد، <b>V filter</b> نرم‌کردن ولتاژ پیش از PID.<br><b>۲ · ترمز اضطراری و حاشیهٔ امن</b> — <b>Backstop gain I</b> و <b>Backstop gain V</b> برش تناسبی سقف duty هنگام تجاوز از حد جریان یا ولتاژ (صفر = خاموش؛ این‌ها PID نیستند) و <b>margin</b> فاصله امن از لبه سقف جریان.<br><b>۳ · تصمیم‌های زمانی</b> — <b>Absorb max</b> سقف زمان Absorb (ورود اجباری به Float / شارژ کامل)، <b>Absorb hold</b> حداقل ماندن در Absorb، <b>Taper sustain</b> مدت زیر Taper برای اعلام «شارژ کامل»، <b>settle</b> تأیید باتری و ورودی در فرم‌ور جدید، <b>JIT lockout</b> خاموشی اجباری بعد از هر تریپ، <b>manual deadman</b> انقضای duty دستی با سکوت پنل، <b>ramp down</b> فاصله پله‌های خاموشی نرم.<br><b>قاعدهٔ تنظیم:</b> هر بار یک عدد را عوض کنید و یک چرخه کامل ببینید؛ برای آرام‌کردن حلقه اول duty step، بعد hyst و در آخر V filter.<br><b>ماندگاری:</b> هر مقدار ثبت‌شده روی فلش برد می‌ماند؛ برد عدد را به بازه مجازش گیره می‌زند و اگر نتیجه با آنچه تایپ کردید فرق داشت، برچسبش زرد می‌شود.</div>
 <div class="qwm" style="margin:2px 0 0"></div>
 <div class="qgm" style="direction:ltr;overflow-x:auto"></div>
 <div class="qglg lb"></div>
@@ -572,6 +572,7 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 
 <div class="hd" style="margin-top:10px"><b>سناریوهای LED و بازر</b></div>
 <div id="aw2" style="margin:2px 0 0"></div>
+<details class="ds" id="bootStartGuide"><summary>شروع در فرم‌ور جدید برد</summary><p>انتظار اولیه حداقل یک دقیقه است؛ قرمز، زرد و سبز به‌ترتیب روشن می‌شوند. پایان بررسی: ورودی مجاز یا مجموع باتری در حد ۰٪. حضور هر دو باتری تا شروع واقعی شارژ جداگانه لازم است.</p><p>در بررسی اولیه، ۳۰ دقیقه زیر یک ولت پایین‌تر از حد ۰٪ و بدون ورودی مجاز، چراغ و بوق را ساکت می‌کند؛ نه تغذیهٔ کل برد را. زمان‌های تأیید می‌توانند هم‌زمان بگذرند.</p><p>راهنماست، نه وضعیت زنده؛ برد آمادگی و زمان باقی‌مانده را نمی‌فرستد. شروع بنچ فقط با تأیید مود دستی.</p></details>
 <div class="sbt" id="usel"><button class="a" data-u="1">۱ · اضافه‌ولتاژ</button><button data-u="2">۲ · قطع باتری</button><button data-u="3">۳ · دشارژ</button><button data-u="4">۴ · شارژ عادی</button><button data-u="5">۵ · عدم‌توازن</button><button data-u="6">۶ · باتری خراب</button><button data-u="7">۷ · خطای فنی برد</button><button data-u="8">۸ · باتری ضعیف</button></div>
 <div class="cd" id="ucard1">
 <div class="hd"><b>سناریو ۱ — اضافه‌ولتاژ ورودی (قرمز + بوق)</b><label class="scenctl" title="فعال یا غیرفعال کردن محتوای سناریو"><input type="checkbox" id="sen1" checked onchange="scenarioToggle(1,this.checked)"><span>فعال</span></label></div>
@@ -1660,7 +1661,7 @@ const PX={
  27:['ولتاژ قطع باتری','بالاتر از این و بدون جریان یعنی باتری جدا شده.'],
  28:['دیبانس قطع','چند میلی‌ثانیه شرط بالا باید برقرار بماند تا آلارم بزند؛ کوتاه یعنی آلارم فیک.'],
  29:['ولتاژ نبود باتری','زیر این یعنی اصلاً باتری وصل نیست.'],
- 30:['ولتاژ بازگشت باتری','بالای این یعنی باتری دوباره وصل شده.'],
+ 30:['ولتاژ بازگشت باتری','در فرم‌ور جدید، حد حضور هر دو نیم‌باتری تا شروع واقعی شارژ هم هست.'],
  31:['دیبانس نبود باتری','مدت لازم برای قطعی‌شدن تشخیص «نیست».'],
  32:['زمان ریکاوری','چقدر بعد از رفع مشکل صبر کند تا دوباره عادی شود.'],
  33:['کمینهٔ ورودی سالم','کف پنجرهٔ مشترک ورودی سالم برای نمایشگر، تغذیهٔ میکرو و شارژر. بیرون رفتن از پنجره مجوز مشترک را فوراً می‌اندازد؛ برگشت با حاشیهٔ پایین ۱۶۹ است.'],
@@ -1672,7 +1673,7 @@ const PX={
  71:['hysteresis اضافه‌ولتاژ','چقدر باید پایین بیاید تا هشدار برداشته شود؛ جلوی چشمک‌زدن را می‌گیرد.'],
  72:['بازنشسته (۷۲)','این شناسه از v1.74 بازنشسته است: آستانهٔ باتری کم به‌صورت ثابت داخل ماژول چنج‌اور رفت و دیگر از پنل تنظیم نمی‌شود.'],
  73:['بازنشسته (۷۳)','این شناسه از v1.74 بازنشسته است: سطح پاک‌شدن باتری کم به‌صورت ثابت داخل ماژول چنج‌اور رفت و دیگر از پنل تنظیم نمی‌شود.'],
- 74:['ولتاژ ۰٪ — سمت دشارژ','نردبان درصدِ دشارژ: کف آن. باندهای بوق و چشمک سبز از این ساخته می‌شوند (سمت شارژ جفت جدا دارد: ۱۱۹/۱۲۰).'],
+ 74:['ولتاژ ۰٪ — سمت دشارژ','کف درصد دشارژ و باندهای بوق/چشمک؛ در فرم‌ور جدید حد آمادگی باتری و مبنای تخلیهٔ عمیق یک ولت پایین‌تر است. سمت شارژ: ۱۱۹/۱۲۰.'],
  75:['ولتاژ ۱۰۰٪ — سمت دشارژ','سقف نردبان درصدِ دشارژ: ولتاژی که صد درصد حساب می‌شود. باندهای بوق و چشمک سبز بین این و حد پایین تقسیم می‌شوند (سمت شارژ جفت جدا دارد: ۱۱۹/۱۲۰).'],
  119:['ولتاژ ۰٪ — سمت شارژ','نردبان درصدِ شارژ، مستقل از نردبان دشارژ (۷۴/۷۵). درصدی که حین شارژ نشان داده می‌شود و نقطهٔ فول از این حساب می‌شوند.'],
  120:['ولتاژ ۱۰۰٪ — سمت شارژ','سقف نردبان درصدِ شارژ. جابه‌جاکردن آن، باندهای دشارژ را تکان نمی‌دهد.'],
@@ -1708,7 +1709,7 @@ const PX={
  101:['گین پشتیبان جریان','شدت برشِ سقف duty به ازای تجاوز جریان از Bulk max. صفر = خاموش.'],
  102:['گین پشتیبان ولتاژ','شدت برشِ سقف duty به ازای تجاوز ولتاژ از آستانهٔ پشتیبان. صفر = خاموش.'],
  103:['حاشیهٔ هدف جریان','هدف حلقهٔ جریان این‌قدر (mA) زیر Bulk max گذاشته می‌شود.'],
- 104:['زمان نشست اتصال','پس از اتصال معتبر، این مدت (ms) صبر و بعد شارژ شروع می‌شود.'],
+ 104:['زمان نشست اتصال','فرم‌ور جدید: تأیید باتری و ورودی؛ پیش‌فرض ۱۵ ثانیه، واحد ms.'],
  105:['قفل پس از تریپ','پس از هر قطع اضطراری، کانال این مدت (ms) خاموش می‌ماند.'],
  106:['واچ‌داگ حالت دستی','اگر پنل این مدت (ms) ساکت بماند، دستور دستی خودکار رها می‌شود.'],
  107:['فاصلهٔ رِمپ پایین','فاصلهٔ زمانی (ms) بین پله‌های کاهش نرم duty.'],
@@ -1798,7 +1799,7 @@ const PXT={
  101:'شدت ترمز اضطراری جریان. مثال: ۱۰۰ یعنی هر ‎۱ میلی‌آمپر‎ عبور از سقف ‎Bulk‎، سقف ‎duty‎ را ۰٫۱ پرمیل پایین می‌کشد؛ پس ‎۱۰۰ میلی‌آمپر‎ تجاوز یعنی ۱۰ پرمیل پایین. ۰ یعنی خاموش.',
  102:'شدت ترمز اضطراری ولتاژ. مثال: ۵۰۰ یعنی هر ‎۱ میلی‌ولت‎ بالاتر از آستانهٔ ۱۰۰، سقف ‎duty‎ را ۰٫۵ پرمیل پایین می‌آورد؛ ‎۱۰۰ میلی‌ولت‎ تجاوز یعنی ۵۰ پرمیل پایین. ۰ یعنی خاموش.',
  103:'فاصلهٔ ایمن تا سقف جریان. هدف حلقه = سقف ‎Bulk‎ منهای این عدد. مثال: سقف ‎۶۵۰ میلی‌آمپر‎ و فاصلهٔ ۱۰ یعنی قفل روی ‎۶۴۰ میلی‌آمپر‎، تا موج کوچک ترمز ۱۰۱ را بی‌دلیل روشن نکند.',
- 104:'بعد از وصل باتری این‌قدر صبر می‌کند تا ولتاژ بنشیند، بعد ‎Bulk‎ شروع می‌شود. مثال: ۱۵ ثانیه. واحد: میلی‌ثانیه. کمتر = شروع سریع‌تر ولی پرریسک‌تر.',
+ 104:'در فرم‌ور جدید، زمان تأیید باتری هر کانال و پایداری ورودی پیش از شروع خودکار؛ پیش‌فرض ۱۵ ثانیه. هر برگشت ورودی دوباره تأیید می‌شود. زمان‌ها هم‌پوشانی دارند؛ انتظار اولیهٔ یک‌دقیقه‌ای جداست. واحد: میلی‌ثانیه.',
  105:'بعد از هر تریپ، این مدت خاموش می‌ماند و بعد وصل می‌شود. مثال: ۳ ثانیه؛ جلوی وصل و قطع پشت‌سرهم را می‌گیرد. ۰ یعنی بدون قفل. واحد: میلی‌ثانیه.',
  106:'نگهبان مود دستی: اگر پنل این مدت ساکت بماند، فرمان دستی باطل می‌شود. مثال: ۳ ثانیه؛ با قطع مرورگر خروجی خودبه‌خود صفر می‌شود. واحد: میلی‌ثانیه.',
  107:'خاموشی نرم: ‎duty‎ هر این‌قدر میلی‌ثانیه یک پله پایین می‌آید تا جریان یک‌باره صفر نشود. مثال: ‎۵۰۰ میلی‌ثانیه‎ آرام، ‎۱۰۰ میلی‌ثانیه‎ پنج برابر تندتر.',
@@ -3219,10 +3220,11 @@ function wbuild(SC,L){W.K=[];SC.forEach(sc=>L.forEach((d,i)=>W.K.push({sc,i,d}))
 function wbuttons(){document.querySelectorAll('[data-wretry]').forEach(b=>{const x=+b.dataset.wretry;b.disabled=W.saving||(!W.run&&W.opening)||(W.run&&!(W.K[x].done||W.current===x));});}
 function wrepeat(x){if(W.saving||CAL_BUSY||(!W.run&&W.opening)||!W.K[x])return;if(!W.run)return wStart(x);if(!(W.K[x].done||W.current===x))return;W.jump=x;if(W.choose)W.choose({a:'jump'});}
 function wpaint(x){const k=W.K[x];wcell(x,k.cells||Array(WSTC-3).fill('·'),k.issue?'⚠ '+k.issue:k.done?'ثبت شد':'در صف',k.issue?'erc':k.done?'okc':'lb');}
+const MANUAL_WAIT_HINT='مود دستی تأیید نشد؛ انتظار اولیه یکی از علت‌های ممکن است. فرم‌ور جدید: حداقل یک دقیقه و هر دو باتری لازم است. آمادگی گزارش نمی‌شود؛ پس از آماده‌شدن دوباره شروع کنید.';
 async function wprepare(sc){
  const act=WSC[sc];W.act=null;W.man=false;
- for(const [id,v] of [[16,0],[18,0],[11,act.includes(1)?1:0],[12,act.includes(2)?1:0],[19,1]]){wchk();await setv(id,v);}
- const end=Date.now()+3000;while(!(D.fl&32)){wchk();if(Date.now()>end)throw 'مود دستی روشن نشد';await sl(100);}
+ for(const [id,v] of [[16,0],[18,0],[11,act.includes(1)?1:0],[12,act.includes(2)?1:0],[19,1]]){wchk();try{await setv(id,v);}catch(e){throw id===19?String(e)+'؛ '+MANUAL_WAIT_HINT:e;}}
+ const end=Date.now()+3000;while(!(D.fl&32)){wchk();if(Date.now()>end)throw MANUAL_WAIT_HINT;await sl(100);}
  W.act=act;W.man=true;wchk();
  let run=1;try{run=(+localStorage.getItem('wrun')||0)+1;localStorage.setItem('wrun',run);}catch(e){}
  await wlog(`# run ${run} browser_ts=${new Date().toISOString()} scenario=${sc}\n`);WSIG=null;await wsync();
@@ -4048,7 +4050,7 @@ async function lreset(){
 
 
 
-$('p1').innerHTML=`<div class="cd"><div class="hd"><b>۱) داده‌برداری</b><details class="bhelp"><summary>${bi('info')} راهنما</summary><div class="ds">در هر مرحله جریان باتری روشن را ثبت کنید. تکرار هر ردیف حتی پس از پایان ممکن است. هیچ عددی بدون تأیید روی برد نوشته نمی‌شود.</div></details></div>
+$('p1').innerHTML=`<div class="cd"><div class="hd"><b>۱) داده‌برداری</b><details class="bhelp"><summary>${bi('info')} راهنما</summary><div class="ds">در هر مرحله جریان باتری روشن را ثبت کنید. تکرار هر ردیف حتی پس از پایان ممکن است. هیچ عددی بدون تأیید روی برد نوشته نمی‌شود. فرم‌ور جدید: یک دقیقه انتظار اولیه، حضور هر دو باتری و تأیید مود دستی لازم است.</div></details></div>
 <div class="bctl"><label class="lb"><input type="checkbox" id="wSw" checked> SWEEP خودکار</label><label class="lb wmode-manual" id="wManual"><span class="t">فهرست duty دستی (%)</span><input type="text" id="wL" data-s class="dl" value="0,2,4,6,8,10,12,14,16,18,20"></label><span class="wmode-sweep" id="wSweep"><label class="lb"><span class="t">از</span><input type="number" id="wA" data-s value="0" min="0" max="50"></label><label class="lb"><span class="t">تا</span><input type="number" id="wB" data-s value="50" min="0" max="50"></label><label class="lb"><span class="t">گام</span><input type="number" id="wStep" data-s value="1" min="1" max="50"></label></span>${Object.keys(WSC).map(k=>`<label class="lb"><input type="checkbox" id="wc${k}" checked> ${WSN[k]}</label>`).join('')}</div>
 <div class="movl" id="wEx" style="display:none"><div class="mod" id="wExB"></div></div>
 <div class="bctl"><button class="sb brun pbg" onclick="wStart()" aria-label="شروع داده‌برداری" title="شروع">${bi('play')} شروع</button><button class="sb stp2 pbr wstop" onclick="W.abort=true" aria-label="پایان داده‌برداری" title="پایان">${bi('stop')} پایان</button><span class="lb">فایل: <b id="wF"></b></span><button class="sb sb2 pbb ibtn" onclick="wdl()" aria-label="دانلود فایل بنچ" title="دانلود فایل">${bi('download')}</button><button class="sb stp2 pbr" onclick="wclear()" aria-label="پاک کردن فایل بنچ" title="پاک کردن فایل">${bi('trash')} پاک‌کردن</button></div>
@@ -4099,12 +4101,12 @@ function mpre(d){const t=(d&&d.t)||[],p=(d&&d.p)||[],f=(d&&d.fl)|0,c1=p[11],c2=p
  return m;}
 function mchk(d){const m=mpre(d),bad=m.filter(x=>!x.ok);
  return 'پیش‌شرط‌های مود دستی: '+m.map(x=>'<span class="'+(x.ok?'mok':'mbad')+'" title="'+esc(x.ok?'درست است':x.why)+'">'+(x.ok?'✓':'✗')+' '+x.t+'</span>').join(' · ')+
- (bad.length?'<br>تا سبزشدن همه، مود دستی وارد نمی‌شود: '+bad.map(x=>x.why).join('؛ '):'<br>همه سبز است — مود دستی آماده است.');}
+ (bad.length?'<br>تا سبزشدن همه، مود دستی وارد نمی‌شود: '+bad.map(x=>x.why).join('؛ '):'<br>شرط‌های موجود برقرارند؛ آمادگی اولیهٔ برد در این پیام گزارش نمی‌شود. تأیید مود دستی لازم است.');}
 async function mset(v){if(W.run)return await pmAlert('داده‌برداری ویزارد در جریان است؛ اول آن را تمام کنید.');
  if(!D||D.on!=1)return await pmAlert('لینک STM32 برقرار نیست.');const man=manOn();if((man?1:0)===v)return;
  if(v){const bad=mpre(D).filter(x=>!x.ok);if(bad.length)return await pmAlert('مود دستی وارد نشد؛ این شرط‌ها سبز نیستند:\n• '+bad.map(x=>x.why).join('\n• ')+'\nوقتی همه سبز شدند، دوباره بزنید.');}
  if(v&&!man&&!await pmConfirm('شارژر خودکار و محافظت‌های باتری متوقف می‌شوند و duty را خودتان تعیین می‌کنید. ادامه؟'))return;
- try{await setv(19,v);}catch(e){await pmAlert(e);}}
+ try{await setv(19,v);}catch(e){await pmAlert(v?String(e)+'؛ '+MANUAL_WAIT_HINT:e);}}
 [1,2].forEach(n=>{const a=$('ma'+n),m=$('mm'+n);if(a)a.onclick=()=>mset(0);if(m)m.onclick=()=>mset(1);});
 function mview(d){const man=(d.fl&32)!=0,sup=d.p[19]!=null&&d.on==1;
  [1,2].forEach(n=>{const a=$('ma'+n),m=$('mm'+n);if(!a||!m)return;
