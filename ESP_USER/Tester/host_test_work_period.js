@@ -52,6 +52,16 @@ function unlock(){w.admTokenSet('a'.repeat(64));w.admUnlock('admin');d.getElemen
   const pending=w.workPeriodReset();await flush();w.admLock();lateRead(reply(200,diag));await pending;
   check(posts===before&&d.getElementById('adminCard').hidden,'logout during the preflight read prevents a later reset request');
   check(!d.getElementById('stChargeTime').textContent.includes('600'),'public work clock never substitutes the raw board total');
+  w.fetch=transport;unlock();
+  for(const [reason,text] of [[1,'در انتظار'],[2,'حافظه در دسترس نیست'],[3,'خام‌کردن پنل لازم نیست'],[4,'سازگار نیست'],[5,'زمان شارژ برد'],[6,'زمان کارکرد برد'],[7,'تلاش دوباره خودکار']]){
+   w.renderDiag({...diag,workPeriod:{...diag.workPeriod,valid:0,reason}});
+   check(!d.getElementById('workNotice').hidden&&d.getElementById('workNotice').textContent.includes(text),'unknown work explains its specific recovery cause '+reason);
+  }
+  diag={...diag,workPeriod:{...diag.workPeriod,valid:0,reason:6}};w.renderDiag(diag);
+  let warning='';w.confirm=text=>{warning=text;return false;};const beforeRepair=posts;await w.workPeriodReset();
+  check(posts===beforeRepair&&warning.includes('فقط هر دو زمان')&&warning.includes('تاریخچه حفظ'),'repair confirmation offers only a new work period, never a factory wipe');
+  w.confirm=()=>true;mode='ok';await w.workPeriodReset();
+  check(posts===beforeRepair+1&&d.getElementById('workNotice').hidden&&d.getElementById('stUptime').textContent==='0 ثانیه','selective confirmed repair clears the cause and resumes both clocks');
   console.log('ALL '+checks+' WORK PERIOD DOM CHECKS PASSED');
  }finally{w.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -66,7 +66,32 @@ static bool func__Simple_WorkDecode(const String &raw, SimpleWorkPeriod &record)
     { record.packUpper = fields[4]; record.packLower = fields[5]; record.packReady = fields[6] != 0u; }
     return true;
 }
-/** @brief Missing records await a new live baseline; corrupt records never silently reset. */
+/** @brief Read one bounded CRC-checked record; never treat an unreadable file as empty. */
+static bool func__Simple_WorkRead(const char *path, SimpleWorkPeriod &record)
+{
+    File file = LittleFS.open(path, "r");
+    if (!file || file.size() > 159u) { file.close(); return false; }
+    String raw = file.readString();
+    file.close();
+    return func__Simple_WorkDecode(raw, record);
+}
+/** @brief Restore the committed snapshot or atomically promote complete interrupted staging, never a guessed zero. */
+static bool func__Simple_WorkRestore(void)
+{
+    if (!BOOL__G__FsOk || BOOL__G__FactoryResetPending) return false;
+    SimpleWorkPeriod record;
+    if (!func__Simple_WorkRead(SIMPLE_WORK_PERIOD_FILE, record))
+    {
+        String staged = String(SIMPLE_WORK_PERIOD_FILE) + ".tmp";
+        if (!func__Simple_WorkRead(staged.c_str(), record) ||
+            !LittleFS.rename(staged.c_str(), SIMPLE_WORK_PERIOD_FILE)) return false;
+    }
+    SIMPLE_WORK__G__Period = record;
+    BOOL__G__WorkActive = true;
+    BOOL__G__WorkAuto = false;
+    return true;
+}
+/** @brief Load durable offsets and require new live diagnostics; only truly absent records authorize a new period. */
 static void func__Simple_WorkLoad(void)
 {
     SIMPLE_WORK__G__Period = {};
@@ -75,13 +100,10 @@ static void func__Simple_WorkLoad(void)
     BOOL__G__WorkDiagSeen = false;
     BOOL__G__PackCountersSeen = false;
     UINT32_T__G__WorkRetryMs = 0u;
-    BOOL__G__WorkAuto = BOOL__G__FsOk && !LittleFS.exists(SIMPLE_WORK_PERIOD_FILE);
+    BOOL__G__WorkAuto = BOOL__G__FsOk && !LittleFS.exists(SIMPLE_WORK_PERIOD_FILE) &&
+        !LittleFS.exists((String(SIMPLE_WORK_PERIOD_FILE) + ".tmp").c_str());
     if (!BOOL__G__FsOk || BOOL__G__WorkAuto) return;
-    File file = LittleFS.open(SIMPLE_WORK_PERIOD_FILE, "r");
-    if (!file || file.size() > 159u) { file.close(); return; }
-    String raw = file.readString();
-    file.close();
-    BOOL__G__WorkActive = func__Simple_WorkDecode(raw, SIMPLE_WORK__G__Period);
+    (void)func__Simple_WorkRestore();
 }
 /** @brief Require live diagnostic chunk zero and live telemetry, never restored RAM totals. */
 static bool func__Simple_WorkFresh(void)
@@ -130,6 +152,13 @@ static bool func__Simple_WorkSave(const SimpleWorkPeriod &record)
 static void func__Simple_WorkTick(void)
 {
     if (!BOOL__G__FsOk || BOOL__G__FactoryResetPending || !func__Simple_WorkFresh()) return;
+    if (!BOOL__G__WorkActive && !BOOL__G__WorkAuto)
+    {
+        uint32_t now = (uint32_t)millis();
+        if (UINT32_T__G__WorkRetryMs && (uint32_t)(now - UINT32_T__G__WorkRetryMs) < 30000u) return;
+        UINT32_T__G__WorkRetryMs = now ? now : 1u;
+        if (!func__Simple_WorkRestore()) return;
+    }
     if (!BOOL__G__WorkPending)
     {
         if (BOOL__G__WorkAuto)
@@ -154,18 +183,29 @@ static void func__Simple_WorkTick(void)
     UINT32_T__G__WorkRetryMs = now ? now : 1u;
     (void)func__Simple_WorkSave(SIMPLE_WORK__G__Pending);
 }
+/** @brief Classify unknown work so a customer can recover only the period, without erasing the panel. */
+static uint8_t func__Simple_WorkReason(void)
+{
+    if (!BOOL__G__FsOk) return 2u;
+    if (!BOOL__G__WorkActive && !BOOL__G__WorkAuto) return 3u;
+    if (!func__Simple_WorkFresh()) return 1u;
+    if (!BOOL__G__WorkActive) return BOOL__G__WorkPending ? 7u : 1u;
+    if (UINT32_T__G__ResetCount != SIMPLE_WORK__G__Period.reset) return 4u;
+    if (UINT32_T__G__TotalChargeSec < SIMPLE_WORK__G__Period.charge) return 5u;
+    if (UINT32_T__G__UptimeSec < SIMPLE_WORK__G__Period.uptime) return 6u;
+    return 0u;
+}
 /** @brief Return period deltas in seconds, or unknown for missing, stale or rolled-back counters. */
 static String func__Simple_WorkPublic(void)
 {
-    bool valid = BOOL__G__FsOk && BOOL__G__WorkActive && func__Simple_WorkFresh() &&
-        UINT32_T__G__ResetCount == SIMPLE_WORK__G__Period.reset &&
-        UINT32_T__G__TotalChargeSec >= SIMPLE_WORK__G__Period.charge && UINT32_T__G__UptimeSec >= SIMPLE_WORK__G__Period.uptime;
+    uint8_t reason = func__Simple_WorkReason();
+    bool valid = reason == 0u;
     bool packValid = func__Simple_OriginValid();
     char text[256];
-    (void)snprintf(text, sizeof(text), "{\"valid\":%u,\"charge\":%lu,\"uptime\":%lu,\"revision\":%lu,\"packValid\":%u,\"upper\":%lu,\"lower\":%lu}", valid ? 1u : 0u,
+    (void)snprintf(text, sizeof(text), "{\"valid\":%u,\"charge\":%lu,\"uptime\":%lu,\"revision\":%lu,\"reason\":%u,\"packValid\":%u,\"upper\":%lu,\"lower\":%lu}", valid ? 1u : 0u,
         (unsigned long)(valid ? UINT32_T__G__TotalChargeSec - SIMPLE_WORK__G__Period.charge : 0u),
         (unsigned long)(valid ? UINT32_T__G__UptimeSec - SIMPLE_WORK__G__Period.uptime : 0u),
-        (unsigned long)SIMPLE_WORK__G__Period.revision, packValid ? 1u : 0u,
+        (unsigned long)SIMPLE_WORK__G__Period.revision, (unsigned int)reason, packValid ? 1u : 0u,
         (unsigned long)(packValid ? UINT32_T__G__ChargeCountCh1 - SIMPLE_WORK__G__Period.packUpper : 0u),
         (unsigned long)(packValid ? UINT32_T__G__ChargeCountCh2 - SIMPLE_WORK__G__Period.packLower : 0u));
     return String(text);

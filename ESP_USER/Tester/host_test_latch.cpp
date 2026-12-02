@@ -697,12 +697,12 @@ static void func__T_TestWifiPowerSave(void)
     func__T_Check(WiFi.isApActive() && (WiFi.outputPowerDbm() < 0.1f),
                   "پس از قطع اتصال کاربر روی باتری: شروع مجدد ۳۰ دقیقهٔ اول با قدرت آنتن پایین");
 
-    /* ۶. باتری زیر ۲۰ درصد روی باتری: خاموش شدن کامل وای‌فای حتی در صورت حضور کاربر */
+    /* Low battery does not override a connected viewer; STM32 owns CH_PD. */
     WiFi.setStationNum(1);
     UINT32_T__G__TlmField[15] = 22000u; /* ۱۲ درصد (< ۲۰٪) */
     func__Simple_WifiPowerSaveTick(2000u + 1800000u + 210000u);
-    func__T_Check(!WiFi.isApActive(),
-                  "وقتی باتری زیر ۲۰ درصد بیاید، وای‌فای کاملاً خاموش می‌شود و روشن نمی‌شود");
+    func__T_Check(WiFi.isApActive() && WiFi.outputPowerDbm() > 20.0f,
+                  "باتری ضعیف، اتصال کاربر را در ESP مستقلاً قطع نمی‌کند");
 
     /* ۷. بازگشت برق ورودی: روشن شدن مجدد با بیشترین قدرت آنتن */
     UINT8_T__G__TlmFlags = SIMPLE_TLM_FLAG_INPUT_PRESENT;
@@ -731,7 +731,6 @@ static void func__T_TestWifiViewerPower(void)
     WiFi.setOutputPower(SIMPLE_WIFI_TX_MAX_DBM);
     BOOL__G__WifiApActive = true;
     BOOL__G__WifiHighPower = true;
-    BOOL__G__WifiBatCutoffLatched = false;
     BOOL__G__WifiBatteryIdleTracking = false;
     BOOL__G__WifiLastReportedConnected = false;
     BOOL__G__BrowserSeen = false;
@@ -775,6 +774,65 @@ static void func__T_TestWifiViewerPower(void)
     func__Simple_WifiPowerSaveTick(uint32_t__t + 3000u);
     func__T_Check(WiFi.outputPowerDbm() > 20.0f,
                   "اتصال دوبارهٔ گوشی روی باتری: باز هم ۱۰ دقیقه بیشینه");
+}
+
+/** @brief Exercise production radio policy across cutoffs, voltage maps and old recovery edges. */
+static void func__T_TestNoLocalWifiCutoff(void)
+{
+    const unsigned before = UINT32_T__G__Checks;
+    const unsigned failures = UINT32_T__G__Failures;
+    const uint32_t cutoffs[] = {0u, 10u, 20u, 40u, 98u, 100u};
+    const uint32_t maps[][2] = {{21000u,29000u},{21000u,25000u},{25000u,25000u}};
+    const uint32_t volts[] = {0u,20000u,21000u,22000u,22520u,22600u,22680u,22760u,25000u,29000u,UINT32_MAX};
+    BOOL__G__TlmSeen = true;
+    UINT8_T__G__TlmFlags = 0u;
+    BOOL__G__BrowserSeen = false;
+    WiFi.setStationNum(0);
+    for (const auto &map : maps)
+    {
+        func__Simple_StoreBoardParam(SIMPLE_PARAM_PCT_VMIN_MV, map[0]);
+        func__Simple_StoreBoardParam(SIMPLE_PARAM_PCT_VMAX_MV, map[1]);
+        for (uint32_t cutoff : cutoffs)
+        {
+            func__Simple_StoreBoardParam(SIMPLE_PARAM_WIFI_BAT_CUTOFF_PCT, cutoff);
+            BOOL__G__WifiBatteryIdleTracking = false;
+            for (uint32_t voltage : volts)
+            {
+                UINT32_T__G__TlmField[15] = voltage;
+                func__Simple_WifiPowerSaveTick(1000u);
+                func__T_Check(WiFi.isApActive() && WiFi.outputPowerDbm() < 0.1f,
+                    "voltage/cutoff does not shut down battery idle AP or change low TX");
+            }
+        }
+    }
+    // At zero volts and a 100-percent cutoff the ordinary cycle must still work.
+    UINT32_T__G__TlmField[15] = 0u;
+    func__Simple_WifiPowerSaveTick(1000u + SIMPLE_WIFI_IDLE_LOW_POWER_MS);
+    func__T_Check(!WiFi.isApActive() && !BOOL__G__DnsRunning && !WIFI_UDP_T__G__DnsUdp.listening,
+        "ordinary OFF phase stops AP and DNS even after percentage cutoff removal");
+    func__Simple_WifiPowerSaveTick(1000u + SIMPLE_WIFI_IDLE_LOW_POWER_MS + SIMPLE_WIFI_CYCLE_OFF_MS);
+    func__T_Check(WiFi.isApActive() && BOOL__G__DnsRunning && WIFI_UDP_T__G__DnsUdp.listening &&
+        WIFI_UDP_T__G__DnsUdp.boundPort == 53u && WiFi.outputPowerDbm() < 0.1f,
+        "ordinary ON phase restarts AP and port-53 DNS at low TX without percent recovery");
+    func__Simple_WifiPowerSaveTick(1000u + SIMPLE_WIFI_IDLE_LOW_POWER_MS + SIMPLE_WIFI_CYCLE_PERIOD_MS);
+    func__T_Check(!WiFi.isApActive(), "ordinary second OFF phase remains enabled");
+    WiFi.setStationNum(1);
+    func__Simple_WifiPowerSaveTick(2000u + SIMPLE_WIFI_IDLE_LOW_POWER_MS + SIMPLE_WIFI_CYCLE_PERIOD_MS);
+    func__T_Check(WiFi.isApActive() && BOOL__G__DnsRunning && WiFi.outputPowerDbm() > 20.0f && BOOL__G__WifiClientConnected,
+        "connected user wakes ordinary OFF phase at maximum TX regardless of battery percent");
+    WiFi.setStationNum(0);
+    BOOL__G__TlmSeen = false;
+    func__Simple_StopSoftAp();
+    func__Simple_WifiPowerSaveTick(3000u);
+    func__T_Check(WiFi.isApActive() && BOOL__G__DnsRunning && WiFi.outputPowerDbm() > 20.0f,
+        "no telemetry retains startup availability at maximum TX");
+    for (uint8_t id : {SIMPLE_PARAM_PCT_VMIN_MV, SIMPLE_PARAM_PCT_VMAX_MV, SIMPLE_PARAM_WIFI_BAT_CUTOFF_PCT})
+        BOOL__G__BoardParamKnown[id] = false;
+    BOOL__G__TlmSeen = true;
+    UINT8_T__G__TlmFlags = SIMPLE_TLM_FLAG_INPUT_PRESENT;
+    UINT32_T__G__TlmField[15] = 25000u;
+    func__Simple_WifiPowerSaveTick(4000u);
+    printf("WIFI CUTOFF REMOVAL: checks=%u failures=%u\n", UINT32_T__G__Checks-before, UINT32_T__G__Failures-failures);
 }
 
 /* ==================== همگام‌سازی ساعت از میکرو STM32 و ثبت نمودار با ثانیهٔ واقعی ==================== */
@@ -2063,8 +2121,13 @@ static void func__T_TestClearOrphansAndUpdateRow(void)
         {
             BOOL__G__TlmSeen = true;
             UINT8_T__G__TlmFlags = 0u;
-            UINT32_T__G__TlmField[15] = 22000u; /* زیر ۲۰٪ -> خاموشی کامل وای‌فای */
+            UINT32_T__G__TlmField[15] = 22000u;
             WiFi.setStationNum(0);
+            BOOL__G__BrowserSeen = false;
+            BOOL__G__WifiBatteryIdleTracking = true;
+            // Exercise the retained ordinary OFF phase, not the removed percent latch.
+            UINT32_T__G__WifiBatteryIdleStartMs = 9000000u -
+                func__Simple_BoardParam(SIMPLE_PARAM_WIFI_IDLE_LOW_POWER_MS);
             func__Simple_WifiPowerSaveTick(9000000u);
             func__T_Check(!WiFi.isApActive() && !WiFi.sleepDisabled && !BOOL__G__DnsRunning,
                           "در حالت WIFI_OFF رادیو خاموش و سوکت درگاه ۵۳ بسته می‌شود");
@@ -3128,6 +3191,7 @@ int main(void)
     func__T_TestEchoAndNak();
     func__T_TestWifiPowerSave();
     func__T_TestWifiViewerPower();
+    func__T_TestNoLocalWifiCutoff();
     func__T_TestStm32TimeAndChartScheduling();
     func__T_TestChartZeroOnStaleTelemetry();
     func__T_TestDiagStatePersistenceAndClear();

@@ -46,6 +46,15 @@ static uint32_t UINT32_T__G__LogPrevDead = 0u;
 static uint32_t UINT32_T__G__LogPrevV24 = 0u;
 static uint8_t  UINT8_T__G__LogPrevChg1 = 0u;
 static uint8_t  UINT8_T__G__LogPrevChg2 = 0u;
+#define SIMPLE_LOG_CHARGE_STABLE_MS 10000u
+struct SimpleLogChargeCandidate
+{
+    uint32_t sinceMs;
+    uint32_t lastMs;
+    uint8_t state;
+    bool active;
+};
+static SimpleLogChargeCandidate SIMPLE_LOG__G__ChargeCandidate[2] = {};
 static uint8_t  UINT8_T__G__LogPrevFlags2 = 0u;
 static uint8_t  UINT8_T__G__LogPrevBand = 0u;
 static uint32_t UINT32_T__G__LogPrevFault = 0u;
@@ -1468,8 +1477,8 @@ static void func__SimpleLog_BuildRow(char *char__ptr_out, size_t size_t__outSize
                    (unsigned int)uint8_t__note,
                    (unsigned int)uint8_t__mains,
                    (unsigned int)(UINT8_T__G__TlmFlags & 0x3Du),
-                   (unsigned long)UINT32_T__G__TlmField[6],
-                   (unsigned long)UINT32_T__G__TlmField[13],
+                   (unsigned long)(BOOL__G__LogHasPrev ? UINT8_T__G__LogPrevChg1 : UINT32_T__G__TlmField[6]),
+                   (unsigned long)(BOOL__G__LogHasPrev ? UINT8_T__G__LogPrevChg2 : UINT32_T__G__TlmField[13]),
                    (unsigned long)UINT32_T__G__TlmField[19],
                    (unsigned int)UINT8_T__G__TlmFlags2,
                    (unsigned long)UINT32_T__G__TlmField[17],
@@ -1817,6 +1826,8 @@ static void func__SimpleLog_RestoreFromLastRow(void)
     UINT8_T__G__LogPrevBand = (UINT32_T__G__LogPrevV24 < SIMPLE_LOG_CUT_BAND_MV) ? 1u : 0u;
     UINT8_T__G__LogPrevNote = (UINT8_T__G__LogPrevBand != 0u) ?
                               SIMPLE_LOG_NOTE_LOW_STOP : SIMPLE_LOG_NOTE_NONE;
+    SIMPLE_LOG__G__ChargeCandidate[0].active = false;
+    SIMPLE_LOG__G__ChargeCandidate[1].active = false;
     BOOL__G__LogHasPrev = true;
     BOOL__G__LogRestoredPrev = true;
 }
@@ -1873,6 +1884,32 @@ static void func__SimpleLog_FlushPending(void)
         (void)func__SimpleLog_WriteRow(UINT16_T__G__LogPendingMask, UINT8_T__G__LogPendingNote);
     }
 }
+/**
+ * @brief Accept a changed charge stage once after ten seconds of uninterrupted telemetry.
+ * @param channel Channel index 0/1; observed live stage; accepted last confirmed stage.
+ * @return Confirmed stage; returning to it cancels a candidate without a new event.
+ */
+static uint8_t func__SimpleLog_StableCharge(uint8_t channel, uint8_t observed, uint8_t accepted)
+{
+    SimpleLogChargeCandidate &candidate = SIMPLE_LOG__G__ChargeCandidate[channel];
+    uint32_t now = (uint32_t)millis();
+    if (observed == accepted)
+    {
+        candidate.active = false;
+        return accepted;
+    }
+    if (!candidate.active || candidate.state != observed ||
+        (uint32_t)(now - candidate.lastMs) > SIMPLE_LINK_TIMEOUT_MS)
+    {
+        candidate.active = true;
+        candidate.state = observed;
+        candidate.sinceMs = now;
+    }
+    candidate.lastMs = now;
+    if ((uint32_t)(now - candidate.sinceMs) < SIMPLE_LOG_CHARGE_STABLE_MS) return accepted;
+    candidate.active = false;
+    return observed;
+}
 static void func__SimpleLog_DetectChanges(void)
 {
     uint8_t uint8_t__mains;
@@ -1909,6 +1946,8 @@ static void func__SimpleLog_DetectChanges(void)
         UINT8_T__G__LogPrevMains = uint8_t__mains;
         UINT8_T__G__LogPrevChg1 = uint8_t__chg1;
         UINT8_T__G__LogPrevChg2 = uint8_t__chg2;
+        SIMPLE_LOG__G__ChargeCandidate[0].active = false;
+        SIMPLE_LOG__G__ChargeCandidate[1].active = false;
         UINT8_T__G__LogPrevFlags2 = uint8_t__flags2;
         UINT32_T__G__LogPrevFault = uint32_t__fault;
         UINT8_T__G__LogPrevBand = uint8_t__band;
@@ -1921,6 +1960,8 @@ static void func__SimpleLog_DetectChanges(void)
     {
         uint16_t__mask = (uint16_t)(uint16_t__mask | SIMPLE_LOG_CHG_MAINS);
     }
+    uint8_t__chg1 = func__SimpleLog_StableCharge(0u, uint8_t__chg1, UINT8_T__G__LogPrevChg1);
+    uint8_t__chg2 = func__SimpleLog_StableCharge(1u, uint8_t__chg2, UINT8_T__G__LogPrevChg2);
     if (uint8_t__chg1 != UINT8_T__G__LogPrevChg1)
     {
         uint16_t__mask = (uint16_t)(uint16_t__mask | SIMPLE_LOG_CHG_CHG1);
@@ -1967,6 +2008,9 @@ static void func__SimpleLog_DetectChanges(void)
             uint16_t__mask = (uint16_t)(uint16_t__mask | SIMPLE_LOG_CHG_VSTEP);
         }
     }
+    /* Any concurrent fault/mains row carries confirmed stages, never a transient candidate. */
+    UINT8_T__G__LogPrevChg1 = uint8_t__chg1;
+    UINT8_T__G__LogPrevChg2 = uint8_t__chg2;
     if (uint16_t__mask != 0u)
     {
         func__SimpleLog_Queue(uint16_t__mask, SIMPLE_LOG_NOTE_NONE);
@@ -2834,6 +2878,8 @@ static size_t func__SimpleLog_FsStatusJson(char *char__ptr_out, size_t size_t__o
 }
 static void func__SimpleLog_ResetStateAfterFormat(void)
 {
+    SIMPLE_LOG__G__ChargeCandidate[0].active = false;
+    SIMPLE_LOG__G__ChargeCandidate[1].active = false;
     BOOL__G__LogClockGap = false;
     BOOL__G__LogClockGapStored = false;
     BOOL__G__LogClockGapEmitted = false;

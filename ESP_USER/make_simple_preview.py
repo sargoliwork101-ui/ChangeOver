@@ -535,7 +535,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     if(sim.linkUp&&!workBase){workBase={charge:workCharge,uptime:workUptime};workRevision++;}
     return JSON.stringify({
       valid: sim.linkUp ? 1 : 0,
-      workPeriod:{valid:sim.linkUp&&workBase?1:0,charge:workBase?workCharge-workBase.charge:0,uptime:workBase?workUptime-workBase.uptime:0,revision:workRevision,packValid:sim.linkUp&&packOrigin?1:0,upper:packOrigin?counters.chargeCountCh1-packOrigin.upper:0,lower:packOrigin?counters.chargeCountCh2-packOrigin.lower:0},
+      workPeriod:{valid:sim.linkUp&&workBase?1:0,charge:workBase?workCharge-workBase.charge:0,uptime:workBase?workUptime-workBase.uptime:0,revision:workRevision,reason:sim.linkUp?0:1,packValid:sim.linkUp&&packOrigin?1:0,upper:packOrigin?counters.chargeCountCh1-packOrigin.upper:0,lower:packOrigin?counters.chargeCountCh2-packOrigin.lower:0},
       totalChargeSec: counters.totalChargeSec + uptimeSec() - 86400,
       chargeCount: counters.chargeCount, chargeCountCh1: counters.chargeCountCh1,
       chargeCountCh2: counters.chargeCountCh2, chargeSecCh1: counters.chargeSecCh1,
