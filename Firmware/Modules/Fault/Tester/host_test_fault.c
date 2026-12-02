@@ -806,6 +806,66 @@ int main(void)
     MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 0u;
     func__RunMs(60000u);
     CHECK(func__Fault_BootChargerBlocked() == false);
+    /* 9s. The deep-discharge hold is a claim about 30 minutes of READINGS, so
+           a blind stretch longer than FAULT_BOOT_BLIND_GRACE_MS must throw the
+           count away (user decision 2026-12-02, option 2). One second of
+           evidence, five seconds blind, evidence again: the WALL clock passes
+           30 minutes but the evidence does not, so the board must stay in the
+           checking face - and must still go dark once 30 minutes of real
+           evidence has been served, or the protection would be lost. */
+    func__Reset(0u);
+    UINT32_T__G__FakeUiMapFloorMv = 21000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 19000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 9500u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 9500u;
+    func__RunMs(1000u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.valid = false;
+    func__RunMs(5000u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.valid = true;
+    func__RunMs(1795000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_CHECKING);
+    func__RunMs(10000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_DEEP_DISCHARGE);
+    /* 9t. The grace itself: a blind stretch SHORTER than it must not throw the
+           count away, so an occasional dropped frame can never postpone the
+           dark face for ever. Same wall clock as 9s, one 900 ms gap instead of
+           five seconds: the board must go dark on time. */
+    func__Reset(0u);
+    UINT32_T__G__FakeUiMapFloorMv = 21000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 19000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 9500u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 9500u;
+    func__RunMs(1000u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.valid = false;
+    func__RunMs(FAULT_BOOT_BLIND_GRACE_MS - 100u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.valid = true;
+    func__RunMs(FAULT_BOOT_DEEP_HOLD_MS - 1000u);
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_DEEP_DISCHARGE);
+    /* 9u. Two blind stretches, a long one and then a short one. The short one
+           must be judged on its OWN length: the blindness stamp has to be
+           cleared by the frames that arrive in between, otherwise a stale stamp
+           makes every later gap look long and the dark face drifts later on
+           each one. Long gap (5 s) clears the count, 1 s of evidence restarts
+           it, short gap (900 ms) must NOT clear it again, so the board goes
+           dark 30 minutes after that restart and not a moment later. */
+    func__Reset(0u);
+    UINT32_T__G__FakeUiMapFloorMv = 21000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_in_mv = 0u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat24_mv = 19000u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_low_mv = 9500u;
+    MEASUREMENT_SNAPSHOT_T__G__Snap.v_bat_high_mv = 9500u;
+    func__RunMs(1000u);
+    MEASUREMENT_SNAPSHOT_T__G__Snap.valid = false;
+    func__RunMs(5000u);                          /* long gap: count thrown away */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.valid = true;
+    func__RunMs(1000u);                          /* evidence restarts at 6010 ms */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.valid = false;
+    func__RunMs(FAULT_BOOT_BLIND_GRACE_MS - 100u);  /* short gap: tolerated */
+    MEASUREMENT_SNAPSHOT_T__G__Snap.valid = true;
+    func__RunMs(1799000u);                       /* t = 1806900 ms */
+    CHECK(func__Fault_BootGate() == FAULT_BOOT_DEEP_DISCHARGE);
     printf("checks: %d, fails: %d\n", INT32_T__G__Checks, INT32_T__G__Fails);
     return (INT32_T__G__Fails == 0) ? 0 : 1;
 }

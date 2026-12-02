@@ -102,6 +102,19 @@
 #define FAULT_BOOT_DEEP_MARGIN_MV      1000u  /* [EN] deep threshold  = id 74 - this */
 #define FAULT_BOOT_DEEP_HOLD_MS     1800000u  /* [EN] 30 min under the deep threshold */
 /*
+ * [EN] Blindness grace for that hold (user decision 2026-12-02, option 2: "a
+ *      timer that is running must keep checking its inputs, not run to the end
+ *      and look afterwards"). The hold is a claim about 30 minutes of
+ *      READINGS, so time in which no trustworthy frame arrived must not be
+ *      counted as evidence: a blind stretch LONGER than this clears the
+ *      accumulator and the count restarts from the first frame that does
+ *      arrive. A shorter gap is tolerated on purpose - one dropped DMA frame or
+ *      one warm-up frame must not be able to postpone the dark face forever,
+ *      because that would weaken the protection instead of guarding it.
+ *      Compile-time for the same panel-id cap as the times above.
+ */
+#define FAULT_BOOT_BLIND_GRACE_MS      1000u  /* [EN] blindness longer than this restarts the hold */
+/*
  * [EN] The first power-up waits at least this long (user order 2026-12-01: "for
  *      the first time the board is switched on it must stay in the waiting,
  *      blinking state for at least 60 seconds, and only then start working").

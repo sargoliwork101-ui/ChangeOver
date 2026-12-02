@@ -77,6 +77,15 @@ static volatile bool BOOL__G__InputPermitted     = false;
 static volatile fault_boot_gate_t FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_CHECKING;
 static uint32_t UINT32_T__G__BootDeepSinceTick = 0u;
 /*
+ * [EN] The tick at which this gate stopped seeing trustworthy frames; 0 = it can
+ *      see. It exists only to keep the deep-discharge hold honest (user decision
+ *      2026-12-02, option 2): that hold is a claim about FAULT_BOOT_DEEP_HOLD_MS
+ *      of READINGS, so a blind stretch longer than FAULT_BOOT_BLIND_GRACE_MS
+ *      clears the accumulator and the count restarts from the first frame that
+ *      does arrive. Written by the same single task as the accumulator beside it.
+ */
+static uint32_t UINT32_T__G__BootBlindSinceTick = 0u;
+/*
  * [EN] The tick of this power-up, taken in Fault_Init(). It anchors the shortest
  *      wait the first start-up owes (FAULT_BOOT_MIN_CHECK_MS, user order
  *      2026-12-01) and it is never re-seeded afterwards, so the minute is paid
@@ -587,6 +596,7 @@ void func__Fault_Init(void)
     BOOL__G__InputPermitted          = false;
     FAULT_BOOT_GATE_T__G__BootGate   = FAULT_BOOT_CHECKING;
     UINT32_T__G__BootDeepSinceTick   = 0u;
+    UINT32_T__G__BootBlindSinceTick  = 0u;
     BOOL__G__BootBatterySeen         = false;
     BOOL__G__BootStageStarted        = false;
     UINT32_T__G__BootStartTick       = osKernelGetTickCount();
@@ -741,8 +751,35 @@ static void func__Fault_UpdateBootGate(const measurement_snapshot_t *measurement
     if ((measurement_snapshot_t__snap == NULL) ||
         (measurement_snapshot_t__snap->valid == false))
     {
+        /*
+ * [EN] No snapshot, no verdict - and no evidence either (user decision
+         *      2026-12-02: "a timer that is running must keep checking its
+         *      inputs, not run to the end and look afterwards"). The
+         *      deep-discharge hold below claims FAULT_BOOT_DEEP_HOLD_MS of
+         *      READINGS, so a blind stretch longer than
+         *      FAULT_BOOT_BLIND_GRACE_MS clears its accumulator: measured
+         *      before this change, one second of evidence plus 30 minutes of
+         *      blindness plus one fresh sample went dark, i.e. 30 minutes of
+         *      wall clock were accepted as 30 minutes of seeing the pack under
+         *      the threshold. A SHORTER gap is tolerated on purpose - one
+         *      dropped DMA frame or one warm-up frame must not be able to
+         *      postpone the dark face for ever, because that would weaken the
+         *      protection instead of guarding it. Same debounce helper as every
+         *      other timer in this module, so the tick wrap and a zero tick
+         *      frequency behave identically. The dark state itself is untouched
+         *      by blindness: its accumulator is already zero once it is reached
+         *      and only a valid frame can leave it.
+ */
+        uint32_t__nowTick = osKernelGetTickCount();
+        if (func__Fault_DebounceDone(&UINT32_T__G__BootBlindSinceTick,
+                                     uint32_t__nowTick,
+                                     (uint32_t)FAULT_BOOT_BLIND_GRACE_MS) == true)
+        {
+            UINT32_T__G__BootDeepSinceTick = 0u;
+        }
         return;
     }
+    UINT32_T__G__BootBlindSinceTick = 0u;
     if (BOOL__G__BootStageStarted == false)
     {
         /*
