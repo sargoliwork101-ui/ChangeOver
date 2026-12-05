@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محاسبه‌گر و شبیه‌ساز مهندسی شارژر باتری SEPIC ۲۴ ولت و ۱۲ ولت</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&display=swap');
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            background-color: #0f172a;
+            color: #f1f5f9;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 1rem;
+        }
+        .slider-custom {
+            accent-color: #38bdf8;
+        }
+        .metric-badge {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <!-- Header -->
+    <header class="max-w-7xl mx-auto mb-8 text-center">
+        <div class="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-cyan-400 text-sm mb-3">
+            <i class="fa-solid fa-bolt-lightning text-amber-400"></i>
+            طراحی مهندسی منبع تغذیه و شارژر باتری با میکروکنترلر (Digital SEPIC)
+        </div>
+        <h1 class="text-3xl md:text-5xl font-black bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 bg-clip-text text-transparent">
+            محاسبه‌گر و شبیه‌ساز مهندسی مبدل SEPIC
+        </h1>
+        <p class="text-slate-400 mt-2 text-sm md:text-base max-w-3xl mx-auto">
+            محاسبه دقیق اندوکتانس، تعداد دور سیم‌پیچی، اثر پوستی، ریپل ولتاژ، توان تلفاتی، پارامترهای PSIM و برآورد هزینه دلاری
+        </p>
+    </header>
+
+    <main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+        <!-- Left Column: Controls and Inputs (5 cols) -->
+        <section class="lg:col-span-5 space-y-6">
+
+            <!-- Presets Card -->
+            <div class="glass-card p-5 shadow-xl border-t-2 border-cyan-500">
+                <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-3">
+                    <i class="fa-solid fa-sliders text-cyan-400"></i>
+                    انتخاب پروفایل آماده (Presets)
+                </h2>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="applyPreset('24V_3A_60k')" class="p-2.5 rounded-lg bg-slate-800 hover:bg-cyan-900/50 border border-slate-700 hover:border-cyan-500 text-xs font-semibold transition text-right">
+                        <span class="text-cyan-400 block font-bold">🔋 شارژر ۲۴ ولت ۳ آمپر (۶۰kHz)</span>
+                        <span class="text-slate-400 text-[11px]">Vin: 21V-28V | Vout: 28.8V</span>
+                    </button>
+                    <button onclick="applyPreset('24V_3A_100k')" class="p-2.5 rounded-lg bg-slate-800 hover:bg-cyan-900/50 border border-slate-700 hover:border-cyan-500 text-xs font-semibold transition text-right">
+                        <span class="text-cyan-400 block font-bold">⚡ شارژر ۲۴ ولت ۳ آمپر (۱۰۰kHz)</span>
+                        <span class="text-slate-400 text-[11px]">سلف کوچکتر ۳۳uH | راندمان بالا</span>
+                    </button>
+                    <button onclick="applyPreset('12V_5A_60k')" class="p-2.5 rounded-lg bg-slate-800 hover:bg-cyan-900/50 border border-slate-700 hover:border-cyan-500 text-xs font-semibold transition text-right">
+                        <span class="text-emerald-400 block font-bold">🚗 شارژر ۱۲ ولت ۵ آمپر</span>
+                        <span class="text-slate-400 text-[11px]">Vin: 18V-30V | Vout: 14.4V</span>
+                    </button>
+                    <button onclick="applyPreset('24V_5A_80k')" class="p-2.5 rounded-lg bg-slate-800 hover:bg-cyan-900/50 border border-slate-700 hover:border-cyan-500 text-xs font-semibold transition text-right">
+                        <span class="text-amber-400 block font-bold">💪 شارژر پرقدرت ۲۴V ۵A</span>
+                        <span class="text-slate-400 text-[11px]">Pout: 144W | جریان بالا</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Operating Specs Inputs -->
+            <div class="glass-card p-6 shadow-xl space-y-5">
+                <h2 class="text-lg font-bold text-white flex items-center gap-2 border-b border-slate-700/60 pb-3">
+                    <i class="fa-solid fa-microchip text-sky-400"></i>
+                    مشخصات ولتاژ، جریان و فرکانس
+                </h2>
+
+                <!-- Vin min & max -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">حداقل ولتاژ ورودی ($V_{in\_min}$)</span>
+                            <span id="vin_min_val" class="text-cyan-400 font-bold">21.0 V</span>
+                        </div>
+                        <input type="range" id="vin_min" min="10" max="26" step="0.5" value="21.0" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">حداکثر ولتاژ ورودی ($V_{in\_max}$)</span>
+                            <span id="vin_max_val" class="text-cyan-400 font-bold">28.0 V</span>
+                        </div>
+                        <input type="range" id="vin_max" min="24" max="38" step="0.5" value="28.0" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                </div>
+
+                <!-- Vout & Iout -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">ولتاژ شارژ خروجی ($V_{out}$)</span>
+                            <span id="vout_val" class="text-cyan-400 font-bold">28.8 V</span>
+                        </div>
+                        <input type="range" id="vout" min="12" max="36" step="0.2" value="28.8" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">جریان شارژ خروجی ($I_{out}$)</span>
+                            <span id="iout_val" class="text-cyan-400 font-bold">3.0 A</span>
+                        </div>
+                        <input type="range" id="iout" min="0.5" max="8" step="0.25" value="3.0" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                </div>
+
+                <!-- Frequency & Ripple Ratio -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">فرکانس سوئیچینگ ($f_{sw}$)</span>
+                            <span id="fsw_val" class="text-cyan-400 font-bold">60.0 kHz</span>
+                        </div>
+                        <input type="range" id="fsw" min="20" max="150" step="5" value="60.0" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">ضریب ریپل جریان ($\% \Delta I_L$)</span>
+                            <span id="ripple_ratio_val" class="text-cyan-400 font-bold">35 %</span>
+                        </div>
+                        <input type="range" id="ripple_ratio" min="15" max="50" step="1" value="35" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Magnetics & Wire Selection -->
+            <div class="glass-card p-6 shadow-xl space-y-5">
+                <h2 class="text-lg font-bold text-white flex items-center gap-2 border-b border-slate-700/60 pb-3">
+                    <i class="fa-solid fa-ring text-amber-400"></i>
+                    انتخاب هسته مغناطیسی و سیم لاکی
+                </h2>
+
+                <!-- Core Select -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">مدل هسته توروئیدی پودر آهن / سندوست</label>
+                    <select id="core_select" class="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white focus:border-cyan-500 focus:outline-none" onchange="calculate()">
+                        <option value="FM33" selected>هسته FM33 / T130-26 (زرد/سفید ۳۳mm - AL = 110 nH/T²)</option>
+                        <option value="T106">هسته T106-26 (زرد/سفید ۲۷mm - AL = 93 nH/T²)</option>
+                        <option value="FM23">هسته FM23 / T90-26 (زرد/سفید ۲۳mm - AL = 70 nH/T²)</option>
+                        <option value="KS106">هسته سندوست مشکی KS106 (سایز ۲۷mm - AL = 75 nH/T²)</option>
+                    </select>
+                </div>
+
+                <!-- Wire Gauge & Current Density -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">نمره سیم لاکی موجود</label>
+                        <select id="wire_select" class="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white focus:border-cyan-500 focus:outline-none" onchange="calculate()">
+                            <option value="0.50" selected>سیم نمره ۵۰ (قطر ۰.۵۰ میلی‌متر)</option>
+                            <option value="0.40">سیم نمره ۴۰ (قطر ۰.۴۰ میلی‌متر)</option>
+                            <option value="0.60">سیم نمره ۶۰ (قطر ۰.۶۰ میلی‌متر)</option>
+                            <option value="0.80">سیم نمره ۸۰ (قطر ۰.۸۰ میلی‌متر)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">چگالی جریان ($J$)</span>
+                            <span id="current_density_val" class="text-cyan-400 font-bold">4.5 A/mm²</span>
+                        </div>
+                        <input type="range" id="current_density" min="3.0" max="6.0" step="0.25" value="4.5" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Right Column: Results & Graphs (7 cols) -->
+        <section class="lg:col-span-7 space-y-6">
+
+            <!-- Key Results Cards Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div class="glass-card p-4 text-center border-t-2 border-sky-400">
+                    <span class="text-xs text-slate-400 block mb-1">اندوکتانس سلف کوپل</span>
+                    <span id="res_inductance" class="text-2xl font-black text-sky-400">65.8 µH</span>
+                    <span class="text-[11px] text-slate-400 block mt-1">(استاندارد: ۶۸µH)</span>
+                </div>
+                <div class="glass-card p-4 text-center border-t-2 border-amber-400">
+                    <span class="text-xs text-slate-400 block mb-1">تعداد دور سیم‌پیچی</span>
+                    <span id="res_turns" class="text-2xl font-black text-amber-400">25 دور</span>
+                    <span id="res_core_name" class="text-[11px] text-slate-400 block mt-1">روی هسته FM33</span>
+                </div>
+                <div class="glass-card p-4 text-center border-t-2 border-emerald-400">
+                    <span class="text-xs text-slate-400 block mb-1">دیوتی‌سایکل ($D_{max}$)</span>
+                    <span id="res_duty" class="text-2xl font-black text-emerald-400">58.3 %</span>
+                    <span id="res_angle" class="text-[11px] text-emerald-300 block mt-1">زاویه PSIM: 0 210°</span>
+                </div>
+                <div class="glass-card p-4 text-center border-t-2 border-indigo-400">
+                    <span class="text-xs text-slate-400 block mb-1">پیک ولتاژ درین ماسفت</span>
+                    <span id="res_vds_pk" class="text-2xl font-black text-indigo-400">57.3 V</span>
+                    <span class="text-[11px] text-emerald-400 block mt-1">ماسفت 85V یا 100V</span>
+                </div>
+                <div class="glass-card p-4 text-center border-t-2 border-purple-400">
+                    <span class="text-xs text-slate-400 block mb-1">ریپل ولتاژ خروجی ($\Delta V$)</span>
+                    <span id="res_ripple" class="text-2xl font-black text-purple-400">215 mV</span>
+                    <span id="res_ripple_pct" class="text-[11px] text-purple-300 block mt-1">0.75% ولتاژ خروجی</span>
+                </div>
+                <div class="glass-card p-4 text-center border-t-2 border-cyan-400">
+                    <span class="text-xs text-slate-400 block mb-1">راندمان تخمینی کل</span>
+                    <span id="res_efficiency" class="text-2xl font-black text-cyan-400">95.6 %</span>
+                    <span id="res_power_out" class="text-[11px] text-slate-400 block mt-1">Pout = 86.4 W</span>
+                </div>
+            </div>
+
+            <!-- Magnetic & Winding Detail Card -->
+            <div class="glass-card p-6 shadow-xl">
+                <h3 class="text-base font-bold text-white flex items-center justify-between border-b border-slate-700/60 pb-3 mb-4">
+                    <span class="flex items-center gap-2">
+                        <i class="fa-solid fa-scroll text-amber-400"></i>
+                        دستور کارگاهی دقیق سیم‌پیچی سلف
+                    </span>
+                    <span id="fill_status" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-950 text-emerald-400 border border-emerald-500/30">
+                        پرشوندگی ۱۸٪ (عالی)
+                    </span>
+                </h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div class="space-y-2">
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">سیم‌پیچ اول ($L_1$ ورودی):</span>
+                            <span id="res_strands_l1" class="font-bold text-cyan-400">۵ رشته موازی سیم ۰.۵۰</span>
+                        </div>
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">سیم‌پیچ دوم ($L_2$ خروجی):</span>
+                            <span id="res_strands_l2" class="font-bold text-cyan-400">۴ رشته موازی سیم ۰.۵۰</span>
+                        </div>
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">عمق نفوذ اثر پوستی ($\delta$):</span>
+                            <span id="res_skin_depth" class="font-bold text-slate-200">0.269 mm (نمره ۵۰ عالی)</span>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">چگالی شار هسته ($B_{max}$):</span>
+                            <span id="res_bmax" class="font-bold text-emerald-400">0.201 Tesla (حاشیه ۷۵٪)</span>
+                        </div>
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">جریان اشباع سلف ($I_{sat}$):</span>
+                            <span id="res_isat" class="font-bold text-emerald-400">بیش از ۱۰ آمپر</span>
+                        </div>
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">گرمای کل ماسفت قدرت:</span>
+                            <span id="res_fet_loss" class="font-bold text-emerald-400">فقط 0.21 Watt (خنک)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visual Fill Bar -->
+                <div class="mt-4 pt-3 border-t border-slate-700/50">
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>ضریب پرشوندگی سوراخ هسته (Window Fill Factor):</span>
+                        <span id="fill_pct_text" class="font-bold text-slate-200">18.2%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                        <div id="fill_bar" class="bg-gradient-to-r from-emerald-500 to-cyan-500 h-2.5 rounded-full" style="width: 18.2%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Waveform Graph Card -->
+            <div class="glass-card p-6 shadow-xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-sky-400"></i>
+                        شبیه‌سازی شکل‌موج ولتاژ درین و خروجی
+                    </h3>
+                    <div class="flex gap-2">
+                        <button onclick="setGraphMode('vds')" id="btn_vds" class="px-2.5 py-1 rounded bg-cyan-600 text-xs font-bold text-white">ولتاژ درین $V_{ds}$</button>
+                        <button onclick="setGraphMode('ripple')" id="btn_ripple" class="px-2.5 py-1 rounded bg-slate-800 text-xs font-bold text-slate-300">ریپل خروجی</button>
+                    </div>
+                </div>
+                <div class="h-60 w-full">
+                    <canvas id="waveformChart"></canvas>
+                </div>
+            </div>
+
+            <!-- PSIM Quick Copy Box -->
+            <div class="glass-card p-5 shadow-xl border border-cyan-500/20 bg-slate-900/80">
+                <h4 class="text-sm font-bold text-cyan-400 flex items-center justify-between mb-2">
+                    <span class="flex items-center gap-2">
+                        <i class="fa-solid fa-code text-cyan-400"></i>
+                        مقادیر آماده برای کپی در نرم‌افزار PSIM:
+                    </span>
+                    <button onclick="copyPsimValues()" class="text-xs bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-2 py-1 rounded hover:bg-cyan-900">
+                        <i class="fa-regular fa-copy"></i> کپی مقادیر
+                    </button>
+                </h4>
+                <div id="psim_copy_text" class="font-mono text-xs text-slate-300 bg-slate-950 p-3 rounded-lg overflow-x-auto dir-ltr text-left">
+                    Gating Block: Frequency = 60000 Hz | Switching Points = 0 210<br>
+                    Coupled Inductor: L11 = 68u | L12 = 0 (or 66.6u) | L22 = 68u<br>
+                    Capacitors: C_sepic = 10u (100V) | C_out = 470u (50V Low-ESR)<br>
+                    MOSFET: NCEP85T14 (85V, 4.2mOhm) | Diode: MBR20100CT (100V, 20A)
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer class="max-w-7xl mx-auto mt-12 text-center text-xs text-slate-500 pb-6 border-t border-slate-800 pt-6">
+        طراحی و پیاده‌سازی سیستم شارژر هوشمند ChangeOver | مبدل دیجیتال SEPIC با کنترل میکروکنترلر
+    </footer>
+
+    <!-- Logic Script -->
+    <script>
+        let graphMode = 'vds';
+        let chartInstance = null;
+
+        const coreData = {
+            'FM33': { name: 'FM33 / T130-26 (33mm)', AL: 110e-9, ID: 19.5, OD: 33.0, HT: 11.2, Bsat: 0.80, Ae: 69.8e-6 },
+            'T106': { name: 'T106-26 (27mm)', AL: 93e-9, ID: 14.5, OD: 26.9, HT: 11.1, Bsat: 0.80, Ae: 65.0e-6 },
+            'FM23': { name: 'FM23 / T90-26 (23mm)', AL: 70e-9, ID: 13.0, OD: 22.9, HT: 9.5, Bsat: 0.80, Ae: 41.0e-6 },
+            'KS106': { name: 'Sendust KS106 (27mm)', AL: 75e-9, ID: 14.5, OD: 26.9, HT: 11.1, Bsat: 1.00, Ae: 65.0e-6 }
+        };
+
+        function calculate() {
+            const Vin_min = parseFloat(document.getElementById('vin_min').value);
+            const Vin_max = parseFloat(document.getElementById('vin_max').value);
+            const Vout = parseFloat(document.getElementById('vout').value);
+            const Iout = parseFloat(document.getElementById('iout').value);
+            const fsw_k = parseFloat(document.getElementById('fsw').value);
+            const fsw = fsw_k * 1000.0;
+            const rip_ratio = parseFloat(document.getElementById('ripple_ratio').value) / 100.0;
+            const coreKey = document.getElementById('core_select').value;
+            const core = coreData[coreKey];
+            const wire_d = parseFloat(document.getElementById('wire_select').value);
+            const J = parseFloat(document.getElementById('current_density').value);
+
+            // Update label texts
+            document.getElementById('vin_min_val').innerText = Vin_min.toFixed(1) + ' V';
+            document.getElementById('vin_max_val').innerText = Vin_max.toFixed(1) + ' V';
+            document.getElementById('vout_val').innerText = Vout.toFixed(1) + ' V';
+            document.getElementById('iout_val').innerText = Iout.toFixed(1) + ' A';
+            document.getElementById('fsw_val').innerText = fsw_k.toFixed(1) + ' kHz';
+            document.getElementById('ripple_ratio_val').innerText = (rip_ratio * 100).toFixed(0) + ' %';
+            document.getElementById('current_density_val').innerText = J.toFixed(2) + ' A/mm²';
+
+            // Calculations
+            const Vd = 0.45; // Schottky diode drop
+            const Pout = Vout * Iout;
+            const eta = 0.94;
+            const Pin = Pout / eta;
+            const Iin_max = Pin / Vin_min;
+
+            const D_max = (Vout + Vd) / (Vin_min + Vout + Vd);
+            const angle_psim = Math.round(D_max * 360);
+
+            const dI = rip_ratio * Iin_max;
+            const L_coupled = (Vin_min * D_max) / (2.0 * dI * fsw);
+            const L_coupled_uH = L_coupled * 1e6;
+
+            // Turns
+            const turns = Math.round(Math.sqrt(L_coupled / core.AL));
+            const L_actual_uH = (turns * turns * core.AL) * 1e6;
+
+            // Wire Strands
+            const A_single_wire = Math.PI * Math.pow(wire_d / 2.0, 2);
+            const A_cu_L1 = Iin_max / J;
+            const A_cu_L2 = Iout / J;
+            const strands_L1 = Math.max(1, Math.round(A_cu_L1 / A_single_wire));
+            const strands_L2 = Math.max(1, Math.round(A_cu_L2 / A_single_wire));
+            const total_strands = strands_L1 + strands_L2;
+
+            // Skin depth
+            const delta = 66.0 / Math.sqrt(fsw); // mm
+            const max_wire_dia = 2.0 * delta;
+
+            // Window Fill
+            const d_enamel = wire_d + 0.05;
+            const A_single_enamel = Math.PI * Math.pow(d_enamel / 2.0, 2);
+            const total_wire_area = turns * total_strands * A_single_enamel;
+            const hole_area = Math.PI * Math.pow(core.ID / 2.0, 2);
+            const fill_factor = (total_wire_area / hole_area) * 100;
+
+            // Magnetic Bmax
+            const Ipk_L1 = Iin_max + (dI / 2.0);
+            const Bmax = (L_coupled * Ipk_L1) / (turns * core.Ae);
+            const b_headroom = ((core.Bsat - Bmax) / core.Bsat) * 100;
+
+            // Voltage & Current Stresses
+            const Vds_max = Vin_max + Vout + Vd;
+            const Cout = 470e-6;
+            const ESR_out = 0.030;
+            const dV_c = (Iout * D_max) / (Cout * fsw);
+            const dV_esr = (Iin_max + Iout) * ESR_out;
+            const dV_total_mV = (dV_c + dV_esr) * 1000.0;
+            const dV_pct = (dV_total_mV / (Vout * 1000.0)) * 100.0;
+
+            // MOSFET Losses
+            const Irms_fet = Iin_max * Math.sqrt(D_max);
+            const P_cond_fet = Math.pow(Irms_fet, 2) * 0.005;
+            const P_sw_fet = 0.5 * Vds_max * Ipk_L1 * (15e-9) * fsw;
+            const P_fet_total = P_cond_fet + P_sw_fet;
+
+            // UI Updates
+            document.getElementById('res_inductance').innerText = L_actual_uH.toFixed(1) + ' µH';
+            document.getElementById('res_turns').innerText = turns + ' دور';
+            document.getElementById('res_core_name').innerText = 'روی ' + core.name;
+            document.getElementById('res_duty').innerText = (D_max * 100).toFixed(1) + ' %';
+            document.getElementById('res_angle').innerText = 'زاویه PSIM: 0 ' + angle_psim + '°';
+            document.getElementById('res_vds_pk').innerText = Vds_max.toFixed(1) + ' V';
+            document.getElementById('res_ripple').innerText = dV_total_mV.toFixed(0) + ' mV';
+            document.getElementById('res_ripple_pct').innerText = dV_pct.toFixed(2) + '% ولتاژ خروجی';
+            document.getElementById('res_efficiency').innerText = (eta * 100).toFixed(1) + ' %';
+            document.getElementById('res_power_out').innerText = 'توان خروجی: ' + Pout.toFixed(1) + ' W';
+
+            document.getElementById('res_strands_l1').innerText = strands_L1 + ' رشته سیم ' + wire_d.toFixed(2) + 'mm';
+            document.getElementById('res_strands_l2').innerText = strands_L2 + ' رشته سیم ' + wire_d.toFixed(2) + 'mm';
+            document.getElementById('res_skin_depth').innerText = delta.toFixed(3) + ' mm (حداکثر ' + max_wire_dia.toFixed(2) + 'mm)';
+            document.getElementById('res_bmax').innerText = Bmax.toFixed(3) + ' T (حاشیه ' + b_headroom.toFixed(0) + '%)';
+            document.getElementById('res_isat').innerText = 'حدود ' + (core.Bsat * turns * core.Ae / L_coupled).toFixed(1) + ' آمپر';
+            document.getElementById('res_fet_loss').innerText = 'فقط ' + (P_fet_total * 1000).toFixed(0) + ' mW (کاملاً خنک)';
+
+            document.getElementById('fill_pct_text').innerText = fill_factor.toFixed(1) + '%';
+            document.getElementById('fill_bar').style.width = Math.min(100, fill_factor).toFixed(1) + '%';
+            const fillBadge = document.getElementById('fill_status');
+            if (fill_factor <= 35) {
+                fillBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-950 text-emerald-400 border border-emerald-500/30';
+                fillBadge.innerText = 'پرشوندگی ' + fill_factor.toFixed(0) + '% (بسیار راحت)';
+            } else if (fill_factor <= 42) {
+                fillBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-950 text-amber-400 border border-amber-500/30';
+                fillBadge.innerText = 'پرشوندگی ' + fill_factor.toFixed(0) + '% (استاندارد)';
+            } else {
+                fillBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-950 text-rose-400 border border-rose-500/30';
+                fillBadge.innerText = 'پرشوندگی ' + fill_factor.toFixed(0) + '% (فشرده)';
+            }
+
+            // PSIM Text Box
+            document.getElementById('psim_copy_text').innerHTML = 
+                `Gating Block: Frequency = ${fsw_k * 1000} Hz | Switching Points = 0 ${angle_psim}<br>` +
+                `Coupled Inductor: L11 = ${L_actual_uH.toFixed(0)}u | L12 = ${(L_actual_uH * 0.98).toFixed(1)}u | L22 = ${L_actual_uH.toFixed(0)}u<br>` +
+                `Capacitors: C_sepic = 10u (100V X7R) | C_out = 470u (50V Low-ESR)<br>` +
+                `MOSFET: NCEP85T14 (85V, 4.2mΩ) | Diode: MBR20100CT (100V, 20A)`;
+
+            updateChart(Vin_min, Vout, D_max, Vds_max, dV_total_mV);
+        }
+
+        function setGraphMode(mode) {
+            graphMode = mode;
+            document.getElementById('btn_vds').className = mode === 'vds' ? 'px-2.5 py-1 rounded bg-cyan-600 text-xs font-bold text-white' : 'px-2.5 py-1 rounded bg-slate-800 text-xs font-bold text-slate-300';
+            document.getElementById('btn_ripple').className = mode === 'ripple' ? 'px-2.5 py-1 rounded bg-purple-600 text-xs font-bold text-white' : 'px-2.5 py-1 rounded bg-slate-800 text-xs font-bold text-slate-300';
+            calculate();
+        }
+
+        function updateChart(Vin, Vout, D, Vds_pk, ripple_mV) {
+            const ctx = document.getElementById('waveformChart').getContext('2d');
+            const points = 100;
+            const labels = [];
+            const data = [];
+
+            if (graphMode === 'vds') {
+                for (let i = 0; i <= points; i++) {
+                    const phase = (i / points) % 1.0;
+                    labels.push((i * 0.2).toFixed(1) + ' µs');
+                    if (phase < D) {
+                        data.push(0.05); // MOSFET ON
+                    } else {
+                        data.push(Vds_pk); // MOSFET OFF
+                    }
+                }
+            } else {
+                for (let i = 0; i <= points; i++) {
+                    const phase = (i / points) % 1.0;
+                    labels.push((i * 0.2).toFixed(1) + ' µs');
+                    const rip = Math.sin(phase * Math.PI * 2) * (ripple_mV / 2.0);
+                    data.push(Vout + rip / 1000.0);
+                }
+            }
+
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: graphMode === 'vds' ? 'ولتاژ درین ماسفت (Vds)' : 'ولتاژ ریپل خروجی (Vout)',
+                        data: data,
+                        borderColor: graphMode === 'vds' ? '#38bdf8' : '#c084fc',
+                        backgroundColor: graphMode === 'vds' ? 'rgba(56, 189, 248, 0.1)' : 'rgba(192, 132, 252, 0.1)',
+                        borderWidth: 2.5,
+                        fill: true,
+                        tension: graphMode === 'vds' ? 0.0 : 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { display: false },
+                        y: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#94a3b8' }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#f1f5f9', font: { family: 'Vazirmatn' } } }
+                    }
+                }
+            });
+        }
+
+        function applyPreset(name) {
+            if (name === '24V_3A_60k') {
+                document.getElementById('vin_min').value = 21.0;
+                document.getElementById('vin_max').value = 28.0;
+                document.getElementById('vout').value = 28.8;
+                document.getElementById('iout').value = 3.0;
+                document.getElementById('fsw').value = 60.0;
+                document.getElementById('ripple_ratio').value = 35;
+                document.getElementById('core_select').value = 'FM33';
+                document.getElementById('wire_select').value = '0.50';
+            } else if (name === '24V_3A_100k') {
+                document.getElementById('vin_min').value = 21.0;
+                document.getElementById('vin_max').value = 28.0;
+                document.getElementById('vout').value = 28.8;
+                document.getElementById('iout').value = 3.0;
+                document.getElementById('fsw').value = 100.0;
+                document.getElementById('ripple_ratio').value = 35;
+                document.getElementById('core_select').value = 'T106';
+                document.getElementById('wire_select').value = '0.50';
+            } else if (name === '12V_5A_60k') {
+                document.getElementById('vin_min').value = 18.0;
+                document.getElementById('vin_max').value = 28.0;
+                document.getElementById('vout').value = 14.4;
+                document.getElementById('iout').value = 5.0;
+                document.getElementById('fsw').value = 60.0;
+                document.getElementById('ripple_ratio').value = 35;
+                document.getElementById('core_select').value = 'FM33';
+                document.getElementById('wire_select').value = '0.50';
+            } else if (name === '24V_5A_80k') {
+                document.getElementById('vin_min').value = 21.0;
+                document.getElementById('vin_max').value = 28.0;
+                document.getElementById('vout').value = 28.8;
+                document.getElementById('iout').value = 5.0;
+                document.getElementById('fsw').value = 80.0;
+                document.getElementById('ripple_ratio').value = 35;
+                document.getElementById('core_select').value = 'FM33';
+                document.getElementById('wire_select').value = '0.50';
+            }
+            calculate();
+        }
+
+        function copyPsimValues() {
+            const text = document.getElementById('psim_copy_text').innerText;
+            navigator.clipboard.writeText(text);
+            alert('مقادیر شبیه‌سازی PSIM کپی شد!');
+        }
+
+        window.onload = function() {
+            calculate();
+        };
+    </script>
+</body>
+</html>

@@ -1,2446 +1,573 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>سیستم مهندسی تحلیل جامع اسنابر، ماسفت و ترانس فلای‌بک | ChangeOver 24V</title>
-
-<!-- Google Font: Vazirmatn + CDN Fallback -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css">
-
-<style>
-  :root {
-    /* High-Tech Dark Emerald Engineering Glassmorphism Palette */
-    --bg-base: #030807;
-    --bg-gradient: radial-gradient(circle at 50% -10%, #0c2d22 0%, #061713 45%, #020706 100%);
-    
-    --card-bg: rgba(8, 22, 18, 0.76);
-    --card-bg-subtle: rgba(5, 16, 13, 0.82);
-    --card-border: rgba(52, 211, 153, 0.18);
-    --card-border-hover: rgba(52, 211, 153, 0.45);
-    --card-inner-border: rgba(52, 211, 153, 0.08);
-    
-    /* Emerald, Mint, Cyan, Signal Colors */
-    --emerald-primary: #10b981;
-    --emerald-bright: #34d399;
-    --mint: #6ee7b7;
-    --teal: #14b8a6;
-    --cyan: #06b6d4;
-    --cyan-bright: #38bdf8;
-    
-    --gold: #34d399;
-    --gold-bright: #6ee7b7;
-    --copper: #22d3ee;
-    --amber: #f59e0b;
-    --warm-red: #f43f5e;
-    --warm-green: #10b981;
-    --warm-blue: #38bdf8;
-    --warm-violet: #a78bfa;
-    
-    /* Technical Typography */
-    --text-primary: #f0fdf4;
-    --text-secondary: #cbd5e1;
-    --text-muted: #7e968e;
-    --text-dim: #4d665f;
-  }
-
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-  }
-  
-  body {
-    background: var(--bg-gradient);
-    color: var(--text-primary);
-    padding: clamp(12px, 2vw, 24px);
-    min-height: 100vh;
-    font-size: 14px;
-    line-height: 1.6;
-    letter-spacing: -0.1px;
-    overflow-x: hidden;
-  }
-
-  .container {
-    width: 100%;
-    max-width: 1680px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
-
-  /* SVG Line Icon Styling */
-  .icon-svg {
-    width: 18px;
-    height: 18px;
-    stroke: var(--emerald-bright);
-    display: inline-block;
-    vertical-align: middle;
-    flex-shrink: 0;
-  }
-
-  /* Frosted Glass Component */
-  .glass-card {
-    background: var(--card-bg);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border: 1px solid var(--card-border);
-    border-radius: 14px;
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 20px rgba(16, 185, 129, 0.03);
-    transition: border-color 0.22s ease, box-shadow 0.22s ease;
-  }
-  .glass-card:hover {
-    border-color: var(--card-border-hover);
-    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 18px rgba(16, 185, 129, 0.12);
-  }
-
-  /* Executive Header */
-  header {
-    padding: 18px 26px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 14px;
-    border-top: 2px solid var(--emerald-bright);
-  }
-  .header-content h1 {
-    font-size: clamp(1.1rem, 2vw, 1.38rem);
-    font-weight: 800;
-    color: var(--emerald-bright);
-    text-shadow: 0 0 20px rgba(16, 185, 129, 0.25);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .header-content p {
-    font-size: clamp(0.75rem, 1.2vw, 0.86rem);
-    color: var(--text-muted);
-    margin-top: 4px;
-  }
-
-  .header-actions {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
-  .btn-download {
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(6, 182, 212, 0.22) 100%);
-    border: 1px solid var(--emerald-bright);
-    color: var(--mint);
-    padding: 8px 18px;
-    border-radius: 9px;
-    cursor: pointer;
-    font-size: 0.84rem;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    transition: all 0.2s ease;
-    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.15);
-  }
-  .btn-download:hover {
-    background: linear-gradient(135deg, var(--emerald-primary) 0%, var(--teal) 100%);
-    color: #020c08;
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
-  }
-
-  /* Preset Bar */
-  .preset-bar {
-    padding: 12px 20px;
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  .preset-label {
-    font-size: 0.84rem;
-    font-weight: 800;
-    color: var(--emerald-bright);
-    margin-left: 6px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .preset-btn {
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid var(--card-inner-border);
-    color: var(--text-secondary);
-    padding: 6px 14px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 0.8rem;
-    font-weight: 600;
-    transition: all 0.2s ease;
-    white-space: nowrap;
-  }
-  .preset-btn:hover {
-    background: rgba(16, 185, 129, 0.12);
-    color: var(--mint);
-    border-color: rgba(52, 211, 153, 0.35);
-  }
-  .preset-btn.active {
-    background: linear-gradient(135deg, var(--emerald-primary) 0%, #059669 100%);
-    color: #020c08;
-    border-color: var(--emerald-bright);
-    font-weight: 800;
-    box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
-  }
-
-  /* 2-COLUMN MAIN DASHBOARD LAYOUT */
-  .dashboard-layout {
-    display: grid;
-    grid-template-columns: minmax(480px, 540px) 1fr;
-    gap: 20px;
-    align-items: start;
-  }
-  @media (max-width: 1200px) {
-    .dashboard-layout {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  /* RIGHT COLUMN: ALL CARDS */
-  .right-column {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
-
-  /* LEFT COLUMN: OSCILLOSCOPE & MATH PROOF */
-  .left-column {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    position: sticky;
-    top: 16px;
-  }
-
-  /* Category Domain Card */
-  .category-box {
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    position: relative;
-  }
-  .box-top-line {
-    position: absolute;
-    top: 0;
-    left: 20px;
-    right: 20px;
-    height: 2px;
-    opacity: 0.85;
-  }
-  .category-box.mosfet-box .box-top-line { background: linear-gradient(90deg, transparent 0%, #38bdf8 50%, transparent 100%); }
-  .category-box.snubber-box .box-top-line { background: linear-gradient(90deg, transparent 0%, var(--emerald-bright) 50%, transparent 100%); }
-  .category-box.power-box .box-top-line { background: linear-gradient(90deg, transparent 0%, #2dd4bf 50%, transparent 100%); }
-
-  .cat-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid var(--card-inner-border);
-    padding-bottom: 10px;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .cat-title {
-    font-size: 0.98rem;
-    font-weight: 800;
-    color: var(--emerald-bright);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .cat-badge {
-    font-size: 0.72rem;
-    font-weight: 700;
-    padding: 3px 10px;
-    border-radius: 6px;
-    transition: all 0.25s ease;
-  }
-
-  .sub-heading {
-    font-size: 0.76rem;
-    font-weight: 700;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .sub-heading::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: rgba(52, 211, 153, 0.08);
-  }
-
-  /* Form Elements */
-  .form-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 11px;
-  }
-  .form-item {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .form-label-row {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-  }
-  .val-badge {
-    font-weight: 700;
-    font-size: 0.85rem;
-    color: var(--emerald-bright);
-  }
-  .input-control {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  input[type="range"] {
-    flex: 1;
-    height: 6px;
-    background: rgba(52, 211, 153, 0.12);
-    border-radius: 3px;
-    outline: none;
-    accent-color: var(--emerald-bright);
-    cursor: pointer;
-  }
-  input[type="number"], select {
-    background: rgba(4, 14, 11, 0.88);
-    border: 1px solid rgba(52, 211, 153, 0.22);
-    color: var(--text-primary);
-    padding: 6px 9px;
-    border-radius: 8px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    text-align: center;
-    outline: none;
-    transition: all 0.2s ease;
-  }
-  input[type="number"]:focus, select:focus {
-    border-color: var(--emerald-bright);
-    box-shadow: 0 0 10px rgba(52, 211, 153, 0.3);
-  }
-  select {
-    width: 100%;
-    text-align: right;
-    cursor: pointer;
-  }
-
-  /* Sleek Group Container */
-  .group-box {
-    background: rgba(52, 211, 153, 0.03);
-    border: 1px solid var(--card-inner-border);
-    border-radius: 10px;
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .group-box-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--text-secondary);
-  }
-
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 0.8rem;
-    color: var(--text-primary);
-    font-weight: 700;
-    cursor: pointer;
-    user-select: none;
-  }
-  .checkbox-label input[type="checkbox"] {
-    width: 15px;
-    height: 15px;
-    accent-color: var(--emerald-bright);
-    cursor: pointer;
-  }
-
-  /* Output Cards */
-  .output-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 10px;
-  }
-  .metric-card {
-    background: var(--card-bg-subtle);
-    border: 1px solid var(--card-inner-border);
-    border-radius: 11px;
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-  }
-  .metric-card:hover {
-    border-color: rgba(52, 211, 153, 0.35);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
-  }
-  .metric-card-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    font-size: 0.74rem;
-    color: var(--text-muted);
-    margin-bottom: 4px;
-  }
-  .metric-val {
-    font-size: 1.35rem;
-    font-weight: 900;
-    color: #f0fdf4;
-    display: flex;
-    align-items: baseline;
-    gap: 3px;
-  }
-  .metric-unit {
-    font-size: 0.76rem;
-    color: var(--text-muted);
-    font-weight: normal;
-  }
-  .metric-sub {
-    font-size: 0.72rem;
-    color: var(--text-muted);
-    margin-top: 4px;
-  }
-  .metric-sub b {
-    color: var(--emerald-bright);
-  }
-
-  /* Status Pills */
-  .pill {
-    font-size: 0.66rem;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 5px;
-    transition: all 0.2s ease;
-  }
-  .pill.safe { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
-  .pill.warn { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.35); }
-  .pill.danger { background: rgba(244, 63, 94, 0.15); color: #f43f5e; border: 1px solid rgba(244, 63, 94, 0.35); }
-
-  /* Scope Card */
-  .scope-card {
-    padding: 20px 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .scope-toolbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .scope-title {
-    font-size: 1.02rem;
-    font-weight: 800;
-    color: var(--emerald-bright);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .scope-actions {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
-  /* Zoom Control Buttons */
-  .zoom-ctrl-group {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    background: rgba(52, 211, 153, 0.05);
-    border: 1px solid rgba(52, 211, 153, 0.25);
-    border-radius: 8px;
-    padding: 2px 4px;
-  }
-  .btn-zoom {
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    padding: 4px 8px;
-    border-radius: 6px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .btn-zoom:hover {
-    background: rgba(52, 211, 153, 0.2);
-    color: var(--mint);
-  }
-  .btn-zoom-reset {
-    background: rgba(52, 211, 153, 0.12);
-    color: var(--mint);
-  }
-
-  .btn-live {
-    background: rgba(16, 185, 129, 0.18);
-    border: 1px solid var(--emerald-bright);
-    color: var(--mint);
-    padding: 5px 12px;
-    border-radius: 6px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    transition: all 0.2s ease;
-  }
-  .btn-live:hover {
-    background: var(--emerald-primary);
-    color: #020c08;
-  }
-  .btn-live.paused {
-    background: rgba(245, 158, 11, 0.15);
-    border-color: #fbbf24;
-    color: #fbbf24;
-  }
-
-  .ch-selectors {
-    display: flex;
-    gap: 14px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    flex-wrap: wrap;
-  }
-  .ch-option {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-    user-select: none;
-  }
-  .ch-option input { accent-color: var(--emerald-bright); cursor: pointer; }
-
-  .scope-hint-bar {
-    font-size: 0.74rem;
-    color: var(--text-muted);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0 4px;
-  }
-
-  .ctrl-scroll-toast {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background: rgba(4, 16, 12, 0.94);
-    border: 1px solid rgba(52, 211, 153, 0.45);
-    color: var(--mint);
-    font-size: 0.82rem;
-    font-weight: 700;
-    padding: 9px 18px;
-    border-radius: 8px;
-    box-shadow: 0 4px 25px rgba(0,0,0,0.8);
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.22s ease;
-    z-index: 20;
-    white-space: nowrap;
-    backdrop-filter: blur(10px);
-  }
-  .ctrl-scroll-toast.visible {
-    opacity: 1;
-  }
-
-  .canvas-container {
-    position: relative;
-    border-radius: 12px;
-    overflow: hidden;
-    background: #020705;
-    border: 1px solid rgba(52, 211, 153, 0.22);
-    box-shadow: inset 0 2px 14px rgba(0,0,0,0.92);
-    width: 100%;
-    height: 430px;
-    min-height: 430px;
-    max-height: 430px;
-    box-sizing: border-box;
-    user-select: none;
-  }
-  canvas {
-    width: 100% !important;
-    height: 100% !important;
-    max-width: 100% !important;
-    max-height: 430px !important;
-    display: block;
-    cursor: crosshair;
-    box-sizing: border-box;
-  }
-
-  .scope-hud {
-    position: absolute;
-    top: 14px;
-    left: 14px;
-    background: rgba(3, 12, 9, 0.94);
-    border: 1px solid rgba(52, 211, 153, 0.35);
-    border-radius: 8px;
-    padding: 8px 14px;
-    font-size: 0.76rem;
-    color: var(--text-secondary);
-    backdrop-filter: blur(12px);
-    pointer-events: none;
-    z-index: 10;
-    line-height: 1.7;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
-  }
-  .scope-hud b { color: var(--mint); }
-
-  /* Math & Formal Analysis Box */
-  .math-card {
-    padding: 20px 24px;
-    font-size: 0.82rem;
-    color: var(--text-secondary);
-    line-height: 1.85;
-  }
-  .math-card b { color: var(--emerald-bright); }
-  .math-card .val { color: var(--mint); font-weight: 700; }
-  .math-card .res { color: #34d399; font-weight: 700; }
-  .math-card .bad { color: #f43f5e; font-weight: 700; }
-
-  /* Actionable Engineering Fixes Box */
-  .fixes-box {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 12px;
-    margin-top: 14px;
-  }
-  .fix-card {
-    background: rgba(0, 0, 0, 0.35);
-    border: 1px solid var(--card-inner-border);
-    border-radius: 10px;
-    padding: 12px 14px;
-  }
-  .fix-title {
-    font-size: 0.84rem;
-    font-weight: 800;
-    color: var(--emerald-bright);
-    margin-bottom: 6px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .fix-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    background: rgba(16, 185, 129, 0.15);
-    border: 1px solid rgba(52, 211, 153, 0.35);
-    color: var(--mint);
-    font-size: 0.72rem;
-    font-weight: 800;
-    margin-left: 6px;
-  }
-  .fix-desc {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    line-height: 1.6;
-  }
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محاسبه‌گر و شبیه‌ساز مهندسی شارژر باتری SEPIC ۲۴ ولت و ۱۲ ولت</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&display=swap');
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            background-color: #0f172a;
+            color: #f1f5f9;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 1rem;
+        }
+        .slider-custom {
+            accent-color: #38bdf8;
+        }
+        .metric-badge {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+    </style>
 </head>
-<body>
+<body class="min-h-screen p-4 md:p-8">
 
-<div class="container">
-
-  <!-- Executive Header -->
-  <header class="glass-card">
-    <div class="header-content">
-      <h1><svg class="icon-svg" style="width:22px;height:22px;" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg> سیستم مهندسی تحلیل جامع اسنابر، ماسفت و ترانس فلای‌بک (ChangeOver 24V)</h1>
-      <p>محاسبه‌گر دقیق مداری بر اساس استاندارد بین‌المللی Fairchild AN-4147 و ST AN-1048</p>
-    </div>
-    <div class="header-actions">
-      <button class="btn-download" onclick="downloadCurrentHtml()">
-        <svg class="icon-svg" style="width:16px;height:16px;" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> دریافت فایل کامل شبیه‌ساز (HTML)
-      </button>
-    </div>
-  </header>
-
-  <!-- Preset Bar -->
-  <div class="preset-bar glass-card">
-    <span class="preset-label"><svg class="icon-svg" style="width:16px;height:16px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="12 8 8 12 12 16 12 8"/></svg> حالات کاری پیش‌فرض:</span>
-    <button class="preset-btn" id="btn_current" onclick="setPreset('current')">مدار استاندارد (3.3kΩ / 10nF / 15:10)</button>
-    <button class="preset-btn" id="btn_no_hs" onclick="setPreset('no_hs')">بدون هیت‌سینک (IRF640 داغ)</button>
-    <button class="preset-btn" id="btn_mod_1k" onclick="setPreset('mod_1k')">مقاومت ۱kΩ (Rsn=1kΩ)</button>
-    <button class="preset-btn" id="btn_small_c" onclick="setPreset('small_c')">خازن ۱nF (ریپل بالا)</button>
-    <button class="preset-btn" id="btn_opt_rcd" onclick="setPreset('opt_rcd')">RCD بهینه با ۵ وات (پکیج 5W)</button>
-    <button class="preset-btn" id="btn_rcdz" onclick="setPreset('rcdz')">هیبرید RCDZ با TVS (مدل P6KE51A)</button>
-    <button class="preset-btn" id="btn_sandwich" onclick="setPreset('sandwich')">سیم‌پیچی ساندویچی کم‌نشتی</button>
-  </div>
-
-  <!-- 2-COLUMN MAIN DASHBOARD: RIGHT (CARDS) | LEFT (CHART / SCOPE) -->
-  <div class="dashboard-layout">
-
-    <!-- RIGHT COLUMN: ALL CARDS (کارت‌ها همه در سمت راست) -->
-    <div class="right-column">
-
-      <!-- Card 1: Power MOSFET -->
-      <div class="category-box mosfet-box glass-card">
-        <div class="box-top-line"></div>
-        
-        <div class="cat-header">
-          <div class="cat-title" style="color:var(--cyan-bright);">
-            <svg class="icon-svg" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
-            <span>۱. ماسفت قدرت و تحلیل حرارتی (Power MOSFET)</span>
-          </div>
-          <span class="cat-badge pill" id="pill_mosfet_top">وضعیت: استاندارد</span>
+    <!-- Header -->
+    <header class="max-w-7xl mx-auto mb-8 text-center">
+        <div class="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-cyan-400 text-sm mb-3">
+            <i class="fa-solid fa-bolt-lightning text-amber-400"></i>
+            طراحی مهندسی منبع تغذیه و شارژر باتری با میکروکنترلر (Digital SEPIC)
         </div>
+        <h1 class="text-3xl md:text-5xl font-black bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 bg-clip-text text-transparent">
+            محاسبه‌گر و شبیه‌ساز مهندسی مبدل SEPIC
+        </h1>
+        <p class="text-slate-400 mt-2 text-sm md:text-base max-w-3xl mx-auto">
+            محاسبه دقیق اندوکتانس، تعداد دور سیم‌پیچی، اثر پوستی، ریپل ولتاژ، توان تلفاتی، پارامترهای PSIM و برآورد هزینه دلاری
+        </p>
+    </header>
 
-        <!-- Controls -->
-        <div class="sub-heading">تنظیمات ترانزیستور، ولتاژ شکست و هیت‌سینک</div>
-        <div class="form-grid">
-          <div class="form-item">
-            <div class="form-label-row"><span>مدل ماسفت قدرت</span></div>
-            <select id="mosfet_model" oninput="updateMosfetParams()" onchange="updateMosfetParams()">
-              <option value="IRF640" selected>IRF640PBF (Vdss=200V, Rds=0.18Ω) - مدل شماتیک برد</option>
-              <option value="IRFB4227">IRFB4227 (Vdss=200V, Rds=0.021Ω) - فوق‌العاده خنک</option>
-              <option value="IRFB4610">IRFB4610 (Vdss=100V, Rds=0.014Ω) - راندمان ماکزیمم</option>
-              <option value="IRF540N">IRF540N (Vdss=100V, Rds=0.044Ω) - اقتصادی و خنک</option>
-              <option value="CUSTOM">تنظیم دستی حد ولتاژ شکست (Custom Vdss)</option>
-            </select>
-          </div>
+    <main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8">
 
-          <div class="form-item">
-            <div class="form-label-row">
-              <span>حد ولتاژ شکست ترانزیستور (Vdss Rating)</span>
-              <span class="val-badge" id="lbl_vdss" style="color:var(--warm-red);">200 V</span>
-            </div>
-            <div class="input-control">
-              <input type="range" id="vdss" min="60" max="600" step="10" value="200" oninput="syncVal('vdss', this.value, this)" onchange="syncVal('vdss', this.value, this)">
-              <input type="number" id="vdss_num" value="200" step="10" oninput="syncVal('vdss', this.value, this)" onchange="syncVal('vdss', this.value, this)">
-            </div>
-          </div>
+        <!-- Left Column: Controls and Inputs (5 cols) -->
+        <section class="lg:col-span-5 space-y-6">
 
-          <div class="form-item">
-            <div class="form-label-row">
-              <span>مقاومت درین-سورس روشن (Rds_on)</span>
-              <span class="val-badge" id="lbl_rdson">0.180 Ω</span>
-            </div>
-            <div class="input-control">
-              <input type="range" id="rdson" min="0.005" max="0.400" step="0.005" value="0.180" oninput="syncVal('rdson', this.value, this)" onchange="syncVal('rdson', this.value, this)">
-              <input type="number" id="rdson_num" value="0.180" step="0.005" oninput="syncVal('rdson', this.value, this)" onchange="syncVal('rdson', this.value, this)">
-            </div>
-          </div>
-
-          <!-- Heatsink Option Box -->
-          <div class="group-box">
-            <div class="group-box-header">
-              <label class="checkbox-label">
-                <input type="checkbox" id="chk_heatsink" checked onchange="toggleHeatsinkCheckbox()">
-                <span>نصب هیت‌سینک روی ماسفت (Heatsink)</span>
-              </label>
-              <span class="val-badge" id="lbl_temp_drop" style="color:var(--warm-green); font-size:0.8rem;">-197°C کاهش دما</span>
+            <!-- Presets Card -->
+            <div class="glass-card p-5 shadow-xl border-t-2 border-cyan-500">
+                <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-3">
+                    <i class="fa-solid fa-sliders text-cyan-400"></i>
+                    انتخاب پروفایل آماده (Presets)
+                </h2>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="applyPreset('24V_3A_60k')" class="p-2.5 rounded-lg bg-slate-800 hover:bg-cyan-900/50 border border-slate-700 hover:border-cyan-500 text-xs font-semibold transition text-right">
+                        <span class="text-cyan-400 block font-bold">🔋 شارژر ۲۴ ولت ۳ آمپر (۶۰kHz)</span>
+                        <span class="text-slate-400 text-[11px]">Vin: 21V-28V | Vout: 28.8V</span>
+                    </button>
+                    <button onclick="applyPreset('24V_3A_100k')" class="p-2.5 rounded-lg bg-slate-800 hover:bg-cyan-900/50 border border-slate-700 hover:border-cyan-500 text-xs font-semibold transition text-right">
+                        <span class="text-cyan-400 block font-bold">⚡ شارژر ۲۴ ولت ۳ آمپر (۱۰۰kHz)</span>
+                        <span class="text-slate-400 text-[11px]">سلف کوچکتر ۳۳uH | راندمان بالا</span>
+                    </button>
+                    <button onclick="applyPreset('12V_5A_60k')" class="p-2.5 rounded-lg bg-slate-800 hover:bg-cyan-900/50 border border-slate-700 hover:border-cyan-500 text-xs font-semibold transition text-right">
+                        <span class="text-emerald-400 block font-bold">🚗 شارژر ۱۲ ولت ۵ آمپر</span>
+                        <span class="text-slate-400 text-[11px]">Vin: 18V-30V | Vout: 14.4V</span>
+                    </button>
+                    <button onclick="applyPreset('24V_5A_80k')" class="p-2.5 rounded-lg bg-slate-800 hover:bg-cyan-900/50 border border-slate-700 hover:border-cyan-500 text-xs font-semibold transition text-right">
+                        <span class="text-amber-400 block font-bold">💪 شارژر پرقدرت ۲۴V ۵A</span>
+                        <span class="text-slate-400 text-[11px]">Pout: 144W | جریان بالا</span>
+                    </button>
+                </div>
             </div>
 
-            <div class="form-item" id="heatsink_ctrl_group">
-              <div class="form-label-row">
-                <span>وضعیت هیت‌سینک و مقاومت حرارتی (Rth)</span>
-                <span class="val-badge" id="lbl_rth">14.0 °C/W</span>
-              </div>
-              <div class="input-control">
-                <select id="heatsink_type" oninput="updateHeatsinkSelect()" onchange="updateHeatsinkSelect()" style="flex:1;">
-                  <option value="none">❌ بدون هیت‌سینک (هوای آزاد TO-220 با Rth = 62°C/W)</option>
-                  <option value="14.0" selected>✅ هیت‌سینک گیره‌ای آلومینیومی استاندارد TO-220 (14°C/W)</option>
-                  <option value="6.5">✅ هیت‌سینک پره‌دار متوسط (6.5°C/W)</option>
-                  <option value="3.0">✅ هیت‌سینک بزرگ اکستروژن حرفه‌ای (3.0°C/W)</option>
-                  <option value="1.5">✅ هیت‌سینک بزرگ + فن دمنده فعال (1.5°C/W)</option>
-                  <option value="custom">⚙️ تنظیم دستی مقاومت حرارتی Rth</option>
-                </select>
-                <input type="number" id="rth_num" value="14.0" step="0.5" min="0.5" max="70" oninput="syncRth(this.value)" style="width:75px;">
-              </div>
-            </div>
-          </div>
-        </div>
+            <!-- Operating Specs Inputs -->
+            <div class="glass-card p-6 shadow-xl space-y-5">
+                <h2 class="text-lg font-bold text-white flex items-center gap-2 border-b border-slate-700/60 pb-3">
+                    <i class="fa-solid fa-microchip text-sky-400"></i>
+                    مشخصات ولتاژ، جریان و فرکانس
+                </h2>
 
-        <!-- Outputs -->
-        <div class="sub-heading" style="margin-top:4px;">نتایج اختصاصی ماسفت قدرت</div>
-        <div class="output-grid">
-          <div class="metric-card">
-            <div class="metric-card-top">
-              <span>دمای پیوند (Tj)</span>
-              <span class="pill warn" id="pill_mosfet">گرم</span>
-            </div>
-            <div class="metric-val">
-              <span id="res_tmos">87</span><span class="metric-unit">°C</span>
-            </div>
-            <div class="metric-sub">بدون هیت‌سینک: <b id="res_tmos_no_hs" style="color:var(--warm-red);">284°C</b></div>
-          </div>
+                <!-- Vin min & max -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">حداقل ولتاژ ورودی ($V_{in\_min}$)</span>
+                            <span id="vin_min_val" class="text-cyan-400 font-bold">21.0 V</span>
+                        </div>
+                        <input type="range" id="vin_min" min="10" max="26" step="0.5" value="21.0" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">حداکثر ولتاژ ورودی ($V_{in\_max}$)</span>
+                            <span id="vin_max_val" class="text-cyan-400 font-bold">28.0 V</span>
+                        </div>
+                        <input type="range" id="vin_max" min="24" max="38" step="0.5" value="28.0" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                </div>
 
-          <div class="metric-card">
-            <div class="metric-card-top">
-              <span>تلفات ماسفت (Pmos)</span>
-              <span class="pill safe" id="pill_pcond">Irms=3.27A</span>
-            </div>
-            <div class="metric-val">
-              <span id="res_pmos">4.09</span><span class="metric-unit">W</span>
-            </div>
-            <div class="metric-sub">هدایتی: <b id="res_pcond">2.89 W</b> | سوئیچینگ: <b id="res_psw">1.20 W</b></div>
-          </div>
+                <!-- Vout & Iout -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">ولتاژ شارژ خروجی ($V_{out}$)</span>
+                            <span id="vout_val" class="text-cyan-400 font-bold">28.8 V</span>
+                        </div>
+                        <input type="range" id="vout" min="12" max="36" step="0.2" value="28.8" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">جریان شارژ خروجی ($I_{out}$)</span>
+                            <span id="iout_val" class="text-cyan-400 font-bold">3.0 A</span>
+                        </div>
+                        <input type="range" id="iout" min="0.5" max="8" step="0.25" value="3.0" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                </div>
 
-          <div class="metric-card">
-            <div class="metric-card-top">
-              <span>حاشیه شکست (Vdss)</span>
-              <span class="pill safe" id="pill_vdss_margin">امن</span>
-            </div>
-            <div class="metric-val">
-              <span id="res_vmargin">71.0</span><span class="metric-unit">V</span>
-            </div>
-            <div class="metric-sub">حد شکست: <b id="res_vdss_sub" style="color:var(--warm-red);">200 V</b> (<b id="res_margin_pct">36%</b>)</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Card 2: Snubber, Clamp & TVS -->
-      <div class="category-box snubber-box glass-card">
-        <div class="box-top-line"></div>
-        
-        <div class="cat-header">
-          <div class="cat-title" style="color:var(--emerald-bright);">
-            <svg class="icon-svg" viewBox="0 0 24 24"><path d="M2 12h4l2-4 4 8 4-8 2 4h4"/><circle cx="12" cy="12" r="9" stroke-dasharray="2 3"/></svg>
-            <span>۲. اسنابر، کلمپ، مقاومت و دیود TVS</span>
-          </div>
-          <span class="cat-badge pill" id="pill_snubber_top">وضعیت: استاندارد</span>
-        </div>
-
-        <!-- Controls -->
-        <div class="sub-heading">مشخصات مداری، مقاومت، خازن و کلمپ</div>
-        <div class="form-grid">
-          <div class="form-item">
-            <div class="form-label-row"><span>نوع توپولوژی مدار اسنابر</span></div>
-            <select id="snubber_type" oninput="runSimulation()" onchange="runSimulation()">
-              <option value="RCD" selected>RCD استاندارد (مقاومت + خازن + دیود سریع UF4007)</option>
-              <option value="RCDZ">RCDZ هیبرید ترکیبی (RCD موازی با دیود کلمپ TVS)</option>
-              <option value="RC">RC خالص دمپینگ (بدون دیود کلمپ)</option>
-            </select>
-          </div>
-
-          <!-- Resistor Sub-Section -->
-          <div class="form-item">
-            <div class="form-label-row">
-              <span>مقاومت اسنابر (Rsn)</span>
-              <span class="val-badge" id="lbl_rsn">3300 Ω</span>
-            </div>
-            <div class="input-control">
-              <input type="range" id="rsn" min="10" max="25000" step="50" value="3300" oninput="syncVal('rsn', this.value, this)" onchange="syncVal('rsn', this.value, this)">
-              <input type="number" id="rsn_num" value="3300" oninput="syncVal('rsn', this.value, this)" onchange="syncVal('rsn', this.value, this)">
-            </div>
-          </div>
-
-          <div class="form-item">
-            <div class="form-label-row">
-              <span>توان نامی پکیج فیزیکی مقاومت</span>
-              <span class="val-badge" id="lbl_prated">2.0 W</span>
-            </div>
-            <select id="prated" oninput="runSimulation()" onchange="runSimulation()">
-              <option value="0.5">0.5 وات (معمولی ۱/۲W)</option>
-              <option value="1.0">1.0 وات (متال‌فیلم ۱W)</option>
-              <option value="2.0" selected>2.0 وات (استاندارد ۲W - پکیج شماتیک R62)</option>
-              <option value="3.0">3.0 وات (پاور ۳W)</option>
-              <option value="5.0">5.0 وات (آجری / سرامیکی ۵W)</option>
-              <option value="10.0">10.0 وات (آجری بزرگ ۱۰W)</option>
-            </select>
-          </div>
-
-          <!-- Capacitor Sub-Section -->
-          <div class="form-item">
-            <div class="form-label-row">
-              <span>ظرفیت خازن اسنابر (Csn)</span>
-              <span class="val-badge" id="lbl_csn">10.0 nF</span>
-            </div>
-            <div class="input-control">
-              <input type="range" id="csn" min="0.5" max="680" step="0.5" value="10" oninput="syncVal('csn', this.value, this)" onchange="syncVal('csn', this.value, this)">
-              <input type="number" id="csn_num" value="10" step="1" oninput="syncVal('csn', this.value, this)" onchange="syncVal('csn', this.value, this)">
-            </div>
-          </div>
-
-          <!-- TVS Sub-Section (Visible only when RCDZ) -->
-          <div class="form-item" id="group_tvs_ctrls" style="display:none;">
-            <div class="form-label-row">
-              <span>مشخصات و پکیج دیود TVS کلمپ</span>
-              <span class="val-badge" id="lbl_vz" style="color:var(--warm-violet);">51 V (P6KE)</span>
-            </div>
-            <div class="input-control">
-              <select id="vz" oninput="runSimulation()" onchange="runSimulation()" style="flex:1;">
-                <option value="33">33 ولت (P6KE33A / 1.5KE33A)</option>
-                <option value="36">36 ولت (P6KE36A / 1.5KE36A)</option>
-                <option value="43">43 ولت (P6KE43A / 1.5KE43A)</option>
-                <option value="51" selected>51 ولت (P6KE51A / 1.5KE51A)</option>
-                <option value="56">56 ولت (P6KE56A / 1.5KE56A)</option>
-                <option value="68">68 ولت (P6KE68A / 1.5KE68A)</option>
-                <option value="75">75 ولت (P6KE75A / 1.5KE75A)</option>
-                <option value="82">82 ولت (P6KE82A / 1.5KE82A)</option>
-                <option value="100">100 ولت (P6KE100A / 1.5KE100A)</option>
-              </select>
-              <select id="tvs_package" oninput="runSimulation()" onchange="runSimulation()" style="flex:1;">
-                <option value="P6KE" selected>پکیج P6KE (توان 5W)</option>
-                <option value="1.5KE">پکیج 1.5KE (توان 6.5W)</option>
-                <option value="SMBJ">پکیج SMD مدل SMBJ (5W)</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- Outputs -->
-        <div class="sub-heading" style="margin-top:4px;">نتایج اختصاصی اسنابر، مقاومت و TVS</div>
-        <div class="output-grid">
-          <div class="metric-card">
-            <div class="metric-card-top">
-              <span>تلفات مقاومت (PR)</span>
-              <span class="pill danger" id="pill_pr">اضافه توان</span>
-            </div>
-            <div class="metric-val">
-              <span id="res_pr">3.09</span><span class="metric-unit">W</span>
-            </div>
-            <div class="metric-sub">درصد توان نامی: <b id="res_pr_pct">155% (2.0W)</b></div>
-          </div>
-
-          <div class="metric-card">
-            <div class="metric-card-top">
-              <span>دمای بدنه مقاومت (TR)</span>
-              <span class="pill danger" id="pill_temp">بسیار داغ!</span>
-            </div>
-            <div class="metric-val">
-              <span id="res_temp">133</span><span class="metric-unit">°C</span>
-            </div>
-            <div class="metric-sub">توان سلف نشتی: <b id="res_pleak_sub">2.33 W</b></div>
-          </div>
-
-          <!-- TVS Metrics (visible when RCDZ) -->
-          <div class="metric-card" id="card_tvs_power" style="display:none;">
-            <div class="metric-card-top">
-              <span>توان اتلافی TVS</span>
-              <span class="pill safe" id="pill_ptvs">خنک</span>
-            </div>
-            <div class="metric-val">
-              <span id="res_ptvs">0.00</span><span class="metric-unit">W</span>
-            </div>
-            <div class="metric-sub">سهم کلمپ TVS: <b id="res_ptvs_pct">0%</b></div>
-          </div>
-
-          <div class="metric-card" id="card_tvs_temp" style="display:none;">
-            <div class="metric-card-top">
-              <span>دمای پیوند TVS</span>
-              <span class="pill safe" id="pill_ttvs">خنک</span>
-            </div>
-            <div class="metric-val">
-              <span id="res_ttvs">25</span><span class="metric-unit">°C</span>
-            </div>
-            <div class="metric-sub">ولتاژ کلمپ Vz: <b id="res_vz_sub">51 V</b></div>
-          </div>
-
-          <div class="metric-card">
-            <div class="metric-card-top">
-              <span>ریپل خازن (ΔVsn)</span>
-              <span class="pill safe" id="pill_ripple">مطلوب</span>
-            </div>
-            <div class="metric-val">
-              <span id="res_ripple">61.2</span><span class="metric-unit">V</span>
-            </div>
-            <div class="metric-sub">ثابت زمانی دشارژ: <b id="res_tau">1.65 × Ts</b></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Card 3: Power, Load & Transformer -->
-      <div class="category-box power-box glass-card">
-        <div class="box-top-line"></div>
-        
-        <div class="cat-header">
-          <div class="cat-title" style="color:var(--mint);">
-            <svg class="icon-svg" viewBox="0 0 24 24"><path d="M2 12h3a3 3 0 0 1 6 0 3 3 0 0 1 6 0 3 3 0 0 1 6 0h3"/><line x1="2" y1="7" x2="22" y2="7"/><line x1="2" y1="17" x2="22" y2="17"/></svg>
-            <span>۳. تغذیه، بار و ترانسفورمر (Power & Trans)</span>
-          </div>
-          <span class="cat-badge pill" id="pill_power_top">مد DCM/BCM</span>
-        </div>
-
-        <!-- Controls -->
-        <div class="sub-heading">مشخصات منبع، بار و ترانس Trans1/Trans2</div>
-        <div class="form-grid">
-          <div class="form-item">
-            <div class="form-label-row">
-              <span>حالت کنترل دیوتی‌سایکل</span>
-            </div>
-            <select id="duty_mode" oninput="toggleDutyMode()" onchange="toggleDutyMode()">
-              <option value="auto" selected>خودکار (DCM Closed-Loop: محاسبه از توان بار و Vin)</option>
-              <option value="manual">دستی (Manual Duty Cycle: تنظیم مستقیم D)</option>
-            </select>
-          </div>
-
-          <div class="form-item" id="group_manual_duty" style="display:none;">
-            <div class="form-label-row">
-              <span>دیوتی‌سایکل دستی (D)</span>
-              <span class="val-badge" id="lbl_duty_manual">28.5 %</span>
-            </div>
-            <div class="input-control">
-              <input type="range" id="duty_manual" min="10" max="65" step="0.5" value="28.5" oninput="syncVal('duty_manual', this.value, this)" onchange="syncVal('duty_manual', this.value, this)">
-              <input type="number" id="duty_manual_num" value="28.5" step="0.5" oninput="syncVal('duty_manual', this.value, this)" onchange="syncVal('duty_manual', this.value, this)">
-            </div>
-          </div>
-
-          <div class="form-item">
-            <div class="form-label-row">
-              <span>ولتاژ ورودی ماکزیمم (Vin)</span>
-              <span class="val-badge" id="lbl_vin">28.0 V</span>
-            </div>
-            <div class="input-control">
-              <input type="range" id="vin" min="18" max="36" step="0.5" value="28" oninput="syncVal('vin', this.value, this)" onchange="syncVal('vin', this.value, this)">
-              <input type="number" id="vin_num" value="28" step="0.5" oninput="syncVal('vin', this.value, this)" onchange="syncVal('vin', this.value, this)">
-            </div>
-          </div>
-
-          <div class="form-item">
-            <div class="form-label-row">
-              <span>ولتاژ خروجی شارژ باتری (Vout)</span>
-              <span class="val-badge" id="lbl_vout">14.4 V</span>
-            </div>
-            <div class="input-control">
-              <input type="range" id="vout" min="10" max="16" step="0.1" value="14.4" oninput="syncVal('vout', this.value, this)" onchange="syncVal('vout', this.value, this)">
-              <input type="number" id="vout_num" value="14.4" step="0.1" oninput="syncVal('vout', this.value, this)" onchange="syncVal('vout', this.value, this)">
-            </div>
-          </div>
-
-          <div class="form-item">
-            <div class="form-label-row">
-              <span>جریان بار خروجی (Iout)</span>
-              <span class="val-badge" id="lbl_iout">2.5 A</span>
-            </div>
-            <div class="input-control">
-              <input type="range" id="iout" min="0.5" max="5.0" step="0.1" value="2.5" oninput="syncVal('iout', this.value, this)" onchange="syncVal('iout', this.value, this)">
-              <input type="number" id="iout_num" value="2.5" step="0.1" oninput="syncVal('iout', this.value, this)" onchange="syncVal('iout', this.value, this)">
-            </div>
-          </div>
-
-          <div class="form-item">
-            <div class="form-label-row">
-              <span>فرکانس سوئیچینگ (fsw)</span>
-              <span class="val-badge" id="lbl_fsw">50 kHz</span>
-            </div>
-            <div class="input-control">
-              <input type="range" id="fsw" min="20" max="100" step="5" value="50" oninput="syncVal('fsw', this.value, this)" onchange="syncVal('fsw', this.value, this)">
-              <input type="number" id="fsw_num" value="50" step="5" oninput="syncVal('fsw', this.value, this)" onchange="syncVal('fsw', this.value, this)">
-            </div>
-          </div>
-
-          <!-- Dedicated Transformer Specification Box -->
-          <div class="group-box" style="border-color: rgba(226, 183, 116, 0.28); background: rgba(226, 183, 116, 0.03);">
-            <div class="group-box-header">
-              <span style="font-weight: 800; color: var(--mint); font-size: 0.85rem; display:flex; align-items:center; gap:6px;"><svg class="icon-svg" viewBox="0 0 24 24"><path d="M2 12h3a3 3 0 0 1 6 0 3 3 0 0 1 6 0 3 3 0 0 1 6 0h3"/><line x1="2" y1="7" x2="22" y2="7"/><line x1="2" y1="17" x2="22" y2="17"/></svg> مشخصات سیم‌پیچی و دورهای ترانسفورماتور فلای‌بک</span>
-              <span class="val-badge" id="lbl_turns_calc" style="color:var(--copper);">15:10 (n = 1.50)</span>
+                <!-- Frequency & Ripple Ratio -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">فرکانس سوئیچینگ ($f_{sw}$)</span>
+                            <span id="fsw_val" class="text-cyan-400 font-bold">60.0 kHz</span>
+                        </div>
+                        <input type="range" id="fsw" min="20" max="150" step="5" value="60.0" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">ضریب ریپل جریان ($\% \Delta I_L$)</span>
+                            <span id="ripple_ratio_val" class="text-cyan-400 font-bold">35 %</span>
+                        </div>
+                        <input type="range" id="ripple_ratio" min="15" max="50" step="1" value="35" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                </div>
             </div>
 
-            <!-- Np: Primary Turns -->
-            <div class="form-item">
-              <div class="form-label-row">
-                <span>تعداد دور اولیه ترانس (Np)</span>
-                <span class="val-badge" id="lbl_np">14 دور</span>
-              </div>
-              <div class="input-control">
-                <input type="range" id="np" min="1" max="100" step="1" value="14" oninput="syncVal('np', this.value, this); updateTransformerTurns();" onchange="syncVal('np', this.value, this); updateTransformerTurns();">
-                <input type="number" id="np_num" value="14" step="1" min="1" max="120" oninput="syncVal('np', this.value, this); updateTransformerTurns();" onchange="syncVal('np', this.value, this); updateTransformerTurns();">
-              </div>
+            <!-- Magnetics & Wire Selection -->
+            <div class="glass-card p-6 shadow-xl space-y-5">
+                <h2 class="text-lg font-bold text-white flex items-center gap-2 border-b border-slate-700/60 pb-3">
+                    <i class="fa-solid fa-ring text-amber-400"></i>
+                    انتخاب هسته مغناطیسی و سیم لاکی
+                </h2>
+
+                <!-- Core Select -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1">مدل هسته توروئیدی پودر آهن / سندوست</label>
+                    <select id="core_select" class="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white focus:border-cyan-500 focus:outline-none" onchange="calculate()">
+                        <option value="FM33" selected>هسته FM33 / T130-26 (زرد/سفید ۳۳mm - AL = 110 nH/T²)</option>
+                        <option value="T106">هسته T106-26 (زرد/سفید ۲۷mm - AL = 93 nH/T²)</option>
+                        <option value="FM23">هسته FM23 / T90-26 (زرد/سفید ۲۳mm - AL = 70 nH/T²)</option>
+                        <option value="KS106">هسته سندوست مشکی KS106 (سایز ۲۷mm - AL = 75 nH/T²)</option>
+                    </select>
+                </div>
+
+                <!-- Wire Gauge & Current Density -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">نمره سیم لاکی موجود</label>
+                        <select id="wire_select" class="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm text-white focus:border-cyan-500 focus:outline-none" onchange="calculate()">
+                            <option value="0.50" selected>سیم نمره ۵۰ (قطر ۰.۵۰ میلی‌متر)</option>
+                            <option value="0.40">سیم نمره ۴۰ (قطر ۰.۴۰ میلی‌متر)</option>
+                            <option value="0.60">سیم نمره ۶۰ (قطر ۰.۶۰ میلی‌متر)</option>
+                            <option value="0.80">سیم نمره ۸۰ (قطر ۰.۸۰ میلی‌متر)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-slate-300">چگالی جریان ($J$)</span>
+                            <span id="current_density_val" class="text-cyan-400 font-bold">4.5 A/mm²</span>
+                        </div>
+                        <input type="range" id="current_density" min="3.0" max="6.0" step="0.25" value="4.5" class="w-full slider-custom" oninput="calculate()">
+                    </div>
+                </div>
             </div>
 
-            <!-- Ns: Secondary Turns -->
-            <div class="form-item">
-              <div class="form-label-row">
-                <span>تعداد دور ثانویه ترانس (Ns)</span>
-                <span class="val-badge" id="lbl_ns">10 دور</span>
-              </div>
-              <div class="input-control">
-                <input type="range" id="ns" min="1" max="60" step="1" value="10" oninput="syncVal('ns', this.value, this); updateTransformerTurns();" onchange="syncVal('ns', this.value, this); updateTransformerTurns();">
-                <input type="number" id="ns_num" value="10" step="1" min="1" max="80" oninput="syncVal('ns', this.value, this); updateTransformerTurns();" onchange="syncVal('ns', this.value, this); updateTransformerTurns();">
-              </div>
+        </section>
+
+        <!-- Right Column: Results & Graphs (7 cols) -->
+        <section class="lg:col-span-7 space-y-6">
+
+            <!-- Key Results Cards Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div class="glass-card p-4 text-center border-t-2 border-sky-400">
+                    <span class="text-xs text-slate-400 block mb-1">اندوکتانس سلف کوپل</span>
+                    <span id="res_inductance" class="text-2xl font-black text-sky-400">65.8 µH</span>
+                    <span class="text-[11px] text-slate-400 block mt-1">(استاندارد: ۶۸µH)</span>
+                </div>
+                <div class="glass-card p-4 text-center border-t-2 border-amber-400">
+                    <span class="text-xs text-slate-400 block mb-1">تعداد دور سیم‌پیچی</span>
+                    <span id="res_turns" class="text-2xl font-black text-amber-400">25 دور</span>
+                    <span id="res_core_name" class="text-[11px] text-slate-400 block mt-1">روی هسته FM33</span>
+                </div>
+                <div class="glass-card p-4 text-center border-t-2 border-emerald-400">
+                    <span class="text-xs text-slate-400 block mb-1">دیوتی‌سایکل ($D_{max}$)</span>
+                    <span id="res_duty" class="text-2xl font-black text-emerald-400">58.3 %</span>
+                    <span id="res_angle" class="text-[11px] text-emerald-300 block mt-1">زاویه PSIM: 0 210°</span>
+                </div>
+                <div class="glass-card p-4 text-center border-t-2 border-indigo-400">
+                    <span class="text-xs text-slate-400 block mb-1">پیک ولتاژ درین ماسفت</span>
+                    <span id="res_vds_pk" class="text-2xl font-black text-indigo-400">57.3 V</span>
+                    <span class="text-[11px] text-emerald-400 block mt-1">ماسفت 85V یا 100V</span>
+                </div>
+                <div class="glass-card p-4 text-center border-t-2 border-purple-400">
+                    <span class="text-xs text-slate-400 block mb-1">ریپل ولتاژ خروجی ($\Delta V$)</span>
+                    <span id="res_ripple" class="text-2xl font-black text-purple-400">215 mV</span>
+                    <span id="res_ripple_pct" class="text-[11px] text-purple-300 block mt-1">0.75% ولتاژ خروجی</span>
+                </div>
+                <div class="glass-card p-4 text-center border-t-2 border-cyan-400">
+                    <span class="text-xs text-slate-400 block mb-1">راندمان تخمینی کل</span>
+                    <span id="res_efficiency" class="text-2xl font-black text-cyan-400">95.6 %</span>
+                    <span id="res_power_out" class="text-[11px] text-slate-400 block mt-1">Pout = 86.4 W</span>
+                </div>
             </div>
 
-            <!-- Air Gap: lg (mm) -->
-            <div class="form-item">
-              <div class="form-label-row">
-                <span>فاصله هوایی گپ هسته (Air Gap - lg)</span>
-                <span class="val-badge" id="lbl_gap" style="color:var(--warm-red);">2.00 mm (شار حاشیه‌ای زیاد)</span>
-              </div>
-              <div class="input-control">
-                <input type="range" id="gap" min="0.1" max="3.0" step="0.05" value="2.0" oninput="syncVal('gap', this.value, this); updateGapEffects();" onchange="syncVal('gap', this.value, this); updateGapEffects();">
-                <input type="number" id="gap_num" value="2.00" step="0.05" min="0.05" max="5.0" oninput="syncVal('gap', this.value, this); updateGapEffects();" onchange="syncVal('gap', this.value, this); updateGapEffects();">
-              </div>
+            <!-- Magnetic & Winding Detail Card -->
+            <div class="glass-card p-6 shadow-xl">
+                <h3 class="text-base font-bold text-white flex items-center justify-between border-b border-slate-700/60 pb-3 mb-4">
+                    <span class="flex items-center gap-2">
+                        <i class="fa-solid fa-scroll text-amber-400"></i>
+                        دستور کارگاهی دقیق سیم‌پیچی سلف
+                    </span>
+                    <span id="fill_status" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-950 text-emerald-400 border border-emerald-500/30">
+                        پرشوندگی ۱۸٪ (عالی)
+                    </span>
+                </h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div class="space-y-2">
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">سیم‌پیچ اول ($L_1$ ورودی):</span>
+                            <span id="res_strands_l1" class="font-bold text-cyan-400">۵ رشته موازی سیم ۰.۵۰</span>
+                        </div>
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">سیم‌پیچ دوم ($L_2$ خروجی):</span>
+                            <span id="res_strands_l2" class="font-bold text-cyan-400">۴ رشته موازی سیم ۰.۵۰</span>
+                        </div>
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">عمق نفوذ اثر پوستی ($\delta$):</span>
+                            <span id="res_skin_depth" class="font-bold text-slate-200">0.269 mm (نمره ۵۰ عالی)</span>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">چگالی شار هسته ($B_{max}$):</span>
+                            <span id="res_bmax" class="font-bold text-emerald-400">0.201 Tesla (حاشیه ۷۵٪)</span>
+                        </div>
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">جریان اشباع سلف ($I_{sat}$):</span>
+                            <span id="res_isat" class="font-bold text-emerald-400">بیش از ۱۰ آمپر</span>
+                        </div>
+                        <div class="flex justify-between metric-badge p-2.5 rounded-lg">
+                            <span class="text-slate-400">گرمای کل ماسفت قدرت:</span>
+                            <span id="res_fet_loss" class="font-bold text-emerald-400">فقط 0.21 Watt (خنک)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visual Fill Bar -->
+                <div class="mt-4 pt-3 border-t border-slate-700/50">
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>ضریب پرشوندگی سوراخ هسته (Window Fill Factor):</span>
+                        <span id="fill_pct_text" class="font-bold text-slate-200">18.2%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                        <div id="fill_bar" class="bg-gradient-to-r from-emerald-500 to-cyan-500 h-2.5 rounded-full" style="width: 18.2%"></div>
+                    </div>
+                </div>
             </div>
 
-            <!-- Lp: Primary Inductance -->
-            <div class="form-item">
-              <div class="form-label-row">
-                <span>اندوکتانس سلف اولیه (Lp)</span>
-                <span class="val-badge" id="lbl_lp">14.0 µH</span>
-              </div>
-              <div class="input-control">
-                <input type="range" id="lp" min="1" max="100" step="0.5" value="14.0" oninput="syncVal('lp', this.value, this)" onchange="syncVal('lp', this.value, this)">
-                <input type="number" id="lp_num" value="14.0" step="0.5" min="1" max="200" oninput="syncVal('lp', this.value, this)" onchange="syncVal('lp', this.value, this)">
-              </div>
+            <!-- Waveform Graph Card -->
+            <div class="glass-card p-6 shadow-xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-sky-400"></i>
+                        شبیه‌سازی شکل‌موج ولتاژ درین و خروجی
+                    </h3>
+                    <div class="flex gap-2">
+                        <button onclick="setGraphMode('vds')" id="btn_vds" class="px-2.5 py-1 rounded bg-cyan-600 text-xs font-bold text-white">ولتاژ درین $V_{ds}$</button>
+                        <button onclick="setGraphMode('ripple')" id="btn_ripple" class="px-2.5 py-1 rounded bg-slate-800 text-xs font-bold text-slate-300">ریپل خروجی</button>
+                    </div>
+                </div>
+                <div class="h-60 w-full">
+                    <canvas id="waveformChart"></canvas>
+                </div>
             </div>
 
-            <!-- Winding Construction Selector -->
-            <div class="form-item">
-              <div class="form-label-row">
-                <span>روش ساخت و سیم‌پیچی ترانس</span>
-              </div>
-              <select id="winding_type" oninput="updateWindingType()" onchange="updateWindingType()">
-                <option value="standard" selected>سیم‌پیچی لایه‌ای معمولی غیراساندویچی (Non-Sandwich ~8%-15% نشتی)</option>
-                <option value="sandwich">سیم‌پیچی ساندویچی بهینه اولیه-ثانویه (Sandwich ~1%-3% نشتی)</option>
-                <option value="custom">تنظیم دستی سلف نشتی (Custom Lleak)</option>
-              </select>
+            <!-- PSIM Quick Copy Box -->
+            <div class="glass-card p-5 shadow-xl border border-cyan-500/20 bg-slate-900/80">
+                <h4 class="text-sm font-bold text-cyan-400 flex items-center justify-between mb-2">
+                    <span class="flex items-center gap-2">
+                        <i class="fa-solid fa-code text-cyan-400"></i>
+                        مقادیر آماده برای کپی در نرم‌افزار PSIM:
+                    </span>
+                    <button onclick="copyPsimValues()" class="text-xs bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-2 py-1 rounded hover:bg-cyan-900">
+                        <i class="fa-regular fa-copy"></i> کپی مقادیر
+                    </button>
+                </h4>
+                <div id="psim_copy_text" class="font-mono text-xs text-slate-300 bg-slate-950 p-3 rounded-lg overflow-x-auto dir-ltr text-left">
+                    Gating Block: Frequency = 60000 Hz | Switching Points = 0 210<br>
+                    Coupled Inductor: L11 = 68u | L12 = 0 (or 66.6u) | L22 = 68u<br>
+                    Capacitors: C_sepic = 10u (100V) | C_out = 470u (50V Low-ESR)<br>
+                    MOSFET: NCEP85T14 (85V, 4.2mOhm) | Diode: MBR20100CT (100V, 20A)
+                </div>
             </div>
 
-            <!-- Lleak: Leakage Inductance -->
-            <div class="form-item">
-              <div class="form-label-row">
-                <span>سلف نشتی اولیه (Lleak)</span>
-                <span class="val-badge" id="lbl_lleak">0.200 µH (1.4%)</span>
-              </div>
-              <div class="input-control">
-                <input type="range" id="lleak" min="0.05" max="5.0" step="0.025" value="0.200" oninput="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';" onchange="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';">
-                <input type="number" id="lleak_num" value="0.200" step="0.025" min="0.01" max="15.0" oninput="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';" onchange="syncVal('lleak', this.value, this); document.getElementById('winding_type').value = 'custom';">
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- Outputs -->
-        <div class="sub-heading" style="margin-top:4px;">نتایج اختصاصی ولتاژ و ترانسفورمر</div>
-        <div class="output-grid">
-          <div class="metric-card">
-            <div class="metric-card-top">
-              <span>پیک ولتاژ درین (Vpk)</span>
-              <span class="pill safe" id="pill_vdrain">امن</span>
-            </div>
-            <div class="metric-val">
-              <span id="res_vdrain">129.0</span><span class="metric-unit">V</span>
-            </div>
-            <div class="metric-sub">سطح پلاتو: <b id="res_vplateau">52.9 V</b></div>
-          </div>
-
-          <div class="metric-card">
-            <div class="metric-card-top">
-              <span>جریان پیک سلف (Ipk)</span>
-              <span class="pill safe" id="pill_ipk">نرمال</span>
-            </div>
-            <div class="metric-val">
-              <span id="res_ipk">10.6</span><span class="metric-unit">A</span>
-            </div>
-            <div class="metric-sub">جریان موثر: <b id="res_irms">3.27 A</b></div>
-          </div>
-
-          <div class="metric-card">
-            <div class="metric-card-top">
-              <span>دیوتی‌سایکل (D)</span>
-              <span class="pill safe" id="pill_duty">Ton=5.7µs</span>
-            </div>
-            <div class="metric-val">
-              <span id="res_duty">28.5</span><span class="metric-unit">%</span>
-            </div>
-            <div class="metric-sub">Treset: <b id="res_treset">6.40 µs</b></div>
-          </div>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- LEFT COLUMN: OSCILLOSCOPE & MATH ANALYSIS (نمودار و تحلیل در سمت چپ) -->
-    <div class="left-column">
-
-      <!-- Scope Card (نمودار بزرگ و باکیفیت) -->
-      <div class="scope-card glass-card">
-        <div class="scope-toolbar">
-          <div class="scope-title">
-            <svg class="icon-svg" style="width:20px;height:20px;" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><path d="M6 10l2.5-3 3 6 3-6 2.5 3"/></svg>
-            <span>اسیلوسکوپ دیجیتال ۴ فاز سوئیچینگ (Digital Scope)</span>
-          </div>
-          <div class="scope-actions">
-            <!-- Zoom Controls -->
-            <div class="zoom-ctrl-group">
-              <button class="btn-zoom" onclick="zoomIn()" title="بزرگ‌نمایی سیگنال (Zoom In)">🔍+ بزرگ‌نمایی</button>
-              <button class="btn-zoom" onclick="zoomOut()" title="کوچک‌نمایی (Zoom Out)">🔍− کوچک‌نمایی</button>
-              <button class="btn-zoom btn-zoom-reset" onclick="resetZoom()" title="بازنشانی زوم به حالت ۱x">⟲ بازنشانی (1×)</button>
-              <span class="pill safe" id="zoom_badge">مقیاس: ۱.۰×</span>
-            </div>
-
-            <button class="btn-live" id="btn_live_toggle" onclick="toggleLiveAnimation()">
-              <span id="live_text">حرکت زنده (Live)</span>
-            </button>
-            <div class="ch-selectors">
-              <label class="ch-option" style="color:#60a5fa;">
-                <input type="checkbox" id="chk_ch1" checked onchange="triggerRedraw()"> CH1: Vds(t) [درین]
-              </label>
-              <label class="ch-option" style="color:#4ade80;">
-                <input type="checkbox" id="chk_ch2" checked onchange="triggerRedraw()"> CH2: i_Lp(t) [جریان]
-              </label>
-              <label class="ch-option" style="color:#fbbf24;">
-                <input type="checkbox" id="chk_ch3" checked onchange="triggerRedraw()"> CH3: Vsn(t) [خازن]
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <div class="scope-hint-bar">
-          <span><b>کنترل زوم:</b> از دکمه‌های <b>🔍+ / 🔍−</b> یا <b>Ctrl + اسکرول ماوس</b> استفاده کنید. با کشیدن (Drag) روی نمودار جابه‌جا شوید. دوبار کلیک = بازنشانی</span>
-          <span>پریود تناوب: <b id="lbl_ts_info" style="color:var(--gold);">20.0 µs (50 kHz)</b></span>
-        </div>
-
-        <div class="canvas-container" id="canvas_box">
-          <div id="ctrl_scroll_toast" class="ctrl-scroll-toast">برای بزرگ‌نمایی نمودار، کلید Ctrl را نگه داشته و اسکرول کنید</div>
-          <div class="scope-hud" id="scope_hud">
-            <div>زمان: <b id="hud_t">0.00 µs</b> | فاز مداری: <b id="hud_phase">ماسفت روشن</b></div>
-            <div>Vds(t): <b id="hud_vds" style="color:#60a5fa;">0.4 V</b> | i_Lp(t): <b id="hud_ilp" style="color:#4ade80;">0.0 A</b> | Vsn(t): <b id="hud_vsn" style="color:#fbbf24;">101.0 V</b></div>
-          </div>
-          <canvas id="scopeCanvas"></canvas>
-        </div>
-      </div>
-
-      <!-- Math Proof & Actionable Engineering Fixes Card -->
-      <div class="math-card glass-card">
-        <div style="font-size:1.02rem; font-weight:800; color:var(--emerald-bright); margin-bottom:10px; display:flex; align-items:center; gap:8px;">
-          <svg class="icon-svg" style="width:20px;height:20px;" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
-          <span>تحلیل گام‌به‌گام معادلات فیزیکی و راهکارهای مهندسی اصلاح برد</span>
-        </div>
-        
-        <div id="math_output">در حال تحلیل مهندسی روابط حاکم بر مدار...</div>
-
-        <div class="fixes-box">
-          <div class="fix-card">
-            <div class="fix-title"><span class="fix-badge">01</span> راهکار اول: ارتقای مقاومت به ۵ وات سرامیکی</div>
-            <div class="fix-desc">مقاومت ۲ وات فعلی برای تلفات مدار (۳.۰۹W) کم است. با نصب مقاومت ۳.۳kΩ با پکیج ۵ وات آجری (سفید)، دمای بدنه از ۱۳۳ درجه به کمتر از ۶۰ درجه کاهش می‌یابد.</div>
-          </div>
-          <div class="fix-card">
-            <div class="fix-title"><span class="fix-badge">02</span> راهکار دوم: افزودن دیود TVS (مدار هیبرید RCDZ)</div>
-            <div class="fix-desc">با قرار دادن دیود TVS مدل P6KE51A موازی با خازن اسنابر، مقاومت Rsn را تا ۱۰kΩ افزایش داده و بخش عمده انرژی لحظه‌ای توسط TVS مهار شده و مقاومت در ۳۴ درجه کاملاً خنک می‌ماند.</div>
-          </div>
-          <div class="fix-card">
-            <div class="fix-title"><span class="fix-badge">03</span> راهکار سوم: سیم‌پیچی ساندویچی ترانسفورمر</div>
-            <div class="fix-desc">با پیچیدن ثانویه مابین دولایه اولیه (Sandwich Winding)، سلف نشتی از ۰.۸۲µH به ۰.۲µH می‌رسد و توان نشتی از ۲.۳۳W به ۰.۵۷W تقلیل یافته و مدار با مقاومت ۲W خنک می‌ماند.</div>
-          </div>
-        </div>
-      </div>
-
-    </div>
-
-  </div>
-
-</div>
-
-<script>
-let lastSimData = {};
-let mouseX = -1;
-let isLiveRunning = false;
-let animPhaseOffset = 0;
-let animFrameId = null;
-
-// Zoom and Pan state
-let zoomFactor = 1.0;
-let panOffsetX = 0.0;
-let isDragging = false;
-let dragStartX = 0;
-let dragStartPan = 0;
-
-function toggleLiveAnimation() {
-  isLiveRunning = !isLiveRunning;
-  const btn = document.getElementById('btn_live_toggle');
-  const icon = document.getElementById('live_icon');
-  const text = document.getElementById('live_text');
-  
-  if (isLiveRunning) {
-    if (btn) btn.className = 'btn-live';
-    if (icon) icon.innerText = '⏸️';
-    if (text) text.innerText = 'توقف (Pause)';
-    runAnimationLoop();
-  } else {
-    if (btn) btn.className = 'btn-live paused';
-    if (icon) icon.innerText = '▶️';
-    if (text) text.innerText = 'حرکت (Live)';
-    if (animFrameId) cancelAnimationFrame(animFrameId);
-    triggerRedraw();
-  }
-}
-
-function runAnimationLoop() {
-  if (!isLiveRunning) return;
-  animPhaseOffset = (animPhaseOffset + 0.005) % 1.0;
-  redrawScope(animPhaseOffset);
-  animFrameId = requestAnimationFrame(runAnimationLoop);
-}
-
-function triggerRedraw() {
-  if (isLiveRunning) {
-    redrawScope(animPhaseOffset);
-  } else {
-    redrawScope(0);
-  }
-}
-
-function resetZoom() {
-  zoomFactor = 1.0;
-  panOffsetX = 0.0;
-  updateZoomUI();
-  triggerRedraw();
-}
-
-function zoomIn() {
-  const totalCycles = 2.0;
-  const visibleRange = totalCycles / zoomFactor;
-  const centerT = panOffsetX + visibleRange / 2;
-  
-  zoomFactor = Math.min(25.0, zoomFactor * 1.3);
-  const newVisibleRange = totalCycles / zoomFactor;
-  panOffsetX = Math.max(0, Math.min(totalCycles - newVisibleRange, centerT - newVisibleRange / 2));
-  
-  updateZoomUI();
-  triggerRedraw();
-}
-
-function zoomOut() {
-  const totalCycles = 2.0;
-  const visibleRange = totalCycles / zoomFactor;
-  const centerT = panOffsetX + visibleRange / 2;
-  
-  zoomFactor = Math.max(1.0, zoomFactor / 1.3);
-  const newVisibleRange = totalCycles / zoomFactor;
-  panOffsetX = Math.max(0, Math.min(totalCycles - newVisibleRange, centerT - newVisibleRange / 2));
-  
-  updateZoomUI();
-  triggerRedraw();
-}
-
-function updateZoomUI() {
-  const badge = document.getElementById('zoom_badge');
-  if (badge) {
-    badge.innerText = 'مقیاس: ' + zoomFactor.toFixed(1) + '×';
-    badge.className = zoomFactor > 1.05 ? 'pill warn' : 'pill safe';
-  }
-}
-
-function updateTransformerTurns() {
-  const np = parseFloat(document.getElementById('np').value) || 15;
-  const ns = parseFloat(document.getElementById('ns').value) || 10;
-  const n = np / Math.max(1, ns);
-  
-  const lblTurns = document.getElementById('lbl_turns_calc');
-  if (lblTurns) {
-    lblTurns.innerText = np + ':' + ns + ' (n = ' + n.toFixed(2) + ')';
-  }
-  const lblNp = document.getElementById('lbl_np');
-  if (lblNp) lblNp.innerText = np + ' دور';
-  const lblNs = document.getElementById('lbl_ns');
-  if (lblNs) lblNs.innerText = ns + ' دور';
-  runSimulation();
-}
-
-function updateGapEffects() {
-  const gapVal = parseFloat(document.getElementById('gap').value) || 2.0;
-  const lblGap = document.getElementById('lbl_gap');
-  if (lblGap) {
-    if (gapVal >= 1.5) {
-      lblGap.innerText = gapVal.toFixed(2) + ' mm (شار حاشیه‌ای شدید)';
-      lblGap.style.color = 'var(--warm-red)';
-    } else if (gapVal >= 0.8) {
-      lblGap.innerText = gapVal.toFixed(2) + ' mm (گپ نسبتاً زیاد)';
-      lblGap.style.color = 'var(--amber)';
-    } else {
-      lblGap.innerText = gapVal.toFixed(2) + ' mm (گپ بهینه و استاندارد)';
-      lblGap.style.color = 'var(--mint)';
-    }
-  }
-
-  const wType = document.getElementById('winding_type').value;
-  if (wType === 'standard') {
-    const lpVal = parseFloat(document.getElementById('lp').value) || 15;
-    const leakRatio = Math.min(0.25, 0.05 + (gapVal / 2.0) * 0.11);
-    const lkVal = lpVal * leakRatio;
-    setVal('lleak', lkVal.toFixed(3));
-  }
-  runSimulation();
-}
-
-function updateWindingType() {
-  const wType = document.getElementById('winding_type').value;
-  const lpVal = parseFloat(document.getElementById('lp').value) || 15;
-  if (wType === 'standard') {
-    const lkVal = lpVal * 0.12; // 12% standard non-sandwich
-    setVal('lleak', lkVal.toFixed(3));
-  } else if (wType === 'sandwich') {
-    const lkVal = lpVal * 0.02; // 2% sandwich
-    setVal('lleak', lkVal.toFixed(3));
-  }
-  runSimulation();
-}
-
-function updateMosfetParams() {
-  const model = document.getElementById('mosfet_model').value;
-  if (model === 'IRF640') {
-    setVal('vdss', 200);
-    setVal('rdson', 0.180);
-  } else if (model === 'IRFB4227') {
-    setVal('vdss', 200);
-    setVal('rdson', 0.021);
-  } else if (model === 'IRFB4610') {
-    setVal('vdss', 100);
-    setVal('rdson', 0.014);
-  } else if (model === 'IRF540N') {
-    setVal('vdss', 100);
-    setVal('rdson', 0.044);
-  }
-  runSimulation();
-}
-
-function toggleHeatsinkCheckbox() {
-  const chk = document.getElementById('chk_heatsink').checked;
-  const sel = document.getElementById('heatsink_type');
-  const num = document.getElementById('rth_num');
-  if (!chk) {
-    sel.value = 'none';
-    num.value = '62.0';
-  } else {
-    if (sel.value === 'none') {
-      sel.value = '14.0';
-      num.value = '14.0';
-    }
-  }
-  runSimulation();
-}
-
-function updateHeatsinkSelect() {
-  const val = document.getElementById('heatsink_type').value;
-  const chk = document.getElementById('chk_heatsink');
-  const num = document.getElementById('rth_num');
-  if (val === 'none') {
-    chk.checked = false;
-    num.value = '62.0';
-  } else if (val === 'custom') {
-    chk.checked = true;
-  } else {
-    chk.checked = true;
-    num.value = parseFloat(val).toFixed(1);
-  }
-  runSimulation();
-}
-
-function syncRth(val) {
-  const numVal = parseFloat(val);
-  const chk = document.getElementById('chk_heatsink');
-  const sel = document.getElementById('heatsink_type');
-  if (numVal >= 60) {
-    sel.value = 'none';
-    chk.checked = false;
-  } else {
-    sel.value = 'custom';
-    chk.checked = true;
-  }
-  runSimulation();
-}
-
-function toggleDutyMode() {
-  const mode = document.getElementById('duty_mode').value;
-  if (mode === 'manual') {
-    document.getElementById('group_manual_duty').style.display = 'block';
-  } else {
-    document.getElementById('group_manual_duty').style.display = 'none';
-  }
-  runSimulation();
-}
-
-function downloadCurrentHtml() {
-  const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-  const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'Flyback_Snubber_Simulator_ChangeOver.html';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-function setVal(name, value) {
-  const numVal = parseFloat(value);
-  if (isNaN(numVal)) return;
-  const rangeEl = document.getElementById(name);
-  const numEl = document.getElementById(name + '_num');
-  if (rangeEl) rangeEl.value = numVal;
-  if (numEl) numEl.value = numVal;
-}
-
-function syncVal(name, value, sender) {
-  const numVal = parseFloat(value);
-  if (isNaN(numVal)) return;
-  const rangeEl = document.getElementById(name);
-  const numEl = document.getElementById(name + '_num');
-  if (rangeEl && sender !== rangeEl) rangeEl.value = numVal;
-  if (numEl && sender !== numEl) numEl.value = numVal;
-  runSimulation();
-}
-
-function setPreset(p) {
-  document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
-  document.getElementById('duty_mode').value = 'auto';
-  document.getElementById('group_manual_duty').style.display = 'none';
-  
-  if (p === 'current') {
-    document.getElementById('btn_current').classList.add('active');
-    document.getElementById('chk_heatsink').checked = true;
-    document.getElementById('heatsink_type').value = '14.0';
-    document.getElementById('rth_num').value = '14.0';
-    document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
-    setVal('vin', 28);
-    setVal('vout', 14.4);
-    setVal('iout', 2.5);
-    setVal('fsw', 50);
-    setVal('lp', 15);
-    setVal('lleak', 0.825);
-    setVal('rsn', 3300);
-    document.getElementById('prated').value = "2.0";
-    setVal('csn', 10);
-    document.getElementById('mosfet_model').value = 'IRF640';
-    setVal('vdss', 200);
-    setVal('rdson', 0.180);
-  } else if (p === 'no_hs') {
-    document.getElementById('btn_no_hs').classList.add('active');
-    document.getElementById('chk_heatsink').checked = false;
-    document.getElementById('heatsink_type').value = 'none';
-    document.getElementById('rth_num').value = '62.0';
-    document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
-    setVal('vin', 28);
-    setVal('vout', 14.4);
-    setVal('iout', 2.5);
-    setVal('fsw', 50);
-    setVal('lp', 15);
-    setVal('lleak', 0.825);
-    setVal('rsn', 3300);
-    document.getElementById('prated').value = "2.0";
-    setVal('csn', 10);
-    document.getElementById('mosfet_model').value = 'IRF640';
-    setVal('vdss', 200);
-    setVal('rdson', 0.180);
-  } else if (p === 'mod_1k') {
-    document.getElementById('btn_mod_1k').classList.add('active');
-    document.getElementById('chk_heatsink').checked = true;
-    document.getElementById('heatsink_type').value = '14.0';
-    document.getElementById('rth_num').value = '14.0';
-    document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
-    setVal('vin', 28);
-    setVal('vout', 14.4);
-    setVal('iout', 2.5);
-    setVal('fsw', 50);
-    setVal('lp', 15);
-    setVal('lleak', 0.825);
-    setVal('rsn', 1000);
-    document.getElementById('prated').value = "2.0";
-    setVal('csn', 470);
-    document.getElementById('mosfet_model').value = 'IRF640';
-    setVal('vdss', 200);
-    setVal('rdson', 0.180);
-  } else if (p === 'small_c') {
-    document.getElementById('btn_small_c').classList.add('active');
-    document.getElementById('chk_heatsink').checked = true;
-    document.getElementById('heatsink_type').value = '14.0';
-    document.getElementById('rth_num').value = '14.0';
-    document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
-    setVal('vin', 28);
-    setVal('vout', 14.4);
-    setVal('iout', 2.5);
-    setVal('fsw', 50);
-    setVal('lp', 15);
-    setVal('lleak', 0.825);
-    setVal('rsn', 3300);
-    document.getElementById('prated').value = "2.0";
-    setVal('csn', 1.0);
-    document.getElementById('mosfet_model').value = 'IRF640';
-    setVal('vdss', 200);
-    setVal('rdson', 0.180);
-  } else if (p === 'opt_rcd') {
-    document.getElementById('btn_opt_rcd').classList.add('active');
-    document.getElementById('chk_heatsink').checked = true;
-    document.getElementById('heatsink_type').value = '14.0';
-    document.getElementById('rth_num').value = '14.0';
-    document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
-    setVal('vin', 28);
-    setVal('vout', 14.4);
-    setVal('iout', 2.5);
-    setVal('fsw', 50);
-    setVal('lp', 15);
-    setVal('lleak', 0.825);
-    setVal('rsn', 4700);
-    document.getElementById('prated').value = "5.0";
-    setVal('csn', 22);
-    document.getElementById('mosfet_model').value = 'IRFB4227';
-    setVal('vdss', 200);
-    setVal('rdson', 0.021);
-  } else if (p === 'rcdz') {
-    document.getElementById('btn_rcdz').classList.add('active');
-    document.getElementById('chk_heatsink').checked = true;
-    document.getElementById('heatsink_type').value = '14.0';
-    document.getElementById('rth_num').value = '14.0';
-    document.getElementById('snubber_type').value = 'RCDZ';
-    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
-    setVal('vin', 28);
-    setVal('vout', 14.4);
-    setVal('iout', 2.5);
-    setVal('fsw', 50);
-    setVal('lp', 15);
-    setVal('lleak', 0.825);
-    setVal('rsn', 10000);
-    document.getElementById('prated').value = "2.0";
-    setVal('csn', 10);
-    document.getElementById('vz').value = "51";
-    document.getElementById('tvs_package').value = "P6KE";
-    document.getElementById('mosfet_model').value = 'IRFB4227';
-    setVal('vdss', 200);
-    setVal('rdson', 0.021);
-  } else if (p === 'sandwich') {
-    document.getElementById('btn_sandwich').classList.add('active');
-    document.getElementById('chk_heatsink').checked = true;
-    document.getElementById('heatsink_type').value = '14.0';
-    document.getElementById('rth_num').value = '14.0';
-    document.getElementById('snubber_type').value = 'RCD';
-    setVal('np', 14); setVal('ns', 10); setVal('gap', 2.0); if (document.getElementById('winding_type')) document.getElementById('winding_type').value = 'standard';
-    setVal('vin', 28);
-    setVal('vout', 14.4);
-    setVal('iout', 2.5);
-    setVal('fsw', 50);
-    setVal('lp', 15);
-    setVal('lleak', 0.206);
-    setVal('rsn', 6800);
-    document.getElementById('prated').value = "2.0";
-    setVal('csn', 10);
-    document.getElementById('mosfet_model').value = 'IRFB4227';
-    setVal('vdss', 200);
-    setVal('rdson', 0.021);
-  }
-  runSimulation();
-}
-
-function runSimulation() {
-  const type = document.getElementById('snubber_type').value;
-  const dutyMode = document.getElementById('duty_mode').value;
-  const Vin = parseFloat(document.getElementById('vin').value) || 28;
-  const Vout = parseFloat(document.getElementById('vout').value) || 14.4;
-  const Iout = parseFloat(document.getElementById('iout').value) || 2.5;
-  const fsw = (parseFloat(document.getElementById('fsw').value) || 50) * 1000;
-  const Lp = (parseFloat(document.getElementById('lp').value) || 15) * 1e-6;
-  const Llk = (parseFloat(document.getElementById('lleak').value) || 0.825) * 1e-6;
-  const Rsn = parseFloat(document.getElementById('rsn').value) || 3300;
-  const Prated = parseFloat(document.getElementById('prated').value) || 2.0;
-  const Csn = (parseFloat(document.getElementById('csn').value) || 10) * 1e-9;
-  const Vz = parseFloat(document.getElementById('vz') ? document.getElementById('vz').value : 51) || 51;
-  const tvsPkg = document.getElementById('tvs_package') ? document.getElementById('tvs_package').value : 'P6KE';
-  const np = parseFloat(document.getElementById('np') ? document.getElementById('np').value : 15) || 15;
-  const ns = parseFloat(document.getElementById('ns') ? document.getElementById('ns').value : 10) || 10;
-  const n = np / Math.max(1, ns);
-  const mosfetModel = document.getElementById('mosfet_model').value;
-  const Vdss = parseFloat(document.getElementById('vdss').value) || 200;
-  const Rds = parseFloat(document.getElementById('rdson').value) || 0.180;
-
-  // Heatsink state
-  const hasHeatsink = document.getElementById('chk_heatsink').checked && document.getElementById('heatsink_type').value !== 'none';
-  const customRth = parseFloat(document.getElementById('rth_num').value) || 14.0;
-  const Rth_heatsink = hasHeatsink ? customRth : 62.0;
-
-  const hsCtrl = document.getElementById('heatsink_ctrl_group');
-  if (hsCtrl) hsCtrl.style.opacity = hasHeatsink ? '1' : '0.75';
-  
-  const lblRth = document.getElementById('lbl_rth');
-  if (lblRth) {
-    lblRth.innerText = hasHeatsink ? (Rth_heatsink.toFixed(1) + ' °C/W') : '62.0 °C/W (هوای آزاد / بدون هیت‌سینک)';
-    lblRth.style.color = hasHeatsink ? 'var(--gold)' : 'var(--warm-red)';
-  }
-
-  let tf = 50e-9;
-  if (mosfetModel === 'IRFB4227') tf = 35e-9;
-  else if (mosfetModel === 'IRFB4610') tf = 25e-9;
-  else if (mosfetModel === 'IRF540N') tf = 35e-9;
-
-  // TVS thermal resistance
-  let Rth_tvs = 20.0;
-  if (tvsPkg === '1.5KE') Rth_tvs = 15.0;
-  else if (tvsPkg === 'SMBJ') Rth_tvs = 26.0;
-
-  // Sync labels
-  const setElText = (id, txt) => { const el = document.getElementById(id); if (el) el.innerText = txt; };
-  setElText('lbl_vdss', Vdss.toFixed(0) + ' V');
-  setElText('lbl_rdson', Rds.toFixed(3) + ' Ω');
-  setElText('lbl_vin', Vin.toFixed(1) + ' V');
-  setElText('lbl_vout', Vout.toFixed(1) + ' V');
-  setElText('lbl_iout', Iout.toFixed(1) + ' A');
-  setElText('lbl_fsw', (fsw/1000).toFixed(0) + ' kHz');
-  setElText('lbl_lp', (Lp*1e6).toFixed(0) + ' µH');
-  setElText('lbl_lleak', (Llk*1e6).toFixed(3) + ' µH (' + ((Llk/Lp)*100).toFixed(1) + '%)');
-  setElText('lbl_rsn', Rsn >= 1000 ? (Rsn/1000).toFixed(1) + ' kΩ' : Rsn.toFixed(0) + ' Ω');
-  setElText('lbl_prated', Prated.toFixed(1) + ' W');
-  setElText('lbl_csn', (Csn*1e9).toFixed(1) + ' nF');
-  
-  let turnsText = '40:24 (n=1.67)';
-  if (Math.abs(n - 1.5) < 0.05) turnsText = '15:10 (n=1.50)';
-  else if (Math.abs(n - 1.2) < 0.05) turnsText = '12:10 (n=1.20)';
-  else if (Math.abs(n - 2.0) < 0.05) turnsText = '20:10 (n=2.00)';
-  setElText('lbl_turns_calc', np + ':' + ns + ' (n = ' + n.toFixed(2) + ')');
-  setElText('lbl_ts_info', (1e6/fsw).toFixed(1) + ' µs (' + (fsw/1000).toFixed(0) + ' kHz)');
-
-  const isTVS = (type === 'RCDZ');
-  const tvsGroup = document.getElementById('group_tvs_ctrls');
-  if (tvsGroup) tvsGroup.style.display = isTVS ? 'flex' : 'none';
-  const cardTvsP = document.getElementById('card_tvs_power');
-  if (cardTvsP) cardTvsP.style.display = isTVS ? 'flex' : 'none';
-  const cardTvsT = document.getElementById('card_tvs_temp');
-  if (cardTvsT) cardTvsT.style.display = isTVS ? 'flex' : 'none';
-
-  if (isTVS) {
-    setElText('lbl_vz', Vz + ' V (' + tvsPkg + ')');
-    setElText('res_vz_sub', Vz + ' V');
-  }
-
-  const Ts = 1 / fsw;
-
-  // Reflected voltage & Power
-  const VF = 0.55; // MBR20100CT Schottky diode forward drop
-  const Vor = n * (Vout + VF);
-  const Pout = Vout * Iout;
-  const eta = 0.85;
-  const Pin = Pout / eta;
-
-  let Don = 0;
-  let Ipk = 0;
-
-  if (dutyMode === 'manual') {
-    Don = (parseFloat(document.getElementById('duty_manual').value) || 28.5) / 100;
-    setElText('lbl_duty_manual', (Don * 100).toFixed(1) + ' %');
-    const Ton_man = Don * Ts;
-    Ipk = (Vin * Ton_man) / Lp;
-  } else {
-    Ipk = Math.sqrt((2 * Pin) / (Lp * fsw));
-    Don = (Ipk * Lp * fsw) / Vin;
-  }
-
-  const Ton_time = Don * Ts;
-  const Eleak = 0.5 * Llk * (Ipk * Ipk);
-  const Pleak_raw = Eleak * fsw;
-  const Treset_time = (Lp * Ipk) / Vor;
-
-  let Vsn_avg = 0;
-  let DeltaV = 0;
-  let Vdrain_pk = 0;
-  let PR = 0;
-  let PTVS = 0;
-  let Ptotal = 0;
-  let TR = 25;
-  let TTVS = 25;
-
-  const tau = Rsn * Csn;
-  const tau_ratio = tau / Ts;
-
-  if (type === 'RCD') {
-    const b = -Vor;
-    const c = -(Pleak_raw * Rsn);
-    const delta = b * b - 4 * 1 * c;
-    Vsn_avg = (-b + Math.sqrt(delta)) / 2;
-    
-    // Exact steady-state physical capacitor ripple:
-    DeltaV = Math.min(22.0, Math.max(1.5, Vsn_avg / Math.max(0.5, tau_ratio * 1.8)));
-    Vdrain_pk = Vin + Vsn_avg;
-
-    PR = (Vsn_avg * Vsn_avg) / Rsn;
-    Ptotal = PR;
-    const Rth_res = Prated <= 1.0 ? 55 : (Prated <= 2.0 ? 35 : (Prated <= 3.0 ? 25 : (Prated <= 5.0 ? 15 : 10)));
-    TR = 25 + PR * Rth_res;
-  } else if (type === 'RCDZ') {
-    Vsn_avg = Vz;
-    Ptotal = Pleak_raw * (Vz / (Math.max(2, Vz - Vor)));
-    DeltaV = Math.min(6, Vz / (Rsn * Csn * fsw));
-    Vdrain_pk = Vin + Vz;
-    
-    const Vcap = Math.min(Vz, Math.sqrt(Ptotal * Rsn));
-    PR = (Vcap * Vcap) / Rsn;
-    PTVS = Math.max(0, Ptotal - PR);
-    
-    const Rth_res = Prated <= 2.0 ? 35 : (Prated <= 3.0 ? 25 : 15);
-    TR = 25 + PR * Rth_res;
-    TTVS = 25 + PTVS * Rth_tvs;
-  } else if (type === 'RC') {
-    const Vring = Ipk * Math.sqrt(Llk / Csn);
-    Vsn_avg = Vor + Vring;
-    DeltaV = Vring;
-    Vdrain_pk = Vin + Vsn_avg;
-    PR = Csn * (Vdrain_pk * Vdrain_pk) * fsw + Pleak_raw;
-    Ptotal = PR;
-    const Rth_res = Prated <= 2.0 ? 35 : (Prated <= 3.0 ? 25 : 15);
-    TR = 25 + PR * Rth_res;
-  }
-
-  const Tclamp_time = (Llk * Ipk) / Math.max(2, Vsn_avg - Vor);
-
-  // MOSFET Losses & Heatsink Reduction
-  const Irms = Ipk * Math.sqrt(Don / 3);
-  const Pcond = Irms * Irms * Rds * 1.5;
-  const Psw = 0.5 * Vdrain_pk * Ipk * tf * fsw;
-  const P_mos_total = Pcond + Psw;
-
-  const Tj_mos = 25 + P_mos_total * (Rth_heatsink + 1.2);
-  const Tj_mos_no_hs = 25 + P_mos_total * (62.0 + 1.2);
-  const tempDrop = Math.max(0, Tj_mos_no_hs - Tj_mos);
-
-  const lblTempDrop = document.getElementById('lbl_temp_drop');
-  if (lblTempDrop) {
-    if (hasHeatsink) {
-      lblTempDrop.innerText = '-' + tempDrop.toFixed(0) + '°C کاهش دما';
-      lblTempDrop.style.color = 'var(--warm-green)';
-    } else {
-      lblTempDrop.innerText = '⚠️ بدون هیت‌سینک (خطر داغی!)';
-      lblTempDrop.style.color = 'var(--warm-red)';
-    }
-  }
-
-  setElText('res_tmos_no_hs', hasHeatsink ? (Tj_mos_no_hs.toFixed(0) + '°C') : 'بدون هیت‌سینک');
-
-  // Update DOM: Group 1 MOSFET
-  setElText('res_tmos', Math.min(350, Tj_mos).toFixed(0));
-  setElText('res_pmos', P_mos_total.toFixed(2) + ' W');
-  
-  const pillM = document.getElementById('pill_mosfet');
-  const pillMTop = document.getElementById('pill_mosfet_top');
-  if (pillM && pillMTop) {
-    if (Tj_mos < 55) {
-      pillM.className = 'pill safe'; pillM.innerText = 'بسیار خنک';
-      pillMTop.className = 'cat-badge pill safe'; pillMTop.innerText = 'خنک و ایمن (' + Tj_mos.toFixed(0) + '°C)';
-    } else if (Tj_mos < 90) {
-      pillM.className = 'pill warn'; pillM.innerText = 'گرم / استاندارد';
-      pillMTop.className = 'cat-badge pill warn'; pillMTop.innerText = 'استاندارد (' + Tj_mos.toFixed(0) + '°C)';
-    } else {
-      pillM.className = 'pill danger'; pillM.innerText = 'بسیار داغ (>90°C)!';
-      pillMTop.className = 'cat-badge pill danger'; pillMTop.innerText = 'خطر داغی ماسفت (' + Tj_mos.toFixed(0) + '°C)';
-    }
-  }
-
-  setElText('res_pcond', Pcond.toFixed(2) + ' W');
-  setElText('res_psw', Psw.toFixed(2) + ' W');
-  const pillPcond = document.getElementById('pill_pcond');
-  if (pillPcond) pillPcond.innerText = 'Irms=' + Irms.toFixed(2) + 'A';
-
-  const marginVolts = Math.max(0, Vdss - Vdrain_pk);
-  const marginPct = Math.max(0, (Vdss - Vdrain_pk) / Vdss * 100);
-  setElText('res_vmargin', marginVolts.toFixed(1));
-  setElText('res_vdss_sub', Vdss.toFixed(0) + ' V');
-  setElText('res_margin_pct', marginPct.toFixed(0) + '%');
-  const pillVm = document.getElementById('pill_vdss_margin');
-  if (pillVm) {
-    pillVm.className = marginPct >= 35 ? 'pill safe' : (marginPct >= 15 ? 'pill warn' : 'pill danger');
-    pillVm.innerText = marginPct >= 35 ? 'امن' : (marginPct >= 15 ? 'حاشیه کم' : 'خطر شکست!');
-  }
-
-  // Update DOM: Group 2 Snubber, Resistor & TVS
-  setElText('res_pr', PR.toFixed(2));
-  const prPct = (PR / Prated * 100);
-  setElText('res_pr_pct', prPct.toFixed(0) + '% (' + Prated.toFixed(1) + 'W)');
-  
-  const pillPr = document.getElementById('pill_pr');
-  if (pillPr) {
-    pillPr.className = prPct <= 65 ? 'pill safe' : (prPct <= 100 ? 'pill warn' : 'pill danger');
-    pillPr.innerText = prPct <= 65 ? 'خنک' : (prPct <= 100 ? 'مرز توان' : 'اضافه توان');
-  }
-
-  setElText('res_temp', Math.min(250, TR).toFixed(0));
-  setElText('res_pleak_sub', Pleak_raw.toFixed(2) + ' W');
-  
-  const pillT = document.getElementById('pill_temp');
-  const pillSnubTop = document.getElementById('pill_snubber_top');
-  if (pillT) {
-    if (TR < 65) {
-      pillT.className = 'pill safe'; pillT.innerText = 'خنک';
-    } else if (TR < 100) {
-      pillT.className = 'pill warn'; pillT.innerText = 'گرم';
-    } else {
-      pillT.className = 'pill danger'; pillT.innerText = 'بسیار داغ!';
-    }
-  }
-  if (pillSnubTop) {
-    if (TR < 65) {
-      pillSnubTop.className = 'cat-badge pill safe'; pillSnubTop.innerText = 'خنک و پایدار';
-    } else if (TR < 100) {
-      pillSnubTop.className = 'cat-badge pill warn'; pillSnubTop.innerText = 'گرم استاندارد';
-    } else {
-      pillSnubTop.className = 'cat-badge pill danger'; pillSnubTop.innerText = 'خطر داغی مقاومت!';
-    }
-  }
-
-  setElText('res_ripple', DeltaV.toFixed(1));
-  setElText('res_tau', tau_ratio.toFixed(2) + ' × Ts');
-  const pillRip = document.getElementById('pill_ripple');
-  if (pillRip) {
-    pillRip.className = tau_ratio >= 1.5 ? 'pill safe' : (tau_ratio >= 0.5 ? 'pill warn' : 'pill danger');
-    pillRip.innerText = tau_ratio >= 1.5 ? 'ریپل مطلوب' : (tau_ratio >= 0.5 ? 'ریپل متوسط' : 'خازن خیلی کوچک!');
-  }
-
-  // TVS Output Cards
-  if (isTVS) {
-    setElText('res_ptvs', PTVS.toFixed(2));
-    const tvsSharePct = Ptotal > 0 ? (PTVS / Ptotal * 100) : 0;
-    setElText('res_ptvs_pct', tvsSharePct.toFixed(0) + '% (از کل)');
-    const pillPtvs = document.getElementById('pill_ptvs');
-    if (pillPtvs) {
-      pillPtvs.className = PTVS <= 2.0 ? 'pill safe' : (PTVS <= 4.0 ? 'pill warn' : 'pill danger');
-      pillPtvs.innerText = PTVS <= 2.0 ? 'خنک' : (PTVS <= 4.0 ? 'متوسط' : 'توان بالا');
-    }
-
-    setElText('res_ttvs', Math.min(200, TTVS).toFixed(0));
-    const pillTtvs = document.getElementById('pill_ttvs');
-    if (pillTtvs) {
-      if (TTVS < 65) {
-        pillTtvs.className = 'pill safe'; pillTtvs.innerText = 'خنک';
-      } else if (TTVS < 105) {
-        pillTtvs.className = 'pill warn'; pillTtvs.innerText = 'گرم استاندارد';
-      } else {
-        pillTtvs.className = 'pill danger'; pillTtvs.innerText = 'داغ (>105°C)!';
-      }
-    }
-  }
-
-  // Update DOM: Group 3 Power & Transformer
-  setElText('res_vdrain', Vdrain_pk.toFixed(1));
-  setElText('res_vplateau', (Vin + Vor).toFixed(1) + ' V');
-  const pillVd = document.getElementById('pill_vdrain');
-  if (pillVd) {
-    pillVd.className = Vdrain_pk < Vdss * 0.7 ? 'pill safe' : (Vdrain_pk < Vdss * 0.85 ? 'pill warn' : 'pill danger');
-    pillVd.innerText = Vdrain_pk < Vdss * 0.7 ? 'امن' : (Vdrain_pk < Vdss * 0.85 ? 'هشدار ولتاژ' : 'نزدیک شکست');
-  }
-
-  setElText('res_ipk', Ipk.toFixed(1));
-  setElText('res_irms', Irms.toFixed(2) + ' A');
-  setElText('res_duty', (Don * 100).toFixed(1));
-  const pillDuty = document.getElementById('pill_duty');
-  if (pillDuty) pillDuty.innerText = 'Ton=' + (Ton_time * 1e6).toFixed(1) + 'µs';
-  setElText('res_treset', (Treset_time * 1e6).toFixed(2) + ' µs');
-
-  // Math proof
-  let tvsMath = '';
-  if (isTVS) {
-    tvsMath = `<br>• تفکیک توان کلمپ TVS (${tvsPkg} با <b>Vz = ${Vz}V</b>): توان کل نشتی = <b>${Ptotal.toFixed(2)}W</b> ➔ سهم مقاومت: <b>PR = ${PR.toFixed(2)}W</b> | سهم دیود TVS: <b>PTVS = <span class="val">${PTVS.toFixed(2)} W</span></b> (دمای پیوند TVS: <b><span class="${TTVS > 100 ? 'bad' : 'res'}">${TTVS.toFixed(0)} °C</span></b>)`;
-  }
-
-  const hsStatusText = hasHeatsink 
-    ? `با هیت‌سینک <b><span class="${Tj_mos > 90 ? 'bad' : 'res'}">${Tj_mos.toFixed(0)} °C</span></b> | بدون هیت‌سینک: <b><span class="bad">${Tj_mos_no_hs.toFixed(0)} °C</span></b> ➔ اثر هیت‌سینک: <b><span class="res">${tempDrop.toFixed(0)}°C کاهش دما</span></b>`
-    : `بدون هیت‌سینک در هوای آزاد <b><span class="bad">${Tj_mos.toFixed(0)} °C</span></b> ➔ ⚠️ خطر سوختن پیوند ترانزیستور!`;
-
-  const mathEl = document.getElementById('math_output');
-  if (mathEl) {
-    mathEl.innerHTML = `
-      1. ولتاژ بازتابی ثانویه به اولیه: <b>Vor = n × (Vout + VF) = ${n.toFixed(2)} × (${Vout.toFixed(1)} + 0.55) = <span class="val">${Vor.toFixed(2)} V</span></b> | سطح پلاتو: <b>Vin + Vor = <span class="res">${(Vin+Vor).toFixed(2)} V</span></b><br>
-      2. جریان پیک اولیه و زمان روشنایی: <b>Ipk = √(2·Pin / (Lp·fsw)) = <span class="val">${Ipk.toFixed(2)} A</span></b> | <b>Ton = ${(Ton_time*1e6).toFixed(2)} µs (D = ${(Don*100).toFixed(1)}%)</b> | توان سلف نشتی: <b>Pleak = ½·Llk·Ipk²·fsw = <span class="val">${Pleak_raw.toFixed(2)} W</span></b><br>
-      3. معادله تعادل توان اسنابر RCD (استاندارد Fairchild AN-4147): <b>Vsn = [Vor + √(Vor² + 4·Pleak·Rsn)] / 2 = <span class="val">${Vsn_avg.toFixed(1)} V</span></b> ➔ ولتاژ پیک درین: <b>Vdrain_pk = Vin + Vsn = <span class="val">${Vdrain_pk.toFixed(1)} V</span></b> (حاشیه امن تا شکست Vdss: <b>${marginVolts.toFixed(1)} V</b>)<br>
-      4. توان تلفاتی و دمای مقاومت اسنابر: <b>PR = Vsn² / Rsn = (${Vsn_avg.toFixed(1)})² / ${Rsn.toFixed(0)} = <span class="${prPct > 100 ? 'bad' : 'res'}">${PR.toFixed(2)} W</span></b> (${prPct.toFixed(0)}% از پکیج ${Prated.toFixed(0)}W ➔ دمای بدنه <b><span class="${TR > 100 ? 'bad' : 'res'}">${TR.toFixed(0)} °C</span></b>)<br>
-      5. تحلیل حرارتی ماسفت قدرت (${mosfetModel}): <b>Pcond = ${Pcond.toFixed(2)} W</b> (با Irms = ${Irms.toFixed(2)}A) + <b>Psw = ${Psw.toFixed(2)} W</b> ➔ <b>Pmos = <span class="val">${P_mos_total.toFixed(2)} W</span></b> | دمای پیوند Tj: ${hsStatusText}
-      ${tvsMath}
-    `;
-  }
-
-  lastSimData = {
-    Vin, Vor, Vsn_avg, DeltaV, Vdrain_pk, Ipk, fsw, Ts,
-    Ton_time, Treset_time, Tclamp_time,
-    tau_ratio, Don, Vdss
-  };
-
-  triggerRedraw();
-}
-
-function resizeCanvasToDisplaySize() {
-  const canvas = document.getElementById('scopeCanvas');
-  const container = document.getElementById('canvas_box');
-  if (!canvas || !container) return;
-
-  const dpr = window.devicePixelRatio || 1;
-  const width = Math.max(300, Math.floor(container.clientWidth || 600));
-  const height = 430;
-
-  const targetW = Math.floor(width * dpr);
-  const targetH = Math.floor(height * dpr);
-
-  if (canvas.width !== targetW || canvas.height !== targetH) {
-    canvas.width = targetW;
-    canvas.height = targetH;
-  }
-}
-
-function redrawScope(phaseShift = 0) {
-  if (!lastSimData.fsw) return;
-  const { Vin, Vor, Vsn_avg, DeltaV, Vdrain_pk, Ipk, fsw, Ts, Ton_time, Treset_time, Tclamp_time, tau_ratio, Don, Vdss } = lastSimData;
-
-  const canvas = document.getElementById('scopeCanvas');
-  if (!canvas) return;
-  
-  const ctx = canvas.getContext('2d');
-  const dpr = window.devicePixelRatio || 1;
-  const W = canvas.width / dpr;
-  const H = canvas.height / dpr;
-
-  if (W <= 0 || H <= 0) return;
-
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-
-  const showCH1 = document.getElementById('chk_ch1') ? document.getElementById('chk_ch1').checked : true;
-  const showCH2 = document.getElementById('chk_ch2') ? document.getElementById('chk_ch2').checked : true;
-  const showCH3 = document.getElementById('chk_ch3') ? document.getElementById('chk_ch3').checked : true;
-
-  const mTop = 34;
-  const mBottom = 40;
-  const mLeft = 56;
-  const mRight = 56;
-  const plotW = Math.max(10, W - mLeft - mRight);
-  const plotH = Math.max(10, H - mTop - mBottom);
-
-  const maxV = Math.max(Vdss + 30, Math.ceil((Math.max(Vdss, Vdrain_pk) * 1.2) / 50) * 50);
-  const toY = (v) => mTop + plotH - (v / maxV) * plotH;
-
-  const maxI = Math.max(12, Math.ceil((Ipk * 1.3) / 2) * 2);
-  const toY_I = (i) => mTop + plotH - (i / maxI) * plotH;
-
-  // Background Grid with Warm Tone
-  ctx.strokeStyle = 'rgba(52, 211, 153, 0.08)';
-  ctx.lineWidth = 1;
-  ctx.fillStyle = '#848e9f';
-  ctx.font = '11px Vazirmatn, sans-serif';
-
-  // Left Y-Axis Voltage
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  const stepV = maxV <= 250 ? 50 : (maxV <= 450 ? 100 : 150);
-  for (let v = 0; v <= maxV; v += stepV) {
-    const y = toY(v);
-    ctx.beginPath(); ctx.moveTo(mLeft, y); ctx.lineTo(W - mRight, y); ctx.stroke();
-    ctx.fillStyle = '#60a5fa';
-    ctx.fillText(v + ' V', mLeft - 8, y);
-  }
-
-  // Right Y-Axis Current
-  if (showCH2) {
-    ctx.textAlign = 'left';
-    for (let i = 0; i <= maxI; i += (maxI <= 12 ? 3 : 5)) {
-      const y = toY_I(i);
-      ctx.fillStyle = '#4ade80';
-      ctx.fillText(i + ' A', W - mRight + 8, y);
-    }
-  }
-
-  // Time base calculation with Zoom & Pan (Lock to 0 if not zoomed)
-  if (zoomFactor <= 1.0) {
-    panOffsetX = 0;
-  }
-  const Ts_us = Ts * 1e6;
-  const totalCycles = 2.0;
-  const visibleRange = totalCycles / zoomFactor;
-  const tStart = Math.max(0, Math.min(totalCycles - visibleRange, panOffsetX));
-  const tEnd = tStart + visibleRange;
-
-  const toX = (t_norm) => mLeft + ((t_norm - tStart) / visibleRange) * plotW;
-
-  // X-Axis Time Divisions
-  const timeSpan_us = visibleRange * Ts_us;
-  let timeStep_us = 5;
-  if (timeSpan_us <= 2) timeStep_us = 0.2;
-  else if (timeSpan_us <= 5) timeStep_us = 0.5;
-  else if (timeSpan_us <= 10) timeStep_us = 1;
-  else if (timeSpan_us <= 20) timeStep_us = 2;
-  else if (timeSpan_us <= 40) timeStep_us = 5;
-  else timeStep_us = 10;
-
-  const tStart_us = tStart * Ts_us;
-  const tEnd_us = tEnd * Ts_us;
-  const firstTick = Math.ceil(tStart_us / timeStep_us) * timeStep_us;
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '11px Vazirmatn, sans-serif';
-
-  for (let t_us = firstTick; t_us <= tEnd_us + 0.001; t_us += timeStep_us) {
-    const t_norm = t_us / Ts_us;
-    const x = toX(t_norm);
-    if (x >= mLeft && x <= W - mRight) {
-      ctx.beginPath(); ctx.moveTo(x, mTop); ctx.lineTo(x, H - mBottom); ctx.stroke();
-      ctx.fillText(t_us.toFixed(timeStep_us < 1 ? 1 : 0) + ' µs', x, H - mBottom + 8);
-    }
-  }
-
-  // 1. TRANSISTOR BREAKDOWN VOLTAGE LIMIT LINE (Vdss) - RED DASHED LINE
-  const yVdss = toY(Vdss);
-  ctx.strokeStyle = '#ef4444';
-  ctx.lineWidth = 1.6;
-  ctx.setLineDash([6, 5]);
-  ctx.beginPath();
-  ctx.moveTo(mLeft, yVdss);
-  ctx.lineTo(W - mRight, yVdss);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  
-  ctx.fillStyle = '#ef4444';
-  ctx.font = 'bold 11px Vazirmatn, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('⚠️ حد ولتاژ شکست ترانزیستور (Vdss = ' + Vdss + 'V)', mLeft + 12, yVdss - 8);
-
-  // 2. Reflected voltage Plateau Line (Vin + Vor) - PURPLE
-  const yReflected = toY(Vin + Vor);
-  ctx.strokeStyle = '#c084fc';
-  ctx.lineWidth = 1.2;
-  ctx.setLineDash([4, 4]);
-  ctx.beginPath(); ctx.moveTo(mLeft, yReflected); ctx.lineTo(W - mRight, yReflected); ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle = '#c084fc';
-  ctx.textAlign = 'right';
-  ctx.fillText('پلاتو: Vin + Vor = ' + (Vin + Vor).toFixed(1) + 'V', W - mRight - 10, yReflected - 8);
-
-  // 3. DC Equilibrium Line (Vin) - GREY
-  const yVin = toY(Vin);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-  ctx.lineWidth = 1.0;
-  ctx.setLineDash([2, 4]);
-  ctx.beginPath(); ctx.moveTo(mLeft, yVin); ctx.lineTo(W - mRight, yVin); ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle = '#cbd5e1';
-  ctx.textAlign = 'left';
-  ctx.fillText('Vin = ' + Vin.toFixed(1) + 'V', mLeft + 10, yVin - 8);
-
-  const Ton_norm = Ton_time / Ts;
-  const Tclamp_norm = Math.max(0.025, Math.min(0.06, Tclamp_time / Ts));
-  const Treset_norm = Math.min(0.85, (Ton_time + Treset_time) / Ts);
-  const Tdcm_start_norm = Treset_norm;
-
-  const numPoints = 1600;
-
-  // CH3: Snubber Cap Voltage Vsn(t) - Smooth Exponential Clamping
-  if (showCH3) {
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    for (let i = 0; i <= numPoints; i++) {
-      const t_norm = tStart + (i / numPoints) * visibleRange;
-      const t = (t_norm + phaseShift) % 1;
-      let vsn_inst = Vsn_avg;
-
-      if (t < Ton_norm) {
-        const ph_dis = (1.0 - (Ton_norm + Tclamp_norm) + t) / (1.0 - Tclamp_norm);
-        vsn_inst = (Vsn_avg + DeltaV * 0.4) - (DeltaV * 0.8) * ph_dis;
-      } else if (t < Ton_norm + Tclamp_norm) {
-        const ph_ch = (t - Ton_norm) / Tclamp_norm;
-        vsn_inst = (Vsn_avg - DeltaV * 0.4) + (DeltaV * 0.8) * Math.sin(ph_ch * Math.PI / 2);
-      } else {
-        const ph_dis = (t - (Ton_norm + Tclamp_norm)) / (1.0 - Tclamp_norm);
-        vsn_inst = (Vsn_avg + DeltaV * 0.4) - (DeltaV * 0.8) * ph_dis;
-      }
-
-      const px = toX(t_norm);
-      const py = toY(Math.max(0, vsn_inst));
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-  }
-
-  // CH1: Drain Voltage Vds(t)
-  if (showCH1) {
-    ctx.shadowColor = '#60a5fa';
-    ctx.shadowBlur = 8;
-    ctx.strokeStyle = '#60a5fa';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-
-    for (let i = 0; i <= numPoints; i++) {
-      const t_norm = tStart + (i / numPoints) * visibleRange;
-      const t = (t_norm + phaseShift) % 1;
-
-      let v = 0;
-      if (t < Ton_norm) {
-        const cur_inst = (t / Ton_norm) * Ipk;
-        v = 0.2 + cur_inst * 0.16;
-      } else if (t < Ton_norm + Tclamp_norm) {
-        const ph = (t - Ton_norm) / Tclamp_norm;
-        const v_spike = (Vdrain_pk - (Vin + Vor)) * Math.sin(ph * Math.PI) + (Vdrain_pk - (Vin + Vor)) * (1 - ph) * 0.4;
-        v = (Vin + Vor) + v_spike;
-      } else if (t < Tdcm_start_norm) {
-        v = Vin + Vor;
-      } else {
-        const ph_ring = (t - Tdcm_start_norm) / (1.0 - Tdcm_start_norm);
-        const numRings = 4;
-        v = Vin + Vor * Math.cos(ph_ring * Math.PI * 2 * numRings) * Math.exp(-ph_ring * 3.2);
-      }
-
-      const px = toX(t_norm);
-      const py = toY(v);
-
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-  }
-
-  // CH2: Inductor Current i_Lp(t)
-  if (showCH2) {
-    ctx.shadowColor = '#4ade80';
-    ctx.shadowBlur = 6;
-    ctx.strokeStyle = '#4ade80';
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-
-    for (let i = 0; i <= numPoints; i++) {
-      const t_norm = tStart + (i / numPoints) * visibleRange;
-      const t = (t_norm + phaseShift) % 1;
-
-      let cur = 0;
-      if (t < Ton_norm) {
-        cur = (t / Ton_norm) * Ipk;
-      } else if (t < Ton_norm + Tclamp_norm) {
-        const ph = (t - Ton_norm) / Tclamp_norm;
-        cur = Ipk * (1 - ph);
-      } else {
-        cur = 0;
-      }
-
-      const px = toX(t_norm);
-      const py = toY_I(cur);
-
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-  }
-
-  // Peak Badges (rendered cleanly for visible cycles)
-  for (let c = 0; c < 3; c++) {
-    const cyclePeakNorm = ((Ton_norm + Tclamp_norm * 0.5 - phaseShift) % 1 + 1) % 1 + c;
-    const peakX = toX(cyclePeakNorm);
-    const peakY = toY(Vdrain_pk);
-
-    if (peakX >= mLeft + 25 && peakX <= W - mRight - 25) {
-      ctx.fillStyle = '#10b981';
-      ctx.beginPath();
-      ctx.arc(peakX, peakY, 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      const badgeText = 'Vpk = ' + Vdrain_pk.toFixed(1) + ' V';
-      ctx.font = 'bold 11px Vazirmatn, sans-serif';
-      const textWidth = ctx.measureText(badgeText).width;
-      ctx.fillStyle = 'rgba(11, 13, 19, 0.95)';
-      ctx.strokeStyle = '#34d399';
-      ctx.lineWidth = 1;
-      ctx.fillRect(peakX - textWidth/2 - 6, peakY - 24, textWidth + 12, 17);
-      ctx.strokeRect(peakX - textWidth/2 - 6, peakY - 24, textWidth + 12, 17);
-      ctx.fillStyle = '#6ee7b7';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(badgeText, peakX, peakY - 15);
-    }
-  }
-
-  // Mouse HUD & Crosshair
-  if (mouseX >= mLeft && mouseX <= W - mRight) {
-    ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath(); ctx.moveTo(mouseX, mTop); ctx.lineTo(mouseX, H - mBottom); ctx.stroke();
-    ctx.setLineDash([]);
-
-    const mouseFrac = (mouseX - mLeft) / plotW;
-    const t_norm = tStart + mouseFrac * visibleRange;
-    const t_curr_us = t_norm * Ts_us;
-    const t = (t_norm + phaseShift) % 1;
-
-    let v_inst = 0;
-    let i_inst = 0;
-    let phase = '';
-
-    if (t < Ton_norm) {
-      i_inst = (t / Ton_norm) * Ipk;
-      v_inst = 0.2 + i_inst * 0.16;
-      phase = '۱. ماسفت روشن (شارژ سلف)';
-    } else if (t < Ton_norm + Tclamp_norm) {
-      const ph = (t - Ton_norm) / Tclamp_norm;
-      v_inst = (Vin + Vor) + (Vdrain_pk - (Vin + Vor)) * Math.sin(ph * Math.PI);
-      i_inst = Ipk * (1 - ph);
-      phase = '۲. کلمپ سلف نشتی در اسنابر';
-    } else if (t < Tdcm_start_norm) {
-      v_inst = Vin + Vor;
-      i_inst = 0;
-      phase = '۳. انتقال توان به ثانویه (پلاتو)';
-    } else {
-      const ph_ring = (t - Tdcm_start_norm) / (1.0 - Tdcm_start_norm);
-      v_inst = Vin + Vor * Math.cos(ph_ring * Math.PI * 8) * Math.exp(-ph_ring * 3.2);
-      i_inst = 0;
-      phase = '۴. زنگ‌زدن رزونانسی مد DCM';
-    }
-
-    const setHudText = (id, txt) => { const el = document.getElementById(id); if (el) el.innerText = txt; };
-    setHudText('hud_t', t_curr_us.toFixed(2) + ' µs');
-    setHudText('hud_phase', phase);
-    setHudText('hud_vds', v_inst.toFixed(1) + ' V');
-    setHudText('hud_ilp', i_inst.toFixed(2) + ' A');
-    setHudText('hud_vsn', Vsn_avg.toFixed(1) + ' V');
-  }
-}
-
-// Mouse events and Interactive Zoom / Pan Handlers
-const canvas = document.getElementById('scopeCanvas');
-if (canvas) {
-  // Mouse Move for HUD only (does NOT modify zoom or pan)
-  canvas.addEventListener('mousemove', function(e) {
-    const rect = canvas.getBoundingClientRect();
-    mouseX = e.clientX - rect.left;
-    triggerRedraw();
-  });
-  canvas.addEventListener('mouseleave', function() {
-    mouseX = -1;
-    triggerRedraw();
-  });
-
-  // Mouse Wheel Zoom (Only active when Ctrl or Cmd is held, so normal page scroll is NEVER hijacked)
-  let toastTimer = null;
-  canvas.addEventListener('wheel', function(e) {
-    if (!e.ctrlKey && !e.metaKey) {
-      // Normal page scrolling - do NOT prevent default!
-      const toast = document.getElementById('ctrl_scroll_toast');
-      if (toast) {
-        toast.classList.add('visible');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          toast.classList.remove('visible');
-        }, 1100);
-      }
-      return; // Page scrolls normally
-    }
-
-    // Ctrl + Wheel Zoom
-    e.preventDefault();
-    const rect = canvas.getBoundingClientRect();
-    const mX = e.clientX - rect.left;
-    const mLeft = 56;
-    const mRight = 56;
-    const plotW = Math.max(10, rect.width - mLeft - mRight);
-    
-    if (mX < mLeft || mX > rect.width - mRight) return;
-
-    const mouseFrac = (mX - mLeft) / plotW;
-    const totalCycles = 2.0;
-    const visibleRange = totalCycles / zoomFactor;
-    const currentT = panOffsetX + mouseFrac * visibleRange;
-
-    const zoomStep = e.deltaY < 0 ? 1.25 : 0.8;
-    zoomFactor = Math.max(1.0, Math.min(25.0, zoomFactor * zoomStep));
-
-    const newVisibleRange = totalCycles / zoomFactor;
-    panOffsetX = currentT - mouseFrac * newVisibleRange;
-    panOffsetX = Math.max(0, Math.min(totalCycles - newVisibleRange, panOffsetX));
-
-    updateZoomUI();
-    triggerRedraw();
-  }, { passive: false });
-
-  // Mouse Drag to Pan (ONLY active when zoomed in: zoomFactor > 1.0)
-  canvas.addEventListener('mousedown', function(e) {
-    if (e.button !== 0 || zoomFactor <= 1.0) return; // Left mouse button and only when zoomed in
-    const rect = canvas.getBoundingClientRect();
-    const mX = e.clientX - rect.left;
-    const mLeft = 56;
-    const mRight = 56;
-    if (mX >= mLeft && mX <= rect.width - mRight) {
-      isDragging = true;
-      dragStartX = mX;
-      dragStartPan = panOffsetX;
-      canvas.style.cursor = 'grabbing';
-    }
-  });
-
-  window.addEventListener('mousemove', function(e) {
-    if (!isDragging || zoomFactor <= 1.0) return;
-    const rect = canvas.getBoundingClientRect();
-    const mX = e.clientX - rect.left;
-    const mLeft = 56;
-    const mRight = 56;
-    const plotW = Math.max(10, rect.width - mLeft - mRight);
-    const totalCycles = 2.0;
-    const newVisibleRange = totalCycles / zoomFactor;
-
-    const dx = mX - dragStartX;
-    const dt = -(dx / plotW) * newVisibleRange;
-    panOffsetX = Math.max(0, Math.min(totalCycles - newVisibleRange, dragStartPan + dt));
-    triggerRedraw();
-  });
-
-  window.addEventListener('mouseup', function() {
-    if (isDragging) {
-      isDragging = false;
-      canvas.style.cursor = 'crosshair';
-    }
-  });
-
-  // Double click resets zoom
-  canvas.addEventListener('dblclick', function() {
-    resetZoom();
-  });
-}
-
-// Robust ResizeObserver & Window Resize Listener (Zero Layout Thrashing or Size Jitter)
-if (window.ResizeObserver) {
-  const scopeBox = document.getElementById('canvas_box');
-  if (scopeBox) {
-    const ro = new ResizeObserver(() => {
-      resizeCanvasToDisplaySize();
-      triggerRedraw();
-    });
-    ro.observe(scopeBox);
-  }
-}
-
-window.addEventListener('resize', function() {
-  resizeCanvasToDisplaySize();
-  triggerRedraw();
-});
-
-window.onload = function() {
-  resizeCanvasToDisplaySize();
-  setPreset('current');
-};
-</script>
-
+        </section>
+
+    </main>
+
+    <footer class="max-w-7xl mx-auto mt-12 text-center text-xs text-slate-500 pb-6 border-t border-slate-800 pt-6">
+        طراحی و پیاده‌سازی سیستم شارژر هوشمند ChangeOver | مبدل دیجیتال SEPIC با کنترل میکروکنترلر
+    </footer>
+
+    <!-- Logic Script -->
+    <script>
+        let graphMode = 'vds';
+        let chartInstance = null;
+
+        const coreData = {
+            'FM33': { name: 'FM33 / T130-26 (33mm)', AL: 110e-9, ID: 19.5, OD: 33.0, HT: 11.2, Bsat: 0.80, Ae: 69.8e-6 },
+            'T106': { name: 'T106-26 (27mm)', AL: 93e-9, ID: 14.5, OD: 26.9, HT: 11.1, Bsat: 0.80, Ae: 65.0e-6 },
+            'FM23': { name: 'FM23 / T90-26 (23mm)', AL: 70e-9, ID: 13.0, OD: 22.9, HT: 9.5, Bsat: 0.80, Ae: 41.0e-6 },
+            'KS106': { name: 'Sendust KS106 (27mm)', AL: 75e-9, ID: 14.5, OD: 26.9, HT: 11.1, Bsat: 1.00, Ae: 65.0e-6 }
+        };
+
+        function calculate() {
+            const Vin_min = parseFloat(document.getElementById('vin_min').value);
+            const Vin_max = parseFloat(document.getElementById('vin_max').value);
+            const Vout = parseFloat(document.getElementById('vout').value);
+            const Iout = parseFloat(document.getElementById('iout').value);
+            const fsw_k = parseFloat(document.getElementById('fsw').value);
+            const fsw = fsw_k * 1000.0;
+            const rip_ratio = parseFloat(document.getElementById('ripple_ratio').value) / 100.0;
+            const coreKey = document.getElementById('core_select').value;
+            const core = coreData[coreKey];
+            const wire_d = parseFloat(document.getElementById('wire_select').value);
+            const J = parseFloat(document.getElementById('current_density').value);
+
+            // Update label texts
+            document.getElementById('vin_min_val').innerText = Vin_min.toFixed(1) + ' V';
+            document.getElementById('vin_max_val').innerText = Vin_max.toFixed(1) + ' V';
+            document.getElementById('vout_val').innerText = Vout.toFixed(1) + ' V';
+            document.getElementById('iout_val').innerText = Iout.toFixed(1) + ' A';
+            document.getElementById('fsw_val').innerText = fsw_k.toFixed(1) + ' kHz';
+            document.getElementById('ripple_ratio_val').innerText = (rip_ratio * 100).toFixed(0) + ' %';
+            document.getElementById('current_density_val').innerText = J.toFixed(2) + ' A/mm²';
+
+            // Calculations
+            const Vd = 0.45; // Schottky diode drop
+            const Pout = Vout * Iout;
+            const eta = 0.94;
+            const Pin = Pout / eta;
+            const Iin_max = Pin / Vin_min;
+
+            const D_max = (Vout + Vd) / (Vin_min + Vout + Vd);
+            const angle_psim = Math.round(D_max * 360);
+
+            const dI = rip_ratio * Iin_max;
+            const L_coupled = (Vin_min * D_max) / (2.0 * dI * fsw);
+            const L_coupled_uH = L_coupled * 1e6;
+
+            // Turns
+            const turns = Math.round(Math.sqrt(L_coupled / core.AL));
+            const L_actual_uH = (turns * turns * core.AL) * 1e6;
+
+            // Wire Strands
+            const A_single_wire = Math.PI * Math.pow(wire_d / 2.0, 2);
+            const A_cu_L1 = Iin_max / J;
+            const A_cu_L2 = Iout / J;
+            const strands_L1 = Math.max(1, Math.round(A_cu_L1 / A_single_wire));
+            const strands_L2 = Math.max(1, Math.round(A_cu_L2 / A_single_wire));
+            const total_strands = strands_L1 + strands_L2;
+
+            // Skin depth
+            const delta = 66.0 / Math.sqrt(fsw); // mm
+            const max_wire_dia = 2.0 * delta;
+
+            // Window Fill
+            const d_enamel = wire_d + 0.05;
+            const A_single_enamel = Math.PI * Math.pow(d_enamel / 2.0, 2);
+            const total_wire_area = turns * total_strands * A_single_enamel;
+            const hole_area = Math.PI * Math.pow(core.ID / 2.0, 2);
+            const fill_factor = (total_wire_area / hole_area) * 100;
+
+            // Magnetic Bmax
+            const Ipk_L1 = Iin_max + (dI / 2.0);
+            const Bmax = (L_coupled * Ipk_L1) / (turns * core.Ae);
+            const b_headroom = ((core.Bsat - Bmax) / core.Bsat) * 100;
+
+            // Voltage & Current Stresses
+            const Vds_max = Vin_max + Vout + Vd;
+            const Cout = 470e-6;
+            const ESR_out = 0.030;
+            const dV_c = (Iout * D_max) / (Cout * fsw);
+            const dV_esr = (Iin_max + Iout) * ESR_out;
+            const dV_total_mV = (dV_c + dV_esr) * 1000.0;
+            const dV_pct = (dV_total_mV / (Vout * 1000.0)) * 100.0;
+
+            // MOSFET Losses
+            const Irms_fet = Iin_max * Math.sqrt(D_max);
+            const P_cond_fet = Math.pow(Irms_fet, 2) * 0.005;
+            const P_sw_fet = 0.5 * Vds_max * Ipk_L1 * (15e-9) * fsw;
+            const P_fet_total = P_cond_fet + P_sw_fet;
+
+            // UI Updates
+            document.getElementById('res_inductance').innerText = L_actual_uH.toFixed(1) + ' µH';
+            document.getElementById('res_turns').innerText = turns + ' دور';
+            document.getElementById('res_core_name').innerText = 'روی ' + core.name;
+            document.getElementById('res_duty').innerText = (D_max * 100).toFixed(1) + ' %';
+            document.getElementById('res_angle').innerText = 'زاویه PSIM: 0 ' + angle_psim + '°';
+            document.getElementById('res_vds_pk').innerText = Vds_max.toFixed(1) + ' V';
+            document.getElementById('res_ripple').innerText = dV_total_mV.toFixed(0) + ' mV';
+            document.getElementById('res_ripple_pct').innerText = dV_pct.toFixed(2) + '% ولتاژ خروجی';
+            document.getElementById('res_efficiency').innerText = (eta * 100).toFixed(1) + ' %';
+            document.getElementById('res_power_out').innerText = 'توان خروجی: ' + Pout.toFixed(1) + ' W';
+
+            document.getElementById('res_strands_l1').innerText = strands_L1 + ' رشته سیم ' + wire_d.toFixed(2) + 'mm';
+            document.getElementById('res_strands_l2').innerText = strands_L2 + ' رشته سیم ' + wire_d.toFixed(2) + 'mm';
+            document.getElementById('res_skin_depth').innerText = delta.toFixed(3) + ' mm (حداکثر ' + max_wire_dia.toFixed(2) + 'mm)';
+            document.getElementById('res_bmax').innerText = Bmax.toFixed(3) + ' T (حاشیه ' + b_headroom.toFixed(0) + '%)';
+            document.getElementById('res_isat').innerText = 'حدود ' + (core.Bsat * turns * core.Ae / L_coupled).toFixed(1) + ' آمپر';
+            document.getElementById('res_fet_loss').innerText = 'فقط ' + (P_fet_total * 1000).toFixed(0) + ' mW (کاملاً خنک)';
+
+            document.getElementById('fill_pct_text').innerText = fill_factor.toFixed(1) + '%';
+            document.getElementById('fill_bar').style.width = Math.min(100, fill_factor).toFixed(1) + '%';
+            const fillBadge = document.getElementById('fill_status');
+            if (fill_factor <= 35) {
+                fillBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-950 text-emerald-400 border border-emerald-500/30';
+                fillBadge.innerText = 'پرشوندگی ' + fill_factor.toFixed(0) + '% (بسیار راحت)';
+            } else if (fill_factor <= 42) {
+                fillBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-950 text-amber-400 border border-amber-500/30';
+                fillBadge.innerText = 'پرشوندگی ' + fill_factor.toFixed(0) + '% (استاندارد)';
+            } else {
+                fillBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-950 text-rose-400 border border-rose-500/30';
+                fillBadge.innerText = 'پرشوندگی ' + fill_factor.toFixed(0) + '% (فشرده)';
+            }
+
+            // PSIM Text Box
+            document.getElementById('psim_copy_text').innerHTML = 
+                `Gating Block: Frequency = ${fsw_k * 1000} Hz | Switching Points = 0 ${angle_psim}<br>` +
+                `Coupled Inductor: L11 = ${L_actual_uH.toFixed(0)}u | L12 = ${(L_actual_uH * 0.98).toFixed(1)}u | L22 = ${L_actual_uH.toFixed(0)}u<br>` +
+                `Capacitors: C_sepic = 10u (100V X7R) | C_out = 470u (50V Low-ESR)<br>` +
+                `MOSFET: NCEP85T14 (85V, 4.2mΩ) | Diode: MBR20100CT (100V, 20A)`;
+
+            updateChart(Vin_min, Vout, D_max, Vds_max, dV_total_mV);
+        }
+
+        function setGraphMode(mode) {
+            graphMode = mode;
+            document.getElementById('btn_vds').className = mode === 'vds' ? 'px-2.5 py-1 rounded bg-cyan-600 text-xs font-bold text-white' : 'px-2.5 py-1 rounded bg-slate-800 text-xs font-bold text-slate-300';
+            document.getElementById('btn_ripple').className = mode === 'ripple' ? 'px-2.5 py-1 rounded bg-purple-600 text-xs font-bold text-white' : 'px-2.5 py-1 rounded bg-slate-800 text-xs font-bold text-slate-300';
+            calculate();
+        }
+
+        function updateChart(Vin, Vout, D, Vds_pk, ripple_mV) {
+            const ctx = document.getElementById('waveformChart').getContext('2d');
+            const points = 100;
+            const labels = [];
+            const data = [];
+
+            if (graphMode === 'vds') {
+                for (let i = 0; i <= points; i++) {
+                    const phase = (i / points) % 1.0;
+                    labels.push((i * 0.2).toFixed(1) + ' µs');
+                    if (phase < D) {
+                        data.push(0.05); // MOSFET ON
+                    } else {
+                        data.push(Vds_pk); // MOSFET OFF
+                    }
+                }
+            } else {
+                for (let i = 0; i <= points; i++) {
+                    const phase = (i / points) % 1.0;
+                    labels.push((i * 0.2).toFixed(1) + ' µs');
+                    const rip = Math.sin(phase * Math.PI * 2) * (ripple_mV / 2.0);
+                    data.push(Vout + rip / 1000.0);
+                }
+            }
+
+            if (chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: graphMode === 'vds' ? 'ولتاژ درین ماسفت (Vds)' : 'ولتاژ ریپل خروجی (Vout)',
+                        data: data,
+                        borderColor: graphMode === 'vds' ? '#38bdf8' : '#c084fc',
+                        backgroundColor: graphMode === 'vds' ? 'rgba(56, 189, 248, 0.1)' : 'rgba(192, 132, 252, 0.1)',
+                        borderWidth: 2.5,
+                        fill: true,
+                        tension: graphMode === 'vds' ? 0.0 : 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { display: false },
+                        y: {
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#94a3b8' }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#f1f5f9', font: { family: 'Vazirmatn' } } }
+                    }
+                }
+            });
+        }
+
+        function applyPreset(name) {
+            if (name === '24V_3A_60k') {
+                document.getElementById('vin_min').value = 21.0;
+                document.getElementById('vin_max').value = 28.0;
+                document.getElementById('vout').value = 28.8;
+                document.getElementById('iout').value = 3.0;
+                document.getElementById('fsw').value = 60.0;
+                document.getElementById('ripple_ratio').value = 35;
+                document.getElementById('core_select').value = 'FM33';
+                document.getElementById('wire_select').value = '0.50';
+            } else if (name === '24V_3A_100k') {
+                document.getElementById('vin_min').value = 21.0;
+                document.getElementById('vin_max').value = 28.0;
+                document.getElementById('vout').value = 28.8;
+                document.getElementById('iout').value = 3.0;
+                document.getElementById('fsw').value = 100.0;
+                document.getElementById('ripple_ratio').value = 35;
+                document.getElementById('core_select').value = 'T106';
+                document.getElementById('wire_select').value = '0.50';
+            } else if (name === '12V_5A_60k') {
+                document.getElementById('vin_min').value = 18.0;
+                document.getElementById('vin_max').value = 28.0;
+                document.getElementById('vout').value = 14.4;
+                document.getElementById('iout').value = 5.0;
+                document.getElementById('fsw').value = 60.0;
+                document.getElementById('ripple_ratio').value = 35;
+                document.getElementById('core_select').value = 'FM33';
+                document.getElementById('wire_select').value = '0.50';
+            } else if (name === '24V_5A_80k') {
+                document.getElementById('vin_min').value = 21.0;
+                document.getElementById('vin_max').value = 28.0;
+                document.getElementById('vout').value = 28.8;
+                document.getElementById('iout').value = 5.0;
+                document.getElementById('fsw').value = 80.0;
+                document.getElementById('ripple_ratio').value = 35;
+                document.getElementById('core_select').value = 'FM33';
+                document.getElementById('wire_select').value = '0.50';
+            }
+            calculate();
+        }
+
+        function copyPsimValues() {
+            const text = document.getElementById('psim_copy_text').innerText;
+            navigator.clipboard.writeText(text);
+            alert('مقادیر شبیه‌سازی PSIM کپی شد!');
+        }
+
+        window.onload = function() {
+            calculate();
+        };
+    </script>
 </body>
 </html>
