@@ -1877,7 +1877,13 @@ def sec_ov_single_source():
        "calibration panel is missing the one-click jump to the q34 field")
     ok("id!==70&&id!==72&&id!==73&&id!==76" in pan,
        "panel backup set still includes the derived id 70")
-    ok("n===70)continue" in pan,
+    pending_decl = ""
+    if "const pendingKeys=Object.keys(rawPending)" in pan:
+        pending_decl = pan.split("const pendingKeys=Object.keys(rawPending)", 1)[1]
+        pending_decl = pending_decl.split("\n", 1)[0]
+    ok("validPending=pendingKeys.filter" in pending_decl and
+       "XIDS.includes(+k)" in pending_decl and
+       "xnumber(rawPending[k])" in pending_decl,
        "panel pending-restore still accepts the derived id 70")
     user = read("ESP_USER/simple_panel.h")
     ok("const ovThr=brd.imax" in user and "ovClr=brd.imax-brd.ovHyst" in user,
