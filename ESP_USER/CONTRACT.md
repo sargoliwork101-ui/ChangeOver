@@ -91,7 +91,8 @@ UART frame: `AA 55`, version `2`, type, payload length `u16 LE`, payload, CRC-16
 | `/evt/file` | POST | Admin session; exact absolute root `name` | JSON `ok`; 400 invalid path, 403 unauthorized, 404 missing, 500 remove failed, 503 unmounted |
 
 Admin requests accept either the session cookie or the same 64-character token in
-`X-Admin-Token`. The panel retains that token only in this tab's `sessionStorage`;
+`X-Admin-Token`; a stale copy of one credential cannot mask the other valid one.
+The panel retains that token only in this tab's `sessionStorage`;
 it never stores the password. Authorized admin requests renew the 30-minute idle
 deadline. A valid owner can reauthenticate without rotating the active token;
 a second client without that token/cookie still receives 409. Public telemetry

@@ -3046,6 +3046,16 @@ static void func__T_TestHeaderSession(void)
                   "دستگاه دیگر بدون شناسهٔ نشست نمی‌تواند جای مدیر فعال را بگیرد");
     SIMPLE_WEB_SERVER_T__G__Server.simSetHeader("X-Admin-Token", string__token.c_str());
     func__T_Check(func__Simple_IsAdmin(), "شناسهٔ معتبر در هدر بدون کوکی دسترسی مدیر دارد");
+    func__T_UseCookie(string__token);
+    SIMPLE_WEB_SERVER_T__G__Server.simSetHeader("X-Admin-Token", "0000000000000000000000000000000000000000000000000000000000000000");
+    func__T_Check(func__Simple_SessionValid(), "کوکی معتبر با هدر کهنهٔ تب دیگر هنوز مدیر را می‌شناسد");
+    func__T_UseCookie("0000000000000000000000000000000000000000000000000000000000000000");
+    SIMPLE_WEB_SERVER_T__G__Server.simSetHeader("X-Admin-Token", string__token.c_str());
+    func__T_Check(func__Simple_SessionValid(), "هدر معتبر با کوکی کهنه هنوز مدیر را می‌شناسد");
+    SIMPLE_WEB_SERVER_T__G__Server.simSetHeader("X-Admin-Token", "0000000000000000000000000000000000000000000000000000000000000000");
+    func__T_Check(!func__Simple_SessionValid(), "کوکی و هدر کهنه با هم هیچ دسترسی‌ای نمی‌سازند");
+    func__T_ClearCookie();
+    SIMPLE_WEB_SERVER_T__G__Server.simSetHeader("X-Admin-Token", string__token.c_str());
     const uint32_t uint32_t__now = (uint32_t)millis();
     UINT32_T__G__SessionStartMs = uint32_t__now - SIMPLE_SESSION_TIMEOUT_MS + 100u;
     func__T_Check(func__Simple_IsAdmin() && UINT32_T__G__SessionStartMs == (uint32_t)millis(),
