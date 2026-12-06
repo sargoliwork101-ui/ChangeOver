@@ -278,6 +278,31 @@
  */
 #define UI_BATTERY_RUN_BEEP_CRITICAL_DURATION_MS 10000u
 /**
+ * @brief  [EN] The five BatteryRun bands, numbered from the worst pack upwards so
+ *         the decision rule is one comparison. The ladder RATCHETS: a number
+ *         that DROPS (a worse pack) is served on the very tick it is asked for,
+ *         a number that RISES (a quieter announcement) is refused until the pack
+ *         reads above the whole ladder, i.e. band SILENT, or the scenario
+ *         changes. Why not a time hold: the band edges are percentages of the
+ *         runtime map (ids 74/75), so their width in millivolts is whatever the
+ *         panel made it - 80 mV per percent on the factory 21000..29000 map and
+ *         only 40 mV per percent when the full ceiling is set to its 25000 mV
+ *         clamp floor. An almost empty pack wobbles by more than that under its
+ *         own load, and the Wi-Fi module is switched off BECAUSE the pack reads
+ *         low, which sheds that load and lifts the terminal voltage for as long
+ *         as it stays off - far longer than any debounce window, so a timer only
+ *         postponed the flip and one bounded beep still became an endless tone
+ *         (bench report 2026-11-20). A rise caused by a load the firmware shed
+ *         is not evidence of a recovered pack; reading above the top edge is.
+ *         Band 0 owns the LEDs-off face and the one-shot announcement; bands 1..3
+ *         are the three-beep, two-beep and one-beep warnings; band 4 is silence.
+ */
+#define UI_BATTERY_RUN_BAND_CRITICAL     0u
+#define UI_BATTERY_RUN_BAND_THREE_BEEPS  1u
+#define UI_BATTERY_RUN_BAND_TWO_BEEPS    2u
+#define UI_BATTERY_RUN_BAND_ONE_BEEP     3u
+#define UI_BATTERY_RUN_BAND_SILENT       4u
+/**
  * @brief  [EN] Pulse count for the standard BatteryRun warning.
  */
 #define UI_BATTERY_RUN_BEEP_STANDARD_COUNT 1u
@@ -352,6 +377,35 @@
  * @brief  [EN] Base UI task delay in milliseconds.
  */
 #define UI_TICK_MS                      10u
+/* ==================== Boot readiness face ==================== */
+/**
+ * @brief  [EN] Length of ONE lamp of the "getting ready" walk: RED, then
+ *         YELLOW, then GREEN, 500 ms each. The walks follow each other back to
+ *         back with no dark gap between them, for as long as the Fault module
+ *         reports CHECKING (user order 2026-12-01, second message: the operator
+ *         must see a board that is working, not one that looks switched off).
+ *         How LONG the walk lasts is not the UI's business: the UI draws the
+ *         verdict, it does not time the decision.
+ */
+#define UI_BOOT_CHECK_STEP_MS           500u
+/**
+ * @brief  [EN] Length of one whole walk: three lamps of UI_BOOT_CHECK_STEP_MS,
+ *         and also its repeat period, so the phase never has a dark remainder.
+ */
+#define UI_BOOT_CHECK_WALK_MS           (UI_BOOT_CHECK_STEP_MS * 3u)
+/**
+ * @brief  [EN] Pattern period the end-of-check beep is served with. The buzzer
+ *         service refuses a period below UI_BUZZER_MIN_PERIOD_MS, and the beep
+ *         is cut short by the caller after UI_BOOT_BEEP_MS, so the period never
+ *         produces a second pulse.
+ */
+#define UI_BOOT_READY_BEEP_PERIOD_MS    UI_BUZZER_MIN_PERIOD_MS
+/**
+ * @brief  [EN] Duty percent that turns the period above into the one-shot beep
+ *         length: 150 ms of 1000 ms = 15 %.
+ */
+#define UI_BOOT_READY_BEEP_DUTY_PERCENT \
+    ((UI_BOOT_BEEP_MS * UI_PERCENT_SCALE) / UI_BOOT_READY_BEEP_PERIOD_MS)
 /* ==================== Battery Voltage To Percent ==================== */
 /**
  * @brief  [EN] Convert battery voltage to percent 0..100. Non-linear broken into steps: range, offset, scaled, percent.
@@ -425,6 +479,14 @@ void func__Ui_ScenarioBatLost_Tick(void);
  * @brief  [EN] BatteryRun: green blink from the runtime 74/75 percent map and four buzzer bands (50..53).
  *         Below the crit band (53) all LEDs turn off and the critical pattern (56/57/58/65)
  *         plays once for the latch length (61), then silence until the battery recovers.
+ *         Entering that band is immediate; leaving it - like every move to a
+ *         quieter band - needs the pack to read above the whole ladder, because
+ *         one percent is 80 mV on the factory map (40 mV when the full ceiling
+ *         is set to 25000 mV) and shedding the Wi-Fi load lifts the terminal
+ *         voltage for as long as it stays off, so a single tick above an edge -
+ *         or a whole minute of them - used to re-arm the one-shot tone and
+ *         re-anchor the pattern into one endless beep. The green blink keeps
+ *         following the stable percent directly.
 * @param uint32_t__batteryMv Battery voltage mV, 21000=0% 29000=100% /
  */
 void func__Ui_ScenarioBatteryRun_Tick(uint32_t uint32_t__batteryMv);

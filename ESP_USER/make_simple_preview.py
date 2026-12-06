@@ -231,6 +231,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
   var STATES = __STATES__;          /* نام حالت‌های ۰..۹ شارژر، از سند */
   var RANGES = __RANGES__;          /* بازه‌های نمودار، از simple_config.h */
   var SCALES = __SCALES__;          /* میلی‌ولت بر شمارش ADC (یا null) */
+  var PACK_DEFAULT_LIMIT = __PACK_DEFAULT_LIMIT__;
   var WIFI_SSID = __WIFI_SSID__;
   var WIFI_PASS = __WIFI_PASS__;
   var PANEL = __PANEL__;            /* ثابت‌های عددی خود پنل */
@@ -283,7 +284,6 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
                token: '', deletedFiles: [], historyClearedAt: 0, userPass: 'admin',   /* Fixed fixture credential, not writable through HTTP. */
                users: [{ name: 'admin', role: 1 }] };
   var mockActive = (location.protocol === 'file:');   /* فقط وقتی فایلی باز شده باشد */
-  var mockUntil = 0;                                  /* اگر سرور نبود، موقتاً جای بردی */
   var originalFetch = window.fetch ? window.fetch.bind(window) : null;
   var controls = [];                /* کنترل‌هایی که خودشان را از sim رنگ می‌کنند */
 
@@ -524,10 +524,18 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     return JSON.stringify({ range: range, count: time.length, pct: pct, vin: vin, vpack: vpack, time: time });
   }
 
+  var workBase=null,workRevision=0,packOrigin=null;
+  function initPackOrigin(){
+    if(sim.linkUp&&!packOrigin)packOrigin={upper:counters.chargeCountCh1,lower:counters.chargeCountCh2};
+  }
   function diagJson() {
+    initPackOrigin();
     var now = counters.boardTime;
+    var workCharge=counters.totalChargeSec+uptimeSec()-86400,workUptime=uptimeSec();
+    if(sim.linkUp&&!workBase){workBase={charge:workCharge,uptime:workUptime};workRevision++;}
     return JSON.stringify({
       valid: sim.linkUp ? 1 : 0,
+      workPeriod:{valid:sim.linkUp&&workBase?1:0,charge:workBase?workCharge-workBase.charge:0,uptime:workBase?workUptime-workBase.uptime:0,revision:workRevision,reason:sim.linkUp?0:1,packValid:sim.linkUp&&packOrigin?1:0,upper:packOrigin?counters.chargeCountCh1-packOrigin.upper:0,lower:packOrigin?counters.chargeCountCh2-packOrigin.lower:0},
       totalChargeSec: counters.totalChargeSec + uptimeSec() - 86400,
       chargeCount: counters.chargeCount, chargeCountCh1: counters.chargeCountCh1,
       chargeCountCh2: counters.chargeCountCh2, chargeSecCh1: counters.chargeSecCh1,
@@ -573,13 +581,25 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     return found ? found[1] : '';
   }
 
-  var packReview={limit:0,upper:0,lower:0,at:0,revision:0};
+  var packReview={limit:PACK_DEFAULT_LIMIT,upper:0,lower:0,at:0,revision:0};
   function mockFetch(url, options) {
     var path = routeName(url);
     var method = ((options && options.method) || 'GET').toUpperCase();
 
+    if(path==='work/reset'){
+      if(method!=='POST')return jsonResponse('{"ok":0}',405);
+      if(mock.role!==1)return jsonResponse('{"ok":0,"e":"admin"}',403);
+      var workEdit=bodyJson(options);
+      if(workEdit.confirm!=='START_WORK_PERIOD')return jsonResponse('{"ok":0,"e":"confirm"}',400);
+      if(String(workEdit.revision)!==String(workRevision))return jsonResponse('{"ok":0,"e":"revision"}',409);
+      if(!sim.linkUp)return jsonResponse('{"ok":0,"e":"data"}',409);
+      workBase={charge:counters.totalChargeSec+uptimeSec()-86400,uptime:uptimeSec()};workRevision++;
+      return jsonResponse('{"ok":1}',200);
+    }
     if (path === 'pack') {
-      var up=counters.chargeCountCh1-packReview.upper,down=counters.chargeCountCh2-packReview.lower;
+      initPackOrigin();
+      var origin=packReview.at?packReview:packOrigin||{upper:0,lower:0};
+      var up=counters.chargeCountCh1-origin.upper,down=counters.chargeCountCh2-origin.lower;
       var valid=sim.linkUp&&up>=0&&down>=0,count=valid?Math.max(up,down):0;
       var progress=packReview.limit?Math.min(1000,Math.floor(count*1000/packReview.limit)):0;
       return jsonResponse(JSON.stringify({valid:valid?1:0,state:!sim.linkUp?0:!valid?1:!packReview.limit?2:progress>=1000?5:progress>=800?4:3,count:count,progress:progress,replaced:packReview.at?1:0}));
@@ -654,7 +674,8 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
       if(method!=='POST')return jsonResponse('{"ok":0}',405);
       if(mock.role!==1)return jsonResponse('{"ok":0,"e":"admin"}',403);
       if(bodyJson(options).confirm!=='ERASE_ESP')return jsonResponse('{"ok":0,"e":"confirm"}',400);
-      packReview={limit:0,upper:0,lower:0,at:0,revision:0};
+      workBase=null;workRevision=0;packOrigin=null;
+      packReview={limit:PACK_DEFAULT_LIMIT,upper:0,lower:0,at:0,revision:0};
       mock.deletedFiles=[];mock.historyClearedAt=counters.boardTime+1;
       evtRows=[];evtHasPrev=false;evtLastRowOk=false;evtBooted=false;evtPersist();
       mock.user='';mock.role=0;mock.token='';mock.userPass='admin';mock.users=[{name:'admin',role:1}];
@@ -792,40 +813,12 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     return jsonResponse('{"ok":0,"e":"sim"}', 404);
   }
 
-  /* آفلاین هر مسیر داخلی از همین‌جا جواب می‌گیرد؛ اگر سرور سیمولاتور بالا
-     باشد (حالت زنده) درخواست واقعاً به سرور می‌رود */
-  /* کلید آزمون: اگر خود آزمون این را true کند، هیچ‌وقت دادهٔ جعلی جای
-     دادهٔ واقعی سرور را نمی‌گیرد (برای سنجش دقیق مسیر واقعی) */
+  /* HTTP previews always use the real server, including after an error. */
   var noMock = (window.__CO_NO_MOCK__ === true);
   window.fetch = function (url, options) {
-    if (routeName(String(url)) === 'about' && location.protocol === 'file:') return Promise.resolve(jsonResponse(__ABOUT__));
-    if (mockActive && !noMock) {
-      return Promise.resolve(mockFetch(String(url), options));
-    }
-    if (!originalFetch) { return Promise.resolve(mockFetch(String(url), options)); }
-    if (!noMock && Date.now() < mockUntil) {   /* سرور چند لحظه پیش جواب نداده بود */
-      return Promise.resolve(mockFetch(String(url), options));
-    }
-    return originalFetch(url, options).then(function (response) {
-      /* جوابِ ۴۰۴ یعنی سرور آن مسیر را ندارد (مثلاً سرور ایستای پیش‌نمایش)؛
-         مثلِ بی‌جواب‌ماندن، چند ثانیه شبیه‌ساز جواب می‌دهد تا صفحه زنده بماند. */
-      var path = routeName(String(url));
-      if (!noMock && response && response.status === 404 &&
-          (path === 'about' || path === 't' || path === 'charts' || path === 'diag' || path.indexOf('evt') === 0)) {
-        mockUntil = Date.now() + 10000;
-        return mockFetch(String(url), options);
-      }
-      return response;
-    }).catch(function (error) {
-      var path = routeName(String(url));
-      if (path === 'about' || path === 't' || path === 'charts' || path === 'diag' || path.indexOf('evt') === 0) {
-        /* یک بار جواب نداد - فقط چند ثانیه حالت شبیه‌ساز تا داده جعلی
-           جای داده واقعی را برای همیشه نگیرد؛ دفعه بعد دوباره سرور امتحان می‌شود */
-        mockUntil = Date.now() + 10000;
-        return Promise.resolve(mockFetch(String(url), options));
-      }
-      throw error;
-    });
+    if (mockActive && !noMock) return Promise.resolve(mockFetch(String(url), options));
+    if (!originalFetch) return Promise.reject(new Error('Network fetch unavailable'));
+    return originalFetch(url, options);
   };
 
   /* دانلود تاریخچه در حالت آفلاین: اگر سرور واقعی فایل را داد همان؛ وگرنه
@@ -1085,7 +1078,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
 </script>
 """
 PLACEHOLDERS = ("__ABOUT__", "__FIELD_INDEX__", "__TLM_N__", "__FAULT_BITS__", "__STATES__", "__RANGES__",
-                "__SCALES__", "__WIFI_SSID__", "__WIFI_PASS__", "__PANEL__", "__BOOT__",
+                "__SCALES__", "__PACK_DEFAULT_LIMIT__", "__WIFI_SSID__", "__WIFI_PASS__", "__PANEL__", "__BOOT__",
                 "__MA_PER_COUNT__", "__UV_PER_COUNT__", "__LOG_VSTEP_MV__", "__LOG_MAX_ROWS__", "__LOG_MAX_DAYS__")
 def build_shim(field_map, tlm_n, bits, states, ranges, scales, panel, boot):
     """[FA] جای‌گذاری مقادیر مشتق‌شده در قالب JS سیمولاتور."""
@@ -1100,6 +1093,7 @@ def build_shim(field_map, tlm_n, bits, states, ranges, scales, panel, boot):
             ("__STATES__", json.dumps(states, ensure_ascii=False)),
             ("__RANGES__", json.dumps(ranges, ensure_ascii=False)),
             ("__SCALES__", json.dumps(scales, ensure_ascii=False) if scales else "null"),
+            ("__PACK_DEFAULT_LIMIT__", str(config_define("SIMPLE_PACK_DEFAULT_LIMIT"))),
             ("__WIFI_SSID__", json.dumps(config_string("SIMPLE_WIFI_AP_SSID"))),
             ("__WIFI_PASS__", json.dumps(config_string("SIMPLE_WIFI_AP_PASS"))),
             ("__PANEL__", json.dumps(panel, ensure_ascii=False)),

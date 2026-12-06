@@ -27,6 +27,8 @@ int main()
 {
     setenv("SIMPLE_SIM_FS","/tmp/changeover_pack_review_fs",1);setenv("SIMPLE_SIM_PORT","0",1);
     BOOL__G__FsOk=LittleFS.begin();assert(LittleFS.format());setup();
+    check(SIMPLE_PACK__G__Review.limit==300u&&!LittleFS.exists(SIMPLE_PACK_REVIEW_FILE),"fresh boot uses compiled 300-charge default without an unnecessary flash write");
+    func__Simple_PackLoad();check(SIMPLE_PACK__G__Review.limit==300u&&!BOOL__G__PackReviewInvalid,"missing settings reload consistently restores the built-in default");
     call("/pack.js",HTTP_GET);check(status()==200&&body()==SIMPLE_PACK_REVIEW_JS,"real flash route serves exact production UI");
     call("/pack",HTTP_GET);check(body().indexOf("\"valid\":0")>=0&&body().indexOf("limit")<0,"public status is neutral before fresh counters and omits settings");
     call("/pack/settings",HTTP_GET);check(status()==403,"settings read requires server authentication");
@@ -46,7 +48,8 @@ int main()
     diag(39);BOOL__G__TimeValid=false;replace();check(status()==409,"replacement is blocked without trusted date");
     func__Simple_TimeSet(1793836800u,true);BOOL__G__TimeFromDisk=true;BOOL__G__TimeBoardSeen=false;replace();check(status()==409,"saved clock alone is not a current date");
     BOOL__G__TimeFromDisk=false;diag(39);
-    call("/pack",HTTP_GET);check(body().indexOf("\"count\":330")>=0&&body().indexOf("\"state\":5")>=0,"pack uses maximum per-channel count before replacement");
+    func__Simple_WorkTick();
+    call("/pack",HTTP_GET);check(body().indexOf("\"count\":0")>=0&&body().indexOf("\"state\":3")>=0,"empty panel starts pack usage from a committed real-counter origin");
     const char *historyPath="/evt-20261105.csv";File history=LittleFS.open(historyPath,"w");history.print("sentinel history");history.close();
     File charge=LittleFS.open(SIMPLE_CHARGE_HISTORY_FILE,"w");charge.print("sentinel charge");charge.close();
     String priorRevision=revision();replace();check(status()==200&&SIMPLE_PACK__G__Review.upper==270&&SIMPLE_PACK__G__Review.lower==330&&SIMPLE_PACK__G__Review.replacedAt>=1793836800u,"replacement captures both current baselines and date");

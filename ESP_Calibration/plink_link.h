@@ -1127,25 +1127,6 @@ static uint32_t func__Esp_GetWifiParam(uint8_t uint8_t__id, uint32_t uint32_t__d
     }
     return uint32_t__defaultValue;
 }
-static uint32_t func__Esp_ComputeBatteryPercent(void)
-{
-    uint32_t uint32_t__vBat24Mv = UINT32_T__G__TlmField[15];
-    uint32_t uint32_t__vMinMv = func__Esp_GetWifiParam(74u, 21000u);
-    uint32_t uint32_t__vMaxMv = func__Esp_GetWifiParam(75u, 29000u);
-    if ((!BOOL__G__TlmSeen) || (uint32_t__vBat24Mv == 0u) || (uint32_t__vMaxMv <= uint32_t__vMinMv))
-    {
-        return 100u;
-    }
-    if (uint32_t__vBat24Mv <= uint32_t__vMinMv)
-    {
-        return 0u;
-    }
-    if (uint32_t__vBat24Mv >= uint32_t__vMaxMv)
-    {
-        return 100u;
-    }
-    return ((uint32_t__vBat24Mv - uint32_t__vMinMv) * 100u) / (uint32_t__vMaxMv - uint32_t__vMinMv);
-}
 /**
  * @brief  [EN] Start the non-blocking UDP port-53 NXDOMAIN responder so phones
  *              and Windows laptops finish connectivity probing immediately
@@ -1306,25 +1287,18 @@ static void func__Esp_ApplyTxPower(bool bool__high, bool bool__force)
 #endif
     BOOL__G__WifiHighPower = bool__high;
 }
+/* ==================== Wi-Fi radio policy ==================== */
 /**
- * @brief  [EN] Hybrid Wi-Fi TX power and battery duty-cycling tick:
- *              - Mains input present: AP stays ON at maximum TX power (20.5 dBm).
- *              - On battery with battery percentage below the configured
- *                cutoff (default 20 %): AP is turned completely OFF and does
- *                not turn on at all.
- *              - On battery at/above cutoff with user connected: AP stays ON
- *                at maximum TX power.
- *              - On battery at/above cutoff with no user connected:
- *                * First window (default 30 minutes = 1800000 ms): AP stays ON
- *                  at low TX power (10 dBm).
- *                * After initial window: AP cycles OFF/ON (default 2 minutes
- *                  OFF / 1 minute ON) at low TX power until a user connects.
- * @param  uint32_t__nowMs [EN] Current millisecond timestamp /
+ * @brief Keep manual/input sessions online; otherwise apply viewer TX power and idle cycling.
+ * @note STM32 alone owns battery cutoff and recovery via CH_PD. Never mirror its latch here.
+ * @param uint32_t__nowMs Current monotonic timestamp in ms.
  */
 static void func__Esp_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
 {
     bool bool__inputPresent = (!BOOL__G__TlmSeen) ||
         ((UINT8_T__G__TlmFlags & ESP_TLM_FLAG_INPUT_PRESENT) != 0u);
+    bool bool__manualActive = BOOL__G__TlmSeen &&
+        ((UINT8_T__G__TlmFlags & ESP_TLM_FLAG_MANUAL_MODE) != 0u);
     bool bool__stationConnected = (WiFi.softAPgetStationNum() > 0);
     bool bool__clientConnected = func__Esp_IsWifiClientConnected(uint32_t__nowMs);
     uint32_t uint32_t__idleLowPowerMs = func__Esp_GetWifiParam(
@@ -1333,44 +1307,7 @@ static void func__Esp_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
         ESP_PARAM_WIFI_CYCLE_ON_MS, ESP_WIFI_CYCLE_ON_MS);
     uint32_t uint32_t__cycleOffMs = func__Esp_GetWifiParam(
         ESP_PARAM_WIFI_CYCLE_OFF_MS, ESP_WIFI_CYCLE_OFF_MS);
-    uint32_t uint32_t__batCutoffPct = func__Esp_GetWifiParam(
-        ESP_PARAM_WIFI_BAT_CUTOFF_PCT, ESP_WIFI_BAT_CUTOFF_PCT);
-    uint32_t uint32_t__batteryPct = func__Esp_ComputeBatteryPercent();
-    if (bool__inputPresent || (uint32_t__batCutoffPct == 0u))
-    {
-        BOOL__G__WifiBatCutoffLatched = false;
-    }
-    else if (uint32_t__batteryPct < uint32_t__batCutoffPct)
-    {
-        BOOL__G__WifiBatCutoffLatched = true;
-    }
-    else if (BOOL__G__WifiBatCutoffLatched)
-    {
-        uint32_t uint32_t__recoverPct = uint32_t__batCutoffPct + 2u;
-        if (uint32_t__recoverPct > 100u)
-        {
-            uint32_t__recoverPct = 100u;
-        }
-        if (uint32_t__batteryPct >= uint32_t__recoverPct)
-        {
-            BOOL__G__WifiBatCutoffLatched = false;
-        }
-    }
-    if ((!bool__inputPresent) && BOOL__G__WifiBatCutoffLatched)
-    {
-        BOOL__G__WifiClientConnected = false;
-        if (BOOL__G__WifiLastReportedConnected && (UINT8_T__G__LutTxStage == 0u))
-        {
-            func__Esp_SendWifiClientState(false);
-            BOOL__G__WifiLastReportedConnected = false;
-            UINT32_T__G__WifiLastReportMs = uint32_t__nowMs;
-        }
-        if (BOOL__G__WifiApActive)
-        {
-            func__Esp_StopSoftAp();
-        }
-        return;
-    }
+    /* STM32 owns battery cutoff/recovery through CH_PD, including its final telemetry grace. */
     BOOL__G__WifiClientConnected = bool__clientConnected;
     if ((UINT8_T__G__LutTxStage == 0u) &&
         (((!bool__inputPresent) &&
@@ -1394,7 +1331,7 @@ static void func__Esp_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
     {
         UINT32_T__G__WifiStationSinceMs = 0u;
     }
-    if (bool__inputPresent || bool__clientConnected)
+    if (bool__inputPresent || bool__manualActive || bool__clientConnected)
     {
         bool bool__apJustCreated = false;
         bool bool__viewerActive;
@@ -1419,7 +1356,7 @@ static void func__Esp_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
             (UINT32_T__G__WifiStationSinceMs != 0u) &&
             ((uint32_t)(uint32_t__nowMs - UINT32_T__G__WifiStationSinceMs) <
              (uint32_t)ESP_WIFI_VIEWER_HOLD_MS);
-        bool__wantHighPower = bool__inputPresent || bool__viewerActive || bool__newcomer;
+        bool__wantHighPower = bool__inputPresent || bool__manualActive || bool__viewerActive || bool__newcomer;
         func__Esp_ApplyTxPower(bool__wantHighPower, bool__apJustCreated);
         return;
     }

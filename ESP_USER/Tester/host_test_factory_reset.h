@@ -15,6 +15,15 @@ static void func__T_TestFactoryReset(void)
     SIMPLE_WEB_SERVER_T__G__Server.simCall("/test-factory",HTTP_POST,"confirm=ERASE_ESP");
     BOOL__T__FormatFail=false;
     func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simStatus()==500 && !BOOL__G__FactoryResetPending && LittleFS.exists("/factory-sentinel"),"failed format is never reported as a successful factory reset");
+    BOOL__T__FormatNoErase=true;
+    SIMPLE_WEB_SERVER_T__G__Server.simCall("/test-factory",HTTP_POST,"confirm=ERASE_ESP");
+    BOOL__T__FormatNoErase=false;
+    func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simStatus()==500 && LittleFS.exists("/factory-sentinel") &&
+        SIMPLE_WEB_SERVER_T__G__Server.simBody().find("\"erased\":1")==std::string::npos,
+        "a formatter returning success without erasing old files never reports factory erasure");
+    func__T_Check(BOOL__G__FactoryResetPending,"unverified erasure still blocks stale RAM writes until restart");
+    BOOL__G__FactoryResetPending=false;BOOL__G__FsOk=true;
+    func__T_Login("admin","admin");
     for(const char *name:{SIMPLE_USERS_FILE,SIMPLE_WIFI_FILE,SIMPLE_TIME_FILE,SIMPLE_THEME_FILE,SIMPLE_DIAG_FILE,SIMPLE_CHARGE_HISTORY_FILE,SIMPLE_CHARTS_FILE,"/params.json","/evt-20261104.csv","/other-private-file"})
     {File f=LittleFS.open(name,"w");f.print("old-private-value");f.close();}
     uint8_t byte;while(Serial.takeEspByte(&byte)){}
@@ -30,6 +39,6 @@ static void func__T_TestFactoryReset(void)
     func__T_Check(func__Simple_VerifyUserPass("admin","admin") && strcmp(CHAR__G__WifiSsid,SIMPLE_WIFI_AP_SSID)==0 && strcmp(CHAR__G__WifiPass,SIMPLE_WIFI_AP_PASS)==0 && UINT8_T__G__Theme==0u,"empty panel restores default admin, Wi-Fi and theme");
     func__T_Login("admin","admin");BOOL__T__MountFail=true;
     SIMPLE_WEB_SERVER_T__G__Server.simCall("/test-factory",HTTP_POST,"confirm=ERASE_ESP");BOOL__T__MountFail=false;
-    func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simStatus()==500 && BOOL__G__FactoryResetPending && SIMPLE_WEB_SERVER_T__G__Server.simBody().find("\"erased\":1")!=std::string::npos,"erase followed by mount failure reports uncertainty and still blocks old RAM saves");
+    func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simStatus()==500 && BOOL__G__FactoryResetPending && SIMPLE_WEB_SERVER_T__G__Server.simBody().find("\"erased\":1")==std::string::npos && SIMPLE_WEB_SERVER_T__G__Server.simBody().find("\"restart\":1")!=std::string::npos,"erase followed by mount failure reports uncertainty and still blocks old RAM saves");
     BOOL__G__FactoryResetPending=false;BOOL__G__FsOk=true;
 }

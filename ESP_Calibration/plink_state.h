@@ -48,7 +48,6 @@ static bool     BOOL__G__WifiLastReportedConnected = false;
 static uint32_t UINT32_T__G__WifiLastReportMs = 0u;
 static uint32_t UINT32_T__G__WifiBatteryIdleStartMs = 0u;
 static bool     BOOL__G__WifiBatteryIdleTracking = false;
-static bool     BOOL__G__WifiBatCutoffLatched = false;
 /*
  * [EN] v1.112: when a device joined the AP (0 = none). Gives a newcomer the
  * viewer window to open the page before the antenna drops to low power.

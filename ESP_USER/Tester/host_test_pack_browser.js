@@ -39,12 +39,42 @@ async function login(page){await page.evaluate(()=>admOpen());await page.locator
   await page.request.post(base+'/sim',{form:{s1:'3',s2:'3'}});
   await page.goto(base);await page.evaluate(()=>showTab(1));await page.waitForSelector('#packWork');
   await page.waitForFunction(()=>document.querySelector('.wear-number').textContent!=='—');
+  await page.waitForFunction(()=>{const image=document.querySelector('img.brand-mark');return image&&image.complete&&image.naturalWidth===192;});
+  check(await page.locator('img.brand-mark').isVisible(),'approved PNG app logo decodes and is visible in the real panel');
+  for(const [selector,size] of [['link[rel="icon"]',32],['link[rel="apple-touch-icon"]',180]]){
+   check(await page.evaluate(async({selector,size})=>{const image=new Image();image.src=document.querySelector(selector).href;await image.decode();return image.naturalWidth===size&&image.naturalHeight===size;},{selector,size}),'embedded app icon decodes without an external server: '+size);
+  }
+
+  check(await page.locator('.brand-text b').textContent()==='ChangeOver'&&await page.locator('.brand-text span').textContent()==='مدیریت هوشمند باتری','production header keeps the application name and exact approved Persian subtitle');
+  for(const width of [320,360,390,768,1366]){
+   await page.setViewportSize({width,height:1000});
+   for(const tab of [0,1,2]){
+    await page.locator('#tab'+tab).click();
+    const fits=await page.evaluate(()=>{const brand=document.querySelector('.brand'),header=document.querySelector('header');const b=brand.getBoundingClientRect(),h=header.getBoundingClientRect();return document.documentElement.scrollWidth<=innerWidth&&b.left>=h.left&&b.right<=h.right;});
+    check(fits&&await page.locator('img.brand-mark').isVisible()&&await page.locator('#pg'+tab).evaluate(e=>e.classList.contains('a')),'real HTTP header and public tab '+tab+' fit at '+width+'px');
+   }
+  }
+  await page.setViewportSize({width:1280,height:1000});await page.locator('#tab1').click();
   check(await page.locator('#packWork').isVisible()&&!await page.locator('#previewReplaceBattery').isVisible(),'public visitor sees one read-only pack card');
   check(await page.locator('#pg3,#packPreviewBanner,#wearUpper,#wearLower,.preview-admin-demo').count()===0,'production page has no simulator shim or mock controls');
-  for(const route of ['/pack/settings','/pack/replace'])check((await page.request.post(base+route,{form:{limit:'300',revision:'0',confirm:'REPLACE_PACK'}})).status()===403,'unauthenticated real HTTP mutation denied: '+route);
-  await login(page);await page.locator('#wearLimit').fill('300');await page.locator('#previewLimitSave').click();
+  for(const route of ['/pack/settings','/pack/replace','/work/reset'])check((await page.request.post(base+route,{form:{limit:'300',revision:'0',confirm:'REPLACE_PACK'}})).status()===403,'unauthenticated real HTTP mutation denied: '+route);
+  await login(page);check(await page.locator('#wearLimit').inputValue()==='300','empty filesystem opens real settings with the 300-charge program default');await page.locator('#wearLimit').fill('300');await page.locator('#previewLimitSave').click();
   await page.waitForFunction(()=>document.getElementById('previewLimitStatus').textContent==='در برد ذخیره شد.');
   check(fs.readFileSync(path.join(root,'pack_review.txt'),'utf8').startsWith('PR1,300,'),'saved message corresponds to a real ESP-path file, not browser persistence');
+  await page.waitForFunction(async()=>{const d=await(await fetch('/diag')).json();return d.workPeriod&&d.workPeriod.valid===1;});
+  const periodPath=path.join(root,'work_period.txt'),periodBefore=fs.readFileSync(periodPath,'utf8');
+  await page.locator('#technicalInfo').evaluate(e=>e.open=true);
+  page.once('dialog',d=>d.dismiss());await page.locator('#workPeriodReset').click();
+  check(fs.readFileSync(periodPath,'utf8')===periodBefore,'cancelling the work-period confirmation preserves both saved offsets');
+  const rawBefore=await page.evaluate(async()=>await(await fetch('/diag')).json());
+  page.once('dialog',d=>d.accept());await page.locator('#workPeriodReset').click();
+  await page.waitForFunction(()=>document.getElementById('admCardMsg').textContent==='شروع دورهٔ جدید در برد ذخیره شد.');
+  const workRecord=fs.readFileSync(periodPath,'utf8'),rawAfter=await page.evaluate(async()=>await(await fetch('/diag')).json());
+  check(workRecord!==periodBefore&&workRecord.startsWith('WP2,')&&rawAfter.workPeriod.revision===rawBefore.workPeriod.revision+1,'work-period save message matches a new committed native record');
+  check(rawAfter.totalChargeSec>=rawBefore.totalChargeSec&&rawAfter.uptimeSec>=rawBefore.uptimeSec&&rawAfter.workPeriod.charge<=2&&rawAfter.workPeriod.uptime<=2,'both period deltas start near zero without resetting raw board clocks');
+  check(await page.evaluate(d=>{renderDiag(d);return document.getElementById('boardInfo').textContent.startsWith('زمان کل شارژ: '+fmtSecLive(d.workPeriod.charge)+'کارکرد: '+fmtSecLive(d.workPeriod.uptime));},rawAfter),'technical board details use the same newly committed period as the public clocks');
+  navigating=true;await page.reload();navigating=false;await page.waitForFunction(()=>typeof pollDiag==='function');await login(page);
+  check(fs.readFileSync(periodPath,'utf8')===workRecord,'page reload cannot reset the persisted work period');
   await page.waitForFunction(async()=>{const data=await(await fetch('/diag')).json();return data.chargeHistory.every(event=>event.status!=='charging');});
   const before=await page.evaluate(async()=>{const d=await(await fetch('/diag')).json();return {up:d.chargeCountCh1,down:d.chargeCountCh2,history:d.chargeHistory};});
   const count=mutations.length;page.once('dialog',d=>d.dismiss());await page.locator('#previewReplaceBattery').click();
@@ -65,12 +95,63 @@ async function login(page){await page.evaluate(()=>admOpen());await page.locator
    if(process.env.SCREENSHOT_DIR&&[1280,390].includes(width)){fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'pack-admin-'+width+'.png'),fullPage:true,animations:'disabled'});}
    await page.evaluate(()=>showTab(1));check(await page.locator('#packWork').isVisible(),'public card fits at '+width+'px');
   }
-  navigating=true;await page.reload();navigating=false;await page.evaluate(()=>showTab(1));await page.waitForFunction(()=>document.querySelector('.wear-number').textContent==='۰');
+  // Inject only browser telemetry; use the production page, real timers and SVG renderer.
+  const cutBefore=await page.evaluate(async()=>{const d=await(await fetch('/diag')).json();return {up:d.chargeCountCh1,down:d.chargeCountCh2,history:d.chargeHistory};});
+  const recordBeforeCut=fs.readFileSync(path.join(root,'pack_review.txt'),'utf8');
+  let pathCut=32,chargerState=0,inputPresent=false;
+  const telemetryRoute=async route=>{
+   const response=await route.fetch(),data=await response.json();
+   data.fl2=(data.fl2&~32)|pathCut;data.on=1;data.age=0;data.inputPresent=inputPresent?1:0;data.fl=(data.fl&~2)|(inputPresent?2:0);
+   data.t[6]=data.t[13]=chargerState;data.t[14]=inputPresent?24000:0;data.t[15]=27000;data.t[17]=data.t[18]=13500;
+   await route.fulfill({response,json:data});
+  };
+  await page.route('**/t',telemetryRoute);await page.evaluate(()=>showTab(0));await page.evaluate(()=>poll());
+  await page.waitForFunction(()=>['batPct','batHighPct','batLowPct'].every(id=>document.getElementById(id).textContent==='5%'));
+  check(await page.locator('#batPct').isVisible()&&await page.locator('#batMainSvgPct').textContent()==='5%','no-input cut shows the low pack percentage on both browser surfaces');
+  check(await page.locator('#statusTitle').textContent()==='باتری خالی است و مسیر خروجی قطع است'&&await page.locator('#statusSub').textContent()==='','empty-battery message is exact and has no mixed-in charging subtitle');
+  await page.waitForFunction(()=>['batMainFill','batHighFill','batLowFill'].every(id=>document.getElementById(id).getBBox().height<4.1));
+  check(await page.locator('#batMainFill').getAttribute('fill')==='url(#gMainL)'&&await page.locator('#batHighFill').getAttribute('fill')==='url(#gl)'&&await page.locator('#batLowFill').getAttribute('fill')==='url(#gl)','all three actual rendered batteries are red with low fill');
+  check(await page.locator('#batHighPct').textContent()==='5%'&&await page.locator('#batLowPct').textContent()==='5%'&&await page.locator('#batHighStatus').textContent()==='خالی'&&await page.locator('#batLowStatus').textContent()==='خالی','both separate batteries show the same empty indication without touching voltage measurements');
+  for(const width of [1280,390,320]){
+   await page.setViewportSize({width,height:1100});
+   await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);
+   check(await page.locator('#statusTitle').isVisible()&&await page.locator('#batPct').isVisible(),'full empty-battery warning and percentage fit at '+width+'px');
+  }
+  chargerState=1;await page.evaluate(()=>poll());
+  await page.waitForFunction(()=>!document.getElementById('batHighBolt').classList.contains('show'));
+  check(await page.locator('#batHighPct').isVisible()&&await page.locator('#batHighPct').textContent()==='5%'&&await page.locator('#batHighFill').getAttribute('fill')==='url(#gl)','a stale charger state cannot hide, animate or recolor a no-input cut battery');
+  inputPresent=true;await page.evaluate(()=>poll());
+  await page.waitForFunction(()=>document.getElementById('statusTitle').textContent==='در حال شارژ'&&document.getElementById('batHighBolt').classList.contains('show'));
+  check(!await page.locator('#batPct').isVisible()&&!await page.locator('#batHighPct').isVisible()&&!await page.locator('#batLowPct').isVisible(),'valid input restores ordinary charge visibility even while PATH_CUT remains set');
+  check(await page.locator('#batMainFill').getAttribute('fill')==='url(#gMainM)'&&await page.locator('#batHighFill').getAttribute('fill')==='url(#gm)'&&await page.locator('#statusSub').textContent()==='قسمت 4 از ۴ (75-100٪)','valid input restores ordinary colors, animations and charge-stage description, not the empty display');
+  pathCut=0;await page.evaluate(()=>poll());
+  check(!await page.locator('#batPct').isVisible()&&await page.locator('#statusTitle').textContent()==='در حال شارژ','clearing the unrelated cut bit while charging does not change the charging display');
+  pathCut=32;chargerState=3;await page.evaluate(()=>poll());
+  await page.waitForFunction(()=>document.getElementById('batPct').textContent==='75%');
+  check(await page.locator('#statusTitle').textContent()==='شارژ کامل'&&await page.locator('#batHighPct').textContent()==='75%'&&await page.locator('#batLowPct').textContent()==='75%','valid-input FLOAT retains full-charge presentation for all batteries regardless of PATH_CUT');
+  inputPresent=false;chargerState=0;await page.evaluate(()=>poll());
+  check(await page.locator('#batPct').textContent()==='5%'&&await page.locator('#batHighPct').textContent()==='5%'&&await page.locator('#batLowPct').textContent()==='5%','losing valid input reapplies the three empty indicators only while the cut bit is set');
+  pathCut=0;await page.evaluate(()=>poll());
+  const restoredDischarge=await page.evaluate(()=>[vToPctPack(lastData.t[15]),vToPctHalf(lastData.t[18]),vToPctHalf(lastData.t[17])]);
+  check(await page.locator('#batPct').textContent()===restoredDischarge[0]+'%'&&await page.locator('#batHighPct').textContent()===restoredDischarge[1]+'%'&&await page.locator('#batLowPct').textContent()===restoredDischarge[2]+'%','clearing the bit without input restores all three ordinary discharge percentages using board-supplied bounds');
+  await page.unroute('**/t',telemetryRoute);await page.evaluate(()=>poll());
+  const cutAfter=await page.evaluate(async()=>{const d=await(await fetch('/diag')).json();return {up:d.chargeCountCh1,down:d.chargeCountCh2,history:d.chargeHistory};});
+  check(JSON.stringify(cutBefore)===JSON.stringify(cutAfter)&&fs.readFileSync(path.join(root,'pack_review.txt'),'utf8')===recordBeforeCut,'PATH_CUT rendering changes neither real session history, lifetime counters nor saved pack settings');
+  navigating=true;await page.reload();navigating=false;await page.evaluate(()=>showTab(1));
+  // The autonomous board may complete a new charge during layout checks; reload must retain its true delta, not freeze at zero.
+  await page.waitForFunction(async()=>{const p=await(await fetch('/pack')).json(),text=document.querySelector('.wear-number').textContent.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));return p.valid===1&&Number(text)===p.count;});
+  const reloadWork=await page.evaluate(async()=>({pack:await(await fetch('/pack')).json(),diag:await(await fetch('/diag')).json()}));
+  const savedOffsets=record.split(',').slice(2,4).map(Number);
+  check(reloadWork.pack.count===Math.max(reloadWork.diag.chargeCountCh1-savedOffsets[0],reloadWork.diag.chargeCountCh2-savedOffsets[1])&&fs.readFileSync(path.join(root,'pack_review.txt'),'utf8')===record,'reload keeps the saved origin and any genuine new charge instead of inventing another zero');
   check(!await page.locator('#previewReplaceBattery').isVisible(),'reload does not unlock private controls');
   await login(page);check(await page.locator('#previewReplacedAt').textContent()===date,'replacement date survives reload');await page.evaluate(()=>admLogout());
   navigating=true;await page.close();await stop();await start(port,true);
   const reboot=await browser.newPage();observe(reboot);await reboot.goto(base);navigating=false;await reboot.evaluate(()=>showTab(1));await reboot.waitForSelector('#packWork');
   check(fs.readFileSync(path.join(root,'pack_review.txt'),'utf8')===record,'real native process restart retains exact committed record');
+  check(fs.readFileSync(periodPath,'utf8')===workRecord,'native ESP process restart retains both work offsets exactly');
+  await reboot.evaluate(()=>pollDiag());
+  check(await reboot.locator('#stChargeTime').textContent()==='--'&&await reboot.locator('#stUptime').textContent()==='--','disconnected reboot shows unknown period clocks, never saved raw totals or fake zeros');
+  check((await reboot.locator('#boardInfo').textContent()).startsWith('زمان کل شارژ: --کارکرد: --'),'disconnected process restart cannot resurrect lifetime times inside board details');
   check(await reboot.locator('.wear-number').textContent()==='—','restart with UART disconnected never treats restored counters as fresh');
   await login(reboot);check(await reboot.locator('#previewReplacedAt').textContent()===date&&await reboot.locator('#previewSavedLimit').textContent()==='۳۰۰ شارژ کامل','private date and limit survive process restart independently of browser storage');
   await reboot.evaluate(()=>admLogout());

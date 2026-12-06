@@ -22,7 +22,14 @@ test that guards it are never separated.
 |---|---|---|
 | `host_test_charger.py` | 53 host tests | The safety + contract gate. Runs on a PC, no board needed. Includes a guard that scenario-6 reset clears the selected channel's live timer under the scheduler lock. |
 | `pid_tuning_sim.py` | Charge simulator | Produces the *numbers* the PID design is justified with. |
+| `host_test_charger_start.c` + `run_host_test_charger_start.sh` | 31-check behavioral harness | `host_test_charger.py` reads `charger.c` as TEXT, so nothing measured **when the stage may leave zero duty**. This compiles the PRODUCTION `charger.c` against a stub world (fake tick clock, fake BSP PWM/GPIO, fake Fault permission and boot gate, fake Imbalance verdict) and measures it: the pack connection settle, the confirmed input (user order 2026-12-02) and the boot readiness gate, together. |
 | `README.md` | This file | — |
+
+```bash
+./Firmware/Modules/Charger/Tester/run_host_test_charger_start.sh
+# expected: 7 measured scenario lines, "checks: 31, fails: 0",
+#           CHARGER START HOST TEST: PASS
+```
 
 ---
 

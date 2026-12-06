@@ -1,6 +1,7 @@
 # ESP-Link Agent Spec — current contract
 
-Status date: 2026-11-07. This is the single handoff document for the ESP panel and the
+Wi-Fi/UI contract reviewed: ۱۰ آبان ۱۴۰۵ (2026-11-01), STM source `815876a7d`, import `63a415459`.
+Other sections retain their earlier evidence scope. This is the single handoff document for the ESP panel and the
 STM32 firmware pair. Where the code and this text disagree, the code wins and this file
 must be corrected. Older version history was removed; it lives in `git log`.
 
@@ -41,7 +42,16 @@ Authoritative endpoint contract for the current firmware/panel pair:
 | 143 | `WIFI_IDLE_LOW_POWER_MS` | u32 | ms | 1800000 | 0..86400000 | Initial low-TX-power ON window on battery |
 | 144 | `WIFI_CYCLE_ON_MS` | u32 | ms | 60000 | 5000..3600000 | ON window per cycle after initial window |
 | 145 | `WIFI_CYCLE_OFF_MS` | u32 | ms | 120000 | 0..3600000 | OFF window per cycle after initial window |
-| 146 | `WIFI_BAT_CUTOFF_PCT` | u32 | % | 20 | 0..100 | Battery % cutoff below which ESP stays completely OFF on battery |
+| 146 | `WIFI_BAT_CUTOFF_PCT` | u32 | % | 20 | 0..100 | Battery % shutdown threshold; 0 disables cutoff; recovery rules below |
+
+### Wi-Fi cutoff recovery and BatteryRun announcement
+- Calibration-only correction: ESP_Calibration no longer maintains a second percent latch; STM32 owns its battery cutoff/recovery through CH_PD. Calibration radio idle cycles and viewer TX management remain, while a received manual-mode bit bypasses idle cycling. This requires the real CH_PD connection; independently powered Calibration ESPs have no standalone percent cutoff. No protocol or STM32 code changed. ESP_USER is explicitly outside this correction: all recent USER code/test/documentation edits were reverted to b3819f31e; its pre-existing local policy remains unchanged.
+- `146` remains the cutoff setting (default 20%). Shutdown is logical immediately; physical CH_PD has the existing 400 ms grace.
+- Once cutoff is latched, recovery requires either 30 s uninterrupted input-detect presence, or valid fresh mapped percent at/above live UI id `50` (default 40%) continuously for live Changeover id `150` (default 10000 ms). At battery recovery, current percent must also be at/above `146`.
+- The battery timer tests `50` only, not `max(50,146)`; a sample below `50` or missing valid data resets it. Thus the entire hold need not be above `146` if that threshold is higher. Manual mode or `146=0` deliberately unlocks immediately. A client-connect command cannot unlock a latched cutoff. Without a latch, input still powers ESP immediately.
+- `165` remains an output-reconnect/weak-pack criterion in Changeover; EspLink no longer reads it for recovery. No wire ids, defaults, ranges, NVM format or packet layout changed in this import.
+- BatteryRun keeps the worse served band until stable percent reaches the silent band or the scenario resets. Missing data does not re-arm the completed critical one-shot. A different nonzero buzzer pattern must remain requested for 200 ms before adoption; explicit off and the first pattern remain immediate. This affects the shared buzzer service, not only BatteryRun.
+- UI uses stabilized percent; EspLink uses fresh mapped percent. A shared threshold does not imply simultaneous silence and Wi-Fi recovery. Host evidence does not prove a physical cause or board-level resolution.
 
 Scenario-7 detection is not performed by the ESP. The STM32 detects either
 `relay open + applied PWM 0 + recorded JIT`, or `applied PWM > 200 permille +
@@ -52,7 +62,7 @@ its six settings are exposed to the panel. This is the single current contract.
 
 Ids `147..157` configure scenario 8 (weak-battery verdict), `158..164` are the
 per-scenario alarm on/off ticks (the «فعال» tick of scenario cards 1..7), `165`
-sets the rest-voltage floor that makes a re-cut count as weakness, and
+sets the rest-voltage floor for output reconnect and weak-pack assessment (not Wi-Fi recovery), and
 `166..168` configure the charging thermal rest, and `169/170` are the shared input Schmitt return margins:
 
 | ID | Name | Type | Unit | Default | Range | Meaning |
@@ -60,7 +70,7 @@ sets the rest-voltage floor that makes a re-cut count as weakness, and
 | 147 | `WEAK_ENABLE` | u8 | 0/1 | 1 | 0..1 | Scenario-8 verdict on |
 | 148 | `WEAK_REST_MS` | u32 | ms | 600000 | 60000..3600000 | Continuous healthy rest until the verdict clears and one retry is allowed |
 | 149 | `WEAK_CYCLE_GUARD_MS` | u32 | ms | 60000 | 1000..600000 | A repeat cut inside this window after a mains-free reconnect = weak pack |
-| 150 | `WEAK_HEALTHY_HOLD_MS` | u32 | ms | 10000 | 1000..300000 | Unbroken healthy voltage needed before a mains-free reconnect |
+| 150 | `WEAK_HEALTHY_HOLD_MS` | u32 | ms | 10000 | 1000..300000 | Unbroken healthy voltage before output reconnect; also the hold duration for Wi-Fi percent recovery |
 | 151 | `WEAK_LED_PERIOD_MS` | u32 | ms | 500 | 0 or 100..10000 | Scenario-8 red blink period; 0 = solid red |
 | 152 | `WEAK_LED_DUTY_PCT` | u8 | % | 50 | 5..95 | Scenario-8 red ON share |
 | 153 | `WEAK_BEEP_PERIOD_MS` | u32 | ms | 3000 | 0 or 1000..600000 | Scenario-8 beep pattern period; 0 = silent |

@@ -127,14 +127,15 @@
       ]
     }
   },
-  "outside_directories": ["Calibration Data", "Documentation", "tools"],
+  "outside_directories": ["Calibration Data", "Documentation", "tools", "deliverables"],
   "outside_files": [
     ".gitignore",
     "AI_AGENT_RULES.md",
     "AI_EXECUTION_REPORT.md",
     "ESP_AGENT_SPEC.md",
     "ESP_BENCH_MANUAL.md",
-    "README.md"
+    "README.md",
+    "report_branch_comparison.md"
   ],
   "ignored_root_entries": [".git", "node_modules"]
 }

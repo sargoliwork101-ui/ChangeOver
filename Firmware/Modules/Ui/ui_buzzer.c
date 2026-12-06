@@ -18,21 +18,21 @@
 static bool BOOL__G__BuzzerPatternValid = false;
 /* ==================== Buzzer period ==================== */
 /**
- * @brief  [EN] Last accepted period [ms]; a change restarts the cycle.
+ * @brief  [EN] Last accepted period [ms]; an accepted change restarts the cycle.
  */
 static uint32_t UINT32_T__G__BuzzerPeriodMs = 0u;
 /* ==================== Buzzer duty and count ==================== */
 /**
- * @brief  [EN] Last accepted duty window [percent]; a change restarts.
+ * @brief  [EN] Last accepted duty window [percent]; an accepted change restarts.
  */
 static uint8_t UINT8_T__G__BuzzerDutyPercent = 0u;
 /**
- * @brief  [EN] Last accepted pulse count; a change restarts the pattern.
+ * @brief  [EN] Last accepted pulse count; an accepted change restarts the pattern.
  */
 static uint8_t UINT8_T__G__BuzzerCount = 0u;
 /* ==================== Buzzer gap ==================== */
 /**
- * @brief  [EN] Last accepted gap between pulses [ms]; a change restarts.
+ * @brief  [EN] Last accepted gap between pulses [ms]; an accepted change restarts.
  */
 static uint32_t UINT32_T__G__BuzzerGapMs = 0u;
 /* ==================== Buzzer cycle start ==================== */
@@ -48,6 +48,22 @@ static uint32_t UINT32_T__G__BuzzerCycleStartTick = 0;
  */
 static uint32_t UINT32_T__G__BuzzerPendingWindowMs = 0u;
 static uint32_t UINT32_T__G__BuzzerWindowMs = 0u;
+/* ==================== Buzzer request debounce ==================== */
+/**
+ * @brief  [EN] The last non-zero pattern the service was asked for and the tick
+ *         that exact request first arrived. A new pattern is adopted only after
+ *         it has been requested unchanged for UI_BUZZER_PATTERN_STABLE_MS;
+ *         while the request keeps moving, the adopted pattern keeps playing
+ *         with its own phase (bench report 2026-11-20: re-anchoring on every
+ *         change held the pin inside the first beep and made one endless tone).
+ */
+static bool BOOL__G__BuzzerRequestPending = false;
+static uint32_t UINT32_T__G__BuzzerRequestStartTick = 0u;
+static uint32_t UINT32_T__G__BuzzerRequestPeriodMs = 0u;
+static uint8_t UINT8_T__G__BuzzerRequestDutyPercent = 0u;
+static uint8_t UINT8_T__G__BuzzerRequestCount = 0u;
+static uint32_t UINT32_T__G__BuzzerRequestGapMs = 0u;
+static uint32_t UINT32_T__G__BuzzerRequestWindowMs = 0u;
 /* ==================== Ui_Buzzer_SetDutyWindowMs ==================== */
 /**
  * @brief  [EN] Queue an exact millisecond duty window for the next buzzer tick.
@@ -61,7 +77,11 @@ void func__Ui_Buzzer_SetDutyWindowMs(uint32_t uint32_t__windowMs)
 /**
  * @brief  [EN] Service one periodic buzzer pattern without blocking the task.
  *         The duty window is period*duty/100. Pulses and gaps fill that window;
- *         the remaining time is low until the next period starts.
+ *         the remaining time is low until the next period starts. A NON-ZERO
+ *         request that differs from the pattern being played is adopted only
+ *         after it has been asked for unchanged for
+ *         UI_BUZZER_PATTERN_STABLE_MS; until then this call serves the adopted
+ *         pattern again, phase included. Any zero input silences immediately.
 * @param uint32_t__periodMs Pattern period in ms / ms
 * @param uint8_t__dutyPercent Duty window 0..100 percent /
 * @param uint8_t__beepCount Number of pulses; zero disables /
@@ -90,10 +110,13 @@ int32_t func__Ui_Buzzer_Tick(uint32_t uint32_t__periodMs, uint8_t uint8_t__dutyP
     uint32_t uint32_t__pendingWindowMs;
     bool bool__configurationChanged;
     bool bool__buzzerOn;
+    bool bool__requestDiffers;
+    bool bool__sameRequest;
     uint32_t__pendingWindowMs = UINT32_T__G__BuzzerPendingWindowMs;
     UINT32_T__G__BuzzerPendingWindowMs = 0u;
     /*
  * [EN] Zero is an intentional safe-off command, not an invalid configuration.
+ *      Silence is never delayed, so it also drops any pending request.
  */
     if ((uint32_t__periodMs == 0u) ||
         (uint8_t__dutyPercent == 0u) ||
@@ -101,7 +124,76 @@ int32_t func__Ui_Buzzer_Tick(uint32_t uint32_t__periodMs, uint8_t uint8_t__dutyP
     {
         func__BspGpio_Write(BSP_GPIO_BUZZER, false);
         BOOL__G__BuzzerPatternValid = false;
+        BOOL__G__BuzzerRequestPending = false;
         return UI_BUZZER_OFF_RESULT;
+    }
+    /*
+ * [EN] Jitter guard (bench report 2026-11-20): while a pattern is playing, a
+ *      DIFFERENT non-zero request is adopted only after it has been asked for
+ *      unchanged for UI_BUZZER_PATTERN_STABLE_MS. Until then this call serves
+ *      the adopted pattern again, phase included. Without it, a battery percent
+ *      wobbling across a beep band edge re-anchored the cycle on every 10 ms
+ *      tick, and elapsed zero always falls inside the first beep, so the pin
+ *      never came back low: two patterns that both contain silence produced one
+ *      endless tone. A request that arrives with nothing playing (after an
+ *      explicit off, at boot) is adopted at once - an alarm is never delayed by
+ *      more than the guard window, and only when it replaces another pattern.
+ */
+    uint32_t__nowTick = osKernelGetTickCount();
+    uint32_t__effectiveGapMs = 0u;
+    if (uint8_t__beepCount > 1u)
+    {
+        uint32_t__effectiveGapMs = uint32_t__gapMs;
+    }
+    bool__requestDiffers =
+        (UINT32_T__G__BuzzerPeriodMs != uint32_t__periodMs) ||
+        (UINT8_T__G__BuzzerDutyPercent != uint8_t__dutyPercent) ||
+        (UINT8_T__G__BuzzerCount != uint8_t__beepCount) ||
+        (UINT32_T__G__BuzzerGapMs != uint32_t__effectiveGapMs) ||
+        ((uint32_t__pendingWindowMs > 0u) &&
+         (uint32_t__pendingWindowMs != UINT32_T__G__BuzzerWindowMs));
+    if ((BOOL__G__BuzzerPatternValid != false) && (bool__requestDiffers != false))
+    {
+        bool__sameRequest =
+            (BOOL__G__BuzzerRequestPending != false) &&
+            (UINT32_T__G__BuzzerRequestPeriodMs == uint32_t__periodMs) &&
+            (UINT8_T__G__BuzzerRequestDutyPercent == uint8_t__dutyPercent) &&
+            (UINT8_T__G__BuzzerRequestCount == uint8_t__beepCount) &&
+            (UINT32_T__G__BuzzerRequestGapMs == uint32_t__effectiveGapMs) &&
+            (UINT32_T__G__BuzzerRequestWindowMs == uint32_t__pendingWindowMs);
+        if (bool__sameRequest == false)
+        {
+            BOOL__G__BuzzerRequestPending = true;
+            UINT32_T__G__BuzzerRequestStartTick = uint32_t__nowTick;
+            UINT32_T__G__BuzzerRequestPeriodMs = uint32_t__periodMs;
+            UINT8_T__G__BuzzerRequestDutyPercent = uint8_t__dutyPercent;
+            UINT8_T__G__BuzzerRequestCount = uint8_t__beepCount;
+            UINT32_T__G__BuzzerRequestGapMs = uint32_t__effectiveGapMs;
+            UINT32_T__G__BuzzerRequestWindowMs = uint32_t__pendingWindowMs;
+        }
+        if (func__Rtos_TicksToMilliseconds(
+                uint32_t__nowTick - UINT32_T__G__BuzzerRequestStartTick) <
+            UI_BUZZER_PATTERN_STABLE_MS)
+        {
+            uint32_t__periodMs = UINT32_T__G__BuzzerPeriodMs;
+            uint8_t__dutyPercent = UINT8_T__G__BuzzerDutyPercent;
+            uint8_t__beepCount = UINT8_T__G__BuzzerCount;
+            uint32_t__gapMs = UINT32_T__G__BuzzerGapMs;
+            uint32_t__pendingWindowMs = UINT32_T__G__BuzzerWindowMs;
+            uint32_t__effectiveGapMs = 0u;
+            if (uint8_t__beepCount > 1u)
+            {
+                uint32_t__effectiveGapMs = uint32_t__gapMs;
+            }
+        }
+        else
+        {
+            BOOL__G__BuzzerRequestPending = false;
+        }
+    }
+    else
+    {
+        BOOL__G__BuzzerRequestPending = false;
     }
     /*
  * [EN] Reject unsafe non-zero configurations and keep the buzzer LOW.
@@ -115,13 +207,10 @@ int32_t func__Ui_Buzzer_Tick(uint32_t uint32_t__periodMs, uint8_t uint8_t__dutyP
         return UI_BUZZER_INVALID_RESULT;
     }
     /*
- * [EN] A gap has meaning only between adjacent pulses.
+ * [EN] A gap has meaning only between adjacent pulses. The effective gap is
+ *      derived once, up in the jitter guard, because the guard has to compare
+ *      it with the adopted pattern before this point.
  */
-    uint32_t__effectiveGapMs = 0u;
-    if (uint8_t__beepCount > 1u)
-    {
-        uint32_t__effectiveGapMs = uint32_t__gapMs;
-    }
     /*
  * [EN] Duty window without u64 (flash diet): (p/100)*d + ((p%100)*d)/100
  * is the identical quotient for the full u32 range; (p/100)*d cannot
@@ -215,7 +304,6 @@ int32_t func__Ui_Buzzer_Tick(uint32_t uint32_t__periodMs, uint8_t uint8_t__dutyP
     {
         bool__configurationChanged = true;
     }
-    uint32_t__nowTick = osKernelGetTickCount();
     if (bool__configurationChanged == true)
     {
         UINT32_T__G__BuzzerPeriodMs = uint32_t__periodMs;

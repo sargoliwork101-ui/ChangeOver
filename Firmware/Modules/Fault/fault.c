@@ -67,6 +67,57 @@ static volatile uint32_t UINT32_T__G__InputHystHighMv = FAULT_INPUT_HYST_HIGH_DE
  */
 static volatile bool BOOL__G__InputSnapshotValid = false;
 static volatile bool BOOL__G__InputPermitted     = false;
+/*
+ * [EN] Boot readiness gate (user order 2026-11-21). Written only by the control
+ *      task inside Fault_Evaluate, read by the UI task and by the charger, so it
+ *      is volatile like the input permission beside it. The deep-discharge
+ *      accumulator restarts from zero on any rise back to the threshold, exactly
+ *      like the battery debounce windows above.
+ */
+static volatile fault_boot_gate_t FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_CHECKING;
+static uint32_t UINT32_T__G__BootDeepSinceTick = 0u;
+/*
+ * [EN] The tick at which this gate stopped seeing trustworthy frames; 0 = it can
+ *      see. It exists only to keep the deep-discharge hold honest (user decision
+ *      2026-12-02, option 2): that hold is a claim about FAULT_BOOT_DEEP_HOLD_MS
+ *      of READINGS, so a blind stretch longer than FAULT_BOOT_BLIND_GRACE_MS
+ *      clears the accumulator and the count restarts from the first frame that
+ *      does arrive. Written by the same single task as the accumulator beside it.
+ */
+static uint32_t UINT32_T__G__BootBlindSinceTick = 0u;
+/*
+ * [EN] The tick of this power-up, taken in Fault_Init(). It anchors the shortest
+ *      wait the first start-up owes (FAULT_BOOT_MIN_CHECK_MS, user order
+ *      2026-12-01) and it is never re-seeded afterwards, so the minute is paid
+ *      once per power session and not again on the way back from the dark state.
+ */
+static uint32_t UINT32_T__G__BootStartTick = 0u;
+/*
+ * [EN] Battery-present evidence for the boot gate, latched for the power
+ *      session once seen. Deliberately separate from the gate verdict: a
+ *      permitted input is evidence about the MAINS and says nothing about the
+ *      pack, and the bench lost a board exactly that way (report 2026-11-21) -
+ *      mains first, gate open, charger pumping into an open output, the half
+ *      sense reading that same PWM back as a valid voltage with zero current,
+ *      which is the open-transistor signature. Measured while the stage is idle,
+ *      so the numbers are the pack's own and not our own PWM.
+ */
+static volatile bool BOOL__G__BootBatterySeen = false;
+/*
+ * [EN] TRUE once either charge channel has REALLY started pumping. Until then
+ *      the battery-present evidence stays provisional and is re-read on every
+ *      valid frame; from then on it belongs to the power session, so a pack
+ *      pulled mid-charge is the battery-lost scenario's business and never a
+ *      reason to idle the stage again. Written only by the control task inside
+ *      Fault_Evaluate, like the deep-discharge accumulator above.
+ */
+static bool BOOL__G__BootStageStarted = false;
+/*
+ * [EN] Map-floor provider, registered by the RTOS wiring layer. Kept as a
+ *      pointer so Fault never includes ui_led.h: Ui already calls Fault, and a
+ *      Fault -> Ui include would close a dependency loop between the two.
+ */
+static fault_boot_map_floor_t FAULT_BOOT_MAP_FLOOR_T__G__MapFloor = NULL;
 /* ==================== Fault_ClampAlarms (internal) ==================== */
 /**
  * @brief  [EN] Re-impose the hard per-parameter windows on the runtime
@@ -543,6 +594,12 @@ void func__Fault_Init(void)
     BOOL__G__BatteryAbsentCh1        = false;
     BOOL__G__InputSnapshotValid      = false;
     BOOL__G__InputPermitted          = false;
+    FAULT_BOOT_GATE_T__G__BootGate   = FAULT_BOOT_CHECKING;
+    UINT32_T__G__BootDeepSinceTick   = 0u;
+    UINT32_T__G__BootBlindSinceTick  = 0u;
+    BOOL__G__BootBatterySeen         = false;
+    BOOL__G__BootStageStarted        = false;
+    UINT32_T__G__BootStartTick       = osKernelGetTickCount();
 }
 /**
  * @brief  [EN] Latch bits (OR).
@@ -606,6 +663,285 @@ bool func__Fault_Any(void)
  *         touched. Called every control pass before func__Fault_Get().
  */
 /* ==================== Fault_Evaluate ==================== */
+/* ==================== Fault_BootMapFloorMv (internal) ==================== */
+/**
+ * @brief  [EN] The discharge map floor the panel owns (UI id 74, the millivolts
+ *              that read 0 %). Both boot-gate thresholds are derived from it, so
+ *              a user who compresses or stretches the map moves the gate with it
+ *              and no second number can be left behind. Read live, with the
+ *              compiled mirror as the fallback when no provider is wired.
+ * @return uint32_t Map floor, mV /
+ */
+static uint32_t func__Fault_BootMapFloorMv(void)
+{
+    uint32_t uint32_t__floorMv;
+    if (FAULT_BOOT_MAP_FLOOR_T__G__MapFloor != NULL)
+    {
+        uint32_t__floorMv = FAULT_BOOT_MAP_FLOOR_T__G__MapFloor();
+        if (uint32_t__floorMv != 0u)
+        {
+            return uint32_t__floorMv;
+        }
+    }
+    /* [EN] Not wired, or the panel has no value yet: compiled mirror. */
+    return (uint32_t)FAULT_BOOT_MAP_FLOOR_FALLBACK_MV;
+}
+/* ==================== Fault_BootMinCheckDone (internal) ==================== */
+/**
+ * @brief  [EN] TRUE once this power session has been running for at least
+ *              FAULT_BOOT_MIN_CHECK_MS. Same wrap-safe tick arithmetic and same
+ *              zero-tick-frequency rule as the debounce helper below: if the tick
+ *              frequency converts the wait to zero ticks the answer stays FALSE,
+ *              i.e. the board keeps waiting rather than starting on a clock it
+ *              cannot measure.
+ * @param  uint32_t__nowTick Current kernel tick /
+ * @return bool TRUE when the shortest first-start-up wait has run /
+ */
+static bool func__Fault_BootMinCheckDone(uint32_t uint32_t__nowTick)
+{
+    uint32_t uint32_t__minTicks;
+    uint32_t__minTicks = func__Rtos_MillisecondsToTicks((uint32_t)FAULT_BOOT_MIN_CHECK_MS);
+    if (uint32_t__minTicks == 0u)
+    {
+        return false;
+    }
+    return ((uint32_t)(uint32_t__nowTick - UINT32_T__G__BootStartTick) >= uint32_t__minTicks);
+}
+/* ==================== Fault_BootBothHalvesPresent (internal) ==================== */
+/**
+ * @brief  [EN] TRUE when every INSTALLED half reads at or above the panel's
+ *              battery-back threshold (id 30, default 7 V) in this snapshot: the
+ *              gate's single notion of "a pack is really connected". One code
+ *              copy, used both to accept the evidence and to keep re-reading it
+ *              until the stage has started, so the two can never drift apart.
+ * @param  measurement_snapshot_t__snap Valid snapshot, never NULL here /
+ * @return bool TRUE when all installed halves are present /
+ */
+static bool func__Fault_BootBothHalvesPresent(
+    const measurement_snapshot_t *measurement_snapshot_t__snap)
+{
+    bool bool__highHalfOk;
+    bool bool__lowHalfOk;
+    bool__highHalfOk =
+        (((CHG_INSTALLED_CHANNEL_MASK & (1u << 0u)) == 0u) ||
+         (measurement_snapshot_t__snap->v_bat_high_mv >=
+          FAULT_ALARM_T__G__Alarm.uint32_t__backMv));
+    bool__lowHalfOk =
+        (((CHG_INSTALLED_CHANNEL_MASK & (1u << 1u)) == 0u) ||
+         (measurement_snapshot_t__snap->v_bat_low_mv >=
+          FAULT_ALARM_T__G__Alarm.uint32_t__backMv));
+    return ((bool__highHalfOk != false) && (bool__lowHalfOk != false));
+}
+/* ==================== Fault_UpdateBootGate (internal) ==================== */
+/**
+ * @brief  [EN] Advance the boot readiness gate by one pass. Called right after
+ *              the shared input permission is refreshed and BEFORE the
+ *              manual-mode and invalid-snapshot early returns, so the gate keeps
+ *              its own contract even while the battery detectors are frozen.
+ *              No snapshot, no verdict: an untrustworthy frame says nothing about
+ *              the pack, so nothing is accumulated and nothing is decided.
+ * @param  measurement_snapshot_t__snap Snapshot pointer, may be NULL /
+ */
+static void func__Fault_UpdateBootGate(const measurement_snapshot_t *measurement_snapshot_t__snap)
+{
+    uint32_t uint32_t__floorMv;
+    uint32_t uint32_t__deepMv;
+    uint32_t uint32_t__batteryMv;
+    uint32_t uint32_t__nowTick;
+    if ((measurement_snapshot_t__snap == NULL) ||
+        (measurement_snapshot_t__snap->valid == false))
+    {
+        /*
+ * [EN] No snapshot, no verdict - and no evidence either (user decision
+         *      2026-12-02: "a timer that is running must keep checking its
+         *      inputs, not run to the end and look afterwards"). The
+         *      deep-discharge hold below claims FAULT_BOOT_DEEP_HOLD_MS of
+         *      READINGS, so a blind stretch longer than
+         *      FAULT_BOOT_BLIND_GRACE_MS clears its accumulator: measured
+         *      before this change, one second of evidence plus 30 minutes of
+         *      blindness plus one fresh sample went dark, i.e. 30 minutes of
+         *      wall clock were accepted as 30 minutes of seeing the pack under
+         *      the threshold. A SHORTER gap is tolerated on purpose - one
+         *      dropped DMA frame or one warm-up frame must not be able to
+         *      postpone the dark face for ever, because that would weaken the
+         *      protection instead of guarding it. Same debounce helper as every
+         *      other timer in this module, so the tick wrap and a zero tick
+         *      frequency behave identically. The dark state itself is untouched
+         *      by blindness: its accumulator is already zero once it is reached
+         *      and only a valid frame can leave it.
+ */
+        uint32_t__nowTick = osKernelGetTickCount();
+        if (func__Fault_DebounceDone(&UINT32_T__G__BootBlindSinceTick,
+                                     uint32_t__nowTick,
+                                     (uint32_t)FAULT_BOOT_BLIND_GRACE_MS) == true)
+        {
+            UINT32_T__G__BootDeepSinceTick = 0u;
+        }
+        return;
+    }
+    UINT32_T__G__BootBlindSinceTick = 0u;
+    if (BOOL__G__BootStageStarted == false)
+    {
+        /*
+ * [EN] Same notion of "a battery is really there" the shared recovery uses:
+         *      every INSTALLED half at or above the panel's battery-back
+         *      threshold (id 30, default 7 V). A half-seated pack - one lead
+         *      making contact before the other - is not evidence, and with no
+         *      pack at all the charger stays idle, which is safe: there is
+         *      nothing to charge and the battery-lost scenario is what tells the
+         *      user. Read from frames taken while the stage is idle, so the
+         *      numbers are the pack's own and not our own PWM.
+         *      UNTIL the stage has really started pumping this evidence is
+         *      provisional and is re-read on every valid frame (bench analysis
+         *      2026-12-01): a pack pulled inside the first-start-up wait used to
+         *      stay "seen", so the stage was released with one half missing and
+         *      that half's channel pumped into an open output, reading its own
+         *      PWM back as the open-transistor signature - the very failure this
+         *      gate exists to prevent. The battery-lost detector is only a second
+         *      net here: it needs a valid input and a half under id 29 (6 V), and
+         *      a cut wire can float above that. A frame that did not arrive says
+         *      nothing, so it neither grants nor drops the evidence.
+ */
+        bool bool__bothHalvesPresent;
+        bool__bothHalvesPresent =
+            func__Fault_BootBothHalvesPresent(measurement_snapshot_t__snap);
+        if (BOOL__G__BootBatterySeen == false)
+        {
+            if (bool__bothHalvesPresent != false)
+            {
+                BOOL__G__BootBatterySeen = true;
+            }
+        }
+        else if (bool__bothHalvesPresent == false)
+        {
+            /*
+ * [EN] Still before the first charge start: a pack that is no longer there is
+             *      no evidence any more, and the stage stays idle until it is
+             *      back. No timer, no ceiling, no fast failure.
+ */
+            BOOL__G__BootBatterySeen = false;
+        }
+        else if ((func__Charger_IsChannelActive(0u) != false) ||
+                 (func__Charger_IsChannelActive(1u) != false))
+        {
+            BOOL__G__BootStageStarted = true;
+        }
+    }
+    if (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_READY)
+    {
+        /*
+ * [EN] Done for this power session: the gate exists to get the board safely
+         *      started, not to supervise the pack afterwards. Leaving READY is
+         *      the job of the battery cutoff, the changeover cut and the ladder.
+         *      The battery-present evidence above still accumulates, because it
+         *      is what releases the charger and it can arrive after the mains
+         *      already opened the gate.
+ */
+        return;
+    }
+    uint32_t__floorMv = func__Fault_BootMapFloorMv();
+    uint32_t__deepMv = (uint32_t__floorMv > (uint32_t)FAULT_BOOT_DEEP_MARGIN_MV)
+                           ? (uint32_t__floorMv - (uint32_t)FAULT_BOOT_DEEP_MARGIN_MV)
+                           : 0u;
+    uint32_t__batteryMv = measurement_snapshot_t__snap->v_bat24_mv;
+    uint32_t__nowTick = osKernelGetTickCount();
+    if ((BOOL__G__InputPermitted != false) ||
+        (uint32_t__batteryMv >= (uint32_t__floorMv + (uint32_t)FAULT_BOOT_READY_MARGIN_MV)))
+    {
+        /*
+ * [EN] Either evidence ends the wait: a permitted input (the shared Schmitt, so
+         *      a bouncing pin does not count) or a pack that reads at or above
+         *      its own 0 % floor. The evidence is what opens the gate, but the
+         *      first power-up also owes FAULT_BOOT_MIN_CHECK_MS of lamp walk
+         *      before the board starts working (user order 2026-12-01), so the
+         *      verdict waits for that minute while the evidence keeps being
+         *      re-read on every pass: nothing is stored, nothing is debounced
+         *      twice, and the gate opens on the first pass at or after it. The
+         *      deep-discharge accumulator is cleared either way, because a
+         *      permitted input or a pack at its floor is by definition not a pack
+         *      one volt under the floor.
+ */
+        UINT32_T__G__BootDeepSinceTick = 0u;
+        if (func__Fault_BootMinCheckDone(uint32_t__nowTick) != false)
+        {
+            FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_READY;
+        }
+        return;
+    }
+    if (uint32_t__batteryMv < uint32_t__deepMv)
+    {
+        /*
+ * [EN] Same debounce helper the battery detectors use, so the tick wrap and a
+         *      zero tick frequency behave identically everywhere in this module.
+         *      One volt under the map floor for the whole hold, with no permitted
+         *      input: the pack is past saving by blinking at it, so the board
+         *      goes dark instead of draining it further.
+ */
+        if (func__Fault_DebounceDone(&UINT32_T__G__BootDeepSinceTick,
+                                     uint32_t__nowTick,
+                                     (uint32_t)FAULT_BOOT_DEEP_HOLD_MS) == true)
+        {
+            FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_DEEP_DISCHARGE;
+            UINT32_T__G__BootDeepSinceTick = 0u;
+        }
+    }
+    else
+    {
+        /*
+ * [EN] Back at or above the deep threshold: the hold restarts from zero, so a
+         *      pack wobbling on the edge never reaches the dark state. Note that
+         *      this also releases DEEP_DISCHARGE once the pack is charged or
+         *      swapped, which is the point - the dark face must not outlive the
+         *      condition that caused it.
+ */
+        UINT32_T__G__BootDeepSinceTick = 0u;
+        if (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_DEEP_DISCHARGE)
+        {
+            /*
+ * [EN] Charged or swapped back above the deep threshold but not yet at the
+             *      ready line (that case returned above): the lamps come back and
+             *      the check cycle restarts, still with no ceiling on retries.
+ */
+            FAULT_BOOT_GATE_T__G__BootGate = FAULT_BOOT_CHECKING;
+        }
+    }
+}
+/* ==================== Fault_SetBootMapFloorProvider ==================== */
+void func__Fault_SetBootMapFloorProvider(fault_boot_map_floor_t func__provider)
+{
+    FAULT_BOOT_MAP_FLOOR_T__G__MapFloor = func__provider;
+}
+/* ==================== Fault_BootGate ==================== */
+fault_boot_gate_t func__Fault_BootGate(void)
+{
+    return FAULT_BOOT_GATE_T__G__BootGate;
+}
+/* ==================== Fault_BootChargerBlocked ==================== */
+bool func__Fault_BootChargerBlocked(void)
+{
+    if (FAULT_BOOT_GATE_T__G__BootGate == FAULT_BOOT_CHECKING)
+    {
+        /* [EN] Still gathering evidence: stage completely idle. */
+        return true;
+    }
+    if (BOOL__G__BootBatterySeen == false)
+    {
+        /*
+ * [EN] The lamps may already read READY because the MAINS is permitted, but a
+         *      permitted input is not evidence about the pack. Without a measured
+         *      battery the power stage must stay idle, or it pumps into an open
+         *      output and reads its own PWM back as the open-transistor
+         *      signature. This is the bench failure of 2026-11-21.
+ */
+        return true;
+    }
+    /*
+ * [EN] Deliberately NOT blocked in DEEP_DISCHARGE once a pack has been seen:
+ *      charging is the only way a deeply discharged pack can come back, so
+ *      blocking it there would make the dark state permanent.
+ */
+    return false;
+}
 void func__Fault_Evaluate(const measurement_snapshot_t *measurement_snapshot_t__snap)
 {
     uint32_t uint32_t__nowTick;
@@ -631,6 +967,12 @@ void func__Fault_Evaluate(const measurement_snapshot_t *measurement_snapshot_t__
  * stale input permission while battery debounce is frozen.
  */
     func__Fault_UpdateInputPermission(measurement_snapshot_t__snap);
+    /*
+ * [EN] The boot gate runs before the manual-mode and invalid-snapshot returns
+     *      below, so it keeps its own contract (no verdict without a trustworthy
+     *      snapshot) while the battery detectors are frozen.
+ */
+    func__Fault_UpdateBootGate(measurement_snapshot_t__snap);
     /*
  * [EN] Manual test mode: battery conditions suspended - freeze every
  * debounce (nothing new latches, nothing clears); the charger clears

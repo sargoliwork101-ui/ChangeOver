@@ -62,6 +62,22 @@ g++ -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable
     -fsanitize=address,undefined -fno-omit-frame-pointer -g \
     -I "${DIRECTORY}/../Simulator/stubinc" -I "${DIRECTORY}/../Simulator" \
     -o "${BUILD_DIRECTORY}/host_test_pack_edges" "${DIRECTORY}/host_test_pack_edges.cpp"
+g++ -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable \
+    -fsanitize=address,undefined -fno-omit-frame-pointer -g \
+    -I "${DIRECTORY}/../Simulator/stubinc" -I "${DIRECTORY}/../Simulator" \
+    -o "${BUILD_DIRECTORY}/host_test_work_period" "${DIRECTORY}/host_test_work_period.cpp"
+g++ -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable \
+    -fsanitize=address,undefined -fno-omit-frame-pointer -g \
+    -I "${DIRECTORY}/../Simulator/stubinc" -I "${DIRECTORY}/../Simulator" \
+    -o "${BUILD_DIRECTORY}/host_test_factory_pack" "${DIRECTORY}/host_test_factory_pack.cpp"
+g++ -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable \
+    -fsanitize=address,undefined -fno-omit-frame-pointer -g \
+    -I "${DIRECTORY}/../Simulator/stubinc" -I "${DIRECTORY}/../Simulator" \
+    -o "${BUILD_DIRECTORY}/host_test_work_recovery" "${DIRECTORY}/host_test_work_recovery.cpp"
+g++ -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable \
+    -fsanitize=address,undefined -fno-omit-frame-pointer -g \
+    -I "${DIRECTORY}/../Simulator/stubinc" -I "${DIRECTORY}/../Simulator" \
+    -o "${BUILD_DIRECTORY}/host_test_log_stability" "${DIRECTORY}/host_test_log_stability.cpp"
 echo "[3/8] اجرا"
 export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1"
 export ASAN_OPTIONS="detect_leaks=0"
@@ -70,6 +86,10 @@ export ASAN_OPTIONS="detect_leaks=0"
 "${BUILD_DIRECTORY}/host_test_charge_sessions"
 "${BUILD_DIRECTORY}/host_test_pack_review"
 "${BUILD_DIRECTORY}/host_test_pack_edges"
+"${BUILD_DIRECTORY}/host_test_work_period"
+"${BUILD_DIRECTORY}/host_test_factory_pack"
+"${BUILD_DIRECTORY}/host_test_work_recovery"
+"${BUILD_DIRECTORY}/host_test_log_stability"
 echo "[4/8] تست رفتاری آلارم اضافه‌ولتاژ (DOM)"
 # [EN] Optional: needs node + jsdom + the generated preview. SKIP when absent.
 if command -v node >/dev/null 2>&1 && [ -f "${DIRECTORY}/../simple_preview.html" ]; then
@@ -94,8 +114,10 @@ fi
 echo "[6/8] تست بازخورد و قفل دکمه‌ها (DOM)"
 if command -v node >/dev/null 2>&1 && node -e "require('jsdom')" >/dev/null 2>&1; then
     node "${DIRECTORY}/host_test_panel_actions.js"
+    node "${DIRECTORY}/host_test_connection_indicator.js"
     node "${DIRECTORY}/host_test_chart_refresh.js"
     node "${DIRECTORY}/host_test_settings.js"
+    node "${DIRECTORY}/host_test_work_period.js"
     node "${DIRECTORY}/host_test_battery_percent.js"
 else
     echo "  SKIP: node یا jsdom نصب نیست"
@@ -103,6 +125,7 @@ fi
 echo "[7/8] تست ورود واقعی پیش‌نمایش و فرمت حافظه (DOM)"
 if command -v node >/dev/null 2>&1 && [ -f "${DIRECTORY}/../simple_preview.html" ] && node -e "require('jsdom')" >/dev/null 2>&1; then
     node "${DIRECTORY}/host_test_login_format.js"
+    node "${DIRECTORY}/host_test_preview_transport.js"
     node "${DIRECTORY}/host_test_charge_calendar.js"
     node "${DIRECTORY}/host_test_about.js"
     node "${DIRECTORY}/host_test_battery_wear_preview.js"

@@ -446,7 +446,7 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 <button class="sb sb2" onclick="pundo()">لغو و برگرداندن از برد</button>
 <span id="sbst"></span></div>
 <div id="sres" role="dialog" aria-modal="true"><div class="rb"><b id="srst"></b><div id="srsm"></div><div id="srsa"></div></div></div>
-<header><h1>پنل ChangeOver</h1><span class="bs" id="bs">build 8917aa9</span><div class="lk" id="lk"><span id="lt">در حال اتصال…</span><i></i></div></header>
+<header><h1>پنل ChangeOver</h1><span class="bs" id="bs">build f57b1d3</span><div class="lk" id="lk"><span id="lt">در حال اتصال…</span><i></i></div></header>
 <nav><button class="a" data-t="0">پنل</button><button data-t="1">داده‌برداری بنچ</button><button data-t="2">تنظیمات</button></nav>
 <div class="wn gb" id="mb"><div class="mx"><div><b>مود تست دستی فعال است</b> — شارژر خودکار و محافظت‌های باتری متوقف‌اند. <span id="ka"></span></div><button class="sb stp2" id="mx">خروج از مود دستی</button></div></div>
 <main>
@@ -501,7 +501,7 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 <div class="sgx a" id="s0">
 <div class="cd">
 <div class="hd"><b>نمودار مراحل شارژ</b></div>
-<div class="sx"><b>نمودار فقط ولتاژ و جریان را نشان می‌دهد</b> — اعداد روی محورها روی خود نمودار زیرخط‌دار و کلیک‌پذیرند. سیزده عدد زیر نمودار (تراشه‌ها) ولتاژ/جریان نیستند و با یک کلیک ویرایش می‌شوند؛ در سه دسته:<br><b>۱ · رسیدن نرم به هدف</b> — <b>duty step</b> سقف سرعت duty به‌سمت هدف PID، <b>hyst</b> نادیده‌گرفتن جنبش‌های ریز خروجی PID تا PWM نلرزد، <b>V filter</b> نرم‌کردن ولتاژ پیش از PID.<br><b>۲ · ترمز اضطراری و حاشیهٔ امن</b> — <b>Backstop gain I</b> و <b>Backstop gain V</b> برش تناسبی سقف duty هنگام تجاوز از حد جریان یا ولتاژ (صفر = خاموش؛ این‌ها PID نیستند) و <b>margin</b> فاصله امن از لبه سقف جریان.<br><b>۳ · تصمیم‌های زمانی</b> — <b>Absorb max</b> سقف زمان Absorb (ورود اجباری به Float / شارژ کامل)، <b>Absorb hold</b> حداقل ماندن در Absorb، <b>Taper sustain</b> مدت زیر Taper برای اعلام «شارژ کامل»، <b>settle</b> صبر بعد از وصل باتری، <b>JIT lockout</b> خاموشی اجباری بعد از هر تریپ، <b>manual deadman</b> انقضای duty دستی با سکوت پنل، <b>ramp down</b> فاصله پله‌های خاموشی نرم.<br><b>قاعدهٔ تنظیم:</b> هر بار یک عدد را عوض کنید و یک چرخه کامل ببینید؛ برای آرام‌کردن حلقه اول duty step، بعد hyst و در آخر V filter.<br><b>ماندگاری:</b> هر مقدار ثبت‌شده روی فلش برد می‌ماند؛ برد عدد را به بازه مجازش گیره می‌زند و اگر نتیجه با آنچه تایپ کردید فرق داشت، برچسبش زرد می‌شود.</div>
+<div class="sx"><b>نمودار فقط ولتاژ و جریان را نشان می‌دهد</b> — اعداد روی محورها روی خود نمودار زیرخط‌دار و کلیک‌پذیرند. سیزده عدد زیر نمودار (تراشه‌ها) ولتاژ/جریان نیستند و با یک کلیک ویرایش می‌شوند؛ در سه دسته:<br><b>۱ · رسیدن نرم به هدف</b> — <b>duty step</b> سقف سرعت duty به‌سمت هدف PID، <b>hyst</b> نادیده‌گرفتن جنبش‌های ریز خروجی PID تا PWM نلرزد، <b>V filter</b> نرم‌کردن ولتاژ پیش از PID.<br><b>۲ · ترمز اضطراری و حاشیهٔ امن</b> — <b>Backstop gain I</b> و <b>Backstop gain V</b> برش تناسبی سقف duty هنگام تجاوز از حد جریان یا ولتاژ (صفر = خاموش؛ این‌ها PID نیستند) و <b>margin</b> فاصله امن از لبه سقف جریان.<br><b>۳ · تصمیم‌های زمانی</b> — <b>Absorb max</b> سقف زمان Absorb (ورود اجباری به Float / شارژ کامل)، <b>Absorb hold</b> حداقل ماندن در Absorb، <b>Taper sustain</b> مدت زیر Taper برای اعلام «شارژ کامل»، <b>settle</b> تأیید باتری و ورودی در فرم‌ور جدید، <b>JIT lockout</b> خاموشی اجباری بعد از هر تریپ، <b>manual deadman</b> انقضای duty دستی با سکوت پنل، <b>ramp down</b> فاصله پله‌های خاموشی نرم.<br><b>قاعدهٔ تنظیم:</b> هر بار یک عدد را عوض کنید و یک چرخه کامل ببینید؛ برای آرام‌کردن حلقه اول duty step، بعد hyst و در آخر V filter.<br><b>ماندگاری:</b> هر مقدار ثبت‌شده روی فلش برد می‌ماند؛ برد عدد را به بازه مجازش گیره می‌زند و اگر نتیجه با آنچه تایپ کردید فرق داشت، برچسبش زرد می‌شود.</div>
 <div class="qwm" style="margin:2px 0 0"></div>
 <div class="qgm" style="direction:ltr;overflow-x:auto"></div>
 <div class="qglg lb"></div>
@@ -568,6 +568,7 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 
 <div class="hd" style="margin-top:10px"><b>سناریوهای LED و بازر</b></div>
 <div id="aw2" style="margin:2px 0 0"></div>
+<details class="ds" id="bootStartGuide"><summary>شروع در فرم‌ور جدید برد</summary><p>انتظار اولیه حداقل یک دقیقه است؛ قرمز، زرد و سبز به‌ترتیب روشن می‌شوند. پایان بررسی: ورودی مجاز یا مجموع باتری در حد ۰٪. حضور هر دو باتری تا شروع واقعی شارژ جداگانه لازم است.</p><p>در بررسی اولیه، ۳۰ دقیقه زیر یک ولت پایین‌تر از حد ۰٪ و بدون ورودی مجاز، چراغ و بوق را ساکت می‌کند؛ نه تغذیهٔ کل برد را. زمان‌های تأیید می‌توانند هم‌زمان بگذرند.</p><p>راهنماست، نه وضعیت زنده؛ برد آمادگی و زمان باقی‌مانده را نمی‌فرستد. شروع بنچ فقط با تأیید مود دستی.</p></details>
 <div class="sbt" id="usel"><button class="a" data-u="1">۱ · اضافه‌ولتاژ</button><button data-u="2">۲ · قطع باتری</button><button data-u="3">۳ · دشارژ</button><button data-u="4">۴ · شارژ عادی</button><button data-u="5">۵ · عدم‌توازن</button><button data-u="6">۶ · باتری خراب</button><button data-u="7">۷ · خطای فنی برد</button><button data-u="8">۸ · باتری ضعیف</button></div>
 <div class="cd" id="ucard1">
 <div class="hd"><b>سناریو ۱ — اضافه‌ولتاژ ورودی (قرمز + بوق)</b><label class="scenctl" title="فعال یا غیرفعال کردن محتوای سناریو"><input type="checkbox" id="sen1" checked onchange="scenarioToggle(1,this.checked)"><span>فعال</span></label></div>
@@ -670,8 +671,9 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 <b>این سناریو کِی می‌آید؟</b> وقتی ورودی قطع است و بار روی باتری می‌رود (پایین‌ترین اولویت؛ هر آلارمی آن را کنار می‌زند).
 <ul>
 <li><b>سبز چشمک‌زن</b> — خاموشیِ سبز با مانده تا فول بزرگ می‌شود: باتری خالی‌تر ← سبز کم‌تر روشن. «حداقل خاموشی» نمی‌گذارد چشمک نزدیک ۱۰۰٪ دیده‌نشدنی شود.</li>
-<li><b>چهار باند درصد</b> — هر باند با <b>سقف</b> خودش شروع می‌شود و تا سقف باند بالاتر ادامه دارد؛ برد همیشه ترتیب شروع ≥ دو-بوق ≥ سه-بوق ≥ بحرانی را نگه می‌دارد. بالای «شروع بوق» کاملاً بی‌صداست.</li>
-<li><b>باند بحرانی</b> — LEDها خاموش و الگوی بوق فقط <b>یک‌بار</b> به‌اندازهٔ «طول یک‌باره» پخش می‌شود، بعد سکوت تا برگشت باتری. این یکی تکرار نمی‌شود.</li>
+<li><b>چهار باند درصد</b> — هر باند با <b>سقف</b> خودش شروع می‌شود و تا سقف باند بالاتر ادامه دارد؛ برد همیشه ترتیب شروع ≥ دو-بوق ≥ سه-بوق ≥ بحرانی را نگه می‌دارد. از «شروع بوق» به بالا سکوت است؛ همین حد، شرط درصدی بازگشت وای‌فای است.</li>
+<li><b>باند بحرانی</b> — LEDها خاموش و الگوی بوق فقط <b>یک‌بار</b> به‌اندازهٔ «طول یک‌باره» پخش می‌شود، بعد سکوت تا برگشت باتری. وقفهٔ داده آن را دوباره مسلح نمی‌کند.</li>
+<li><b>حفظ هشدار</b> — هشدار شدیدتر تا رسیدن به حد سکوت یا تغییر سناریو حفظ می‌شود؛ افزایش جزئی درصد آن را سبک نمی‌کند.</li>
 <li><b>پایداری</b> — درصد نمایش فقط وقتی حرکت می‌کند که از مقدار پایدار دست‌کم به‌اندازهٔ hysteresis دور شود؛ خروج از ۰٪ و ۱٪ آستانهٔ جدا دارند تا روی ته باتری بالا-پایین نپرد.</li>
 </ul>
 </div>
@@ -700,7 +702,7 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 <div class="bnd">
 <div class="bnh"><b>باند ۱ — یک بوق</b><span class="lb" id="s3r1"></span></div>
 <div class="bqr">
-<label>شروع بوق — بالاتر از این درصد سکوت است (٪)<input type="number" id="q50" step="1" min="0" max="100"><span class="lb" id="a50"></span></label>
+<label>شروع بوق / حد سکوت و بازگشت وای‌فای (٪)<input type="number" id="q50" step="1" min="0" max="100"><span class="lb" id="a50"></span></label>
 <label>سقف این باند (٪)<input type="number" id="q51" step="1" min="0" max="100"><span class="lb" id="a51"></span></label>
 <label>تعداد بوق<input type="number" id="q62" step="1" min="0" max="10"><span class="lb" id="a62"></span></label>
 <label>مدت هر بوق (ms)<input type="number" id="q59" step="50" min="0" max="600000"><span class="lb" id="a59"></span></label>
@@ -986,8 +988,8 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 <div class="bqr">
 <label>پنجرهٔ محافظ (ms)<input type="number" id="q149" step="1000" min="1000" max="600000"><span class="lb" id="a149"></span></label>
 <label>مدت استراحت پیش از تلاش مجدد (ms)<input type="number" id="q148" step="60000" min="60000" max="3600000"><span class="lb" id="a148"></span></label>
-<label>ولتاژ سالم پیوسته (ms)<input type="number" id="q150" step="1000" min="1000" max="300000"><span class="lb" id="a150"></span></label>
-<label>ولتاژ استراحت لازم برای حکم (mV)<input type="number" id="q165" step="100" min="21200" max="29000"><span class="lb" id="a165"></span></label>
+<label>مدت پایداری خروجی / بازگشت وای‌فای (ms)<input type="number" id="q150" step="1000" min="1000" max="300000"><span class="lb" id="a150"></span></label>
+<label>ولتاژ استراحت خروجی و حکم؛ نه وای‌فای (mV)<input type="number" id="q165" step="100" min="21200" max="29000"><span class="lb" id="a165"></span></label>
 </div>
 <div class="c4n" id="s8v"></div>
 <div class="sec">۲) چراغ قرمز مستقل این سناریو <span class="lb">(دوره / سهم روشنی)</span></div>
@@ -1092,14 +1094,14 @@ header{flex-wrap:wrap}.hd b{min-width:0}.evpop input{font-size:16px}.evtactions{
 <label class="sb pby" style="cursor:pointer" aria-label="بازگردانی پشتیبان" title="بازگردانی پشتیبان">📤 بازگردانی پشتیبان<input type="file" id="xim" accept=".json,application/json" style="display:none"></label>
 <span class="lb" id="xst"></span>
 </div>
-<div class="sx">پشتیبان تنظیمات اعمال‌شده، تغییرهای در صف و نمونه‌های خام calibration است. LUT یعنی جدول تبدیل جریان زنجیره و توان باتری از readback برد. بازگردانی فقط روی پنل آماده می‌کند؛ ارسال به برد با «ارسال همه» است و LUT خودکار اعمال نمی‌شود.</div>
+<div class="sx">بستهٔ ZIP: فایل‌های قابل‌بازیابی در restore و جدول‌ها و لاگ‌های مخصوص رایانه در archive هستند. ZIP را روی رایانه باز کنید؛ تنظیمات از اینجا و نمونه‌ها از بخش کالیبراسیون بازخوانی می‌شوند. بازخوانی چیزی به برد نمی‌فرستد.</div>
 
 </div>
 </div>
 <div class="sgx" id="s5">
 <div class="cd">
 <div class="hd"><b>مدیریت هوشمند وای‌فای و کاهش مصرف باتری</b></div>
-<div class="sx">رفتار تغذیه و قدرت آنتن ماژول وای‌فای (ESP) در چهار وضعیت:<br><br><b>۱) حضور برق ورودی یا اتصال کاربر</b> = وای‌فای یکسره روشن با <b>بیشترین قدرت آنتن</b>.<br><b>۲) روی باتری و بدون کاربر (بازهٔ اول)</b> = تا پایان زمان اول (پیش‌فرض ۳۰ دقیقه = ۱۸۰۰۰۰۰ میلی‌ثانیه) یکسره روشن با <b>قدرت آنتن پایین</b>.<br><b>۳) روی باتری و بدون کاربر (چرخهٔ متناوب)</b> = پس از بازهٔ اول، چرخهٔ متناوب خاموش/روشن (پیش‌فرض ۲ دقیقه خاموش و ۱ دقیقه روشن با قدرت آنتن پایین) تا زمان اتصال کاربر.<br><b>۴) باتری زیر حد قطع (پیش‌فرض ۲۰٪)</b> = وقتی برق ورودی قطع است و درصد باتری زیر این حد بیاید، ماژول ESP <b>کاملاً خاموش</b> می‌شود و دیگر در هیچ حالتی روشن نمی‌شود تا باتری تخلیهٔ عمیق نشود.</div>
+<div class="sx"><b>۱) ورودی یا کاربر متصل:</b> در نبود قفل قطع، وای‌فای روشن است.<br><b>۲) باتری و بی‌کاربر:</b> ابتدا ۳۰ دقیقه روشن با قدرت پایین؛ سپس ۲ دقیقه خاموش و ۱ دقیقه روشن (قابل تنظیم).<br><b>۳) باتری زیر حد قطع (پیش‌فرض ۲۰٪):</b> فرمان خاموشی فوری؛ پایهٔ ESP پس از ۴۰۰ms خاموش می‌شود.<br><b>۴) بازگشت از قفل:</b> ورودی ۳۰ ثانیه پیوسته؛ یا درصد باتری به حد سکوت بوق (شناسهٔ ۵۰، پیش‌فرض ۴۰٪) برسد و مدت شناسهٔ ۱۵۰ (پیش‌فرض ۱۰ ثانیه) پیوسته بماند. افت زیر حد یا دادهٔ نامعتبر، شمارش را صفر می‌کند؛ درصد باید از حد قطع هم کمتر نباشد. حالت دستی یا حد قطع صفر، استثنا هستند. ولتاژ ۱۶۵ شرط وای‌فای نیست.</div>
 <div class="bqr">
 <label>زمان روشن ماندن اولیه روی باتری (ms)<input type="number" id="q143" step="60000" min="0" max="86400000"><span class="lb" id="a143"></span></label>
 <label>زمان روشن بودن در چرخهٔ متناوب (ms)<input type="number" id="q144" step="5000" min="5000" max="3600000"><span class="lb" id="a144"></span></label>
@@ -1583,14 +1585,8 @@ function qchk(){const w=[],a=qv(20).v,e=qv(21).v,o=qv(22).v,f=qv(23).v,r=qv(24).
  if(bad(im,100,2950))w.push({ids:[25],msg:'جریان Bulk باید ۱۰۰..۲۹۵۰ باشد (۵۰ کمتر از سقف Hard fault)'});
  if(bad(tp,10,Math.min(1475,im)))w.push({ids:[26,25],msg:'Taper باید ۱۰..Bulk max باشد (≤ '+Math.min(1475,im)+')'});
  return w.map(x=>Object.assign({advisory:x.ids.length>1},x));}
-/* ===== v1.25 (دستور کاربر ۲۰۲۶-۰۹-۲۹): در «!» هر بخش، خودِ پارامترها هم
-   توضیح داده شوند — هرکدام چیست و چه کار می‌کند.
-   یک جدول و یک پاس، نه ۸ بلوک HTML دستی: بلوک‌های دستی همان چیزی‌اند که در این
-   پروژه بارها کهنه شده‌اند، پس متن از یک جا می‌آید و دکمه‌ها فقط شناسه‌هایشان را
-   با ‎data-p‎ اعلام می‌کنند.
-   v1.25: explain each PARAMETER inside its section's "!" bubble. One table and
-   one pass rather than eight hand-written HTML blobs - hand-written copies are
-   exactly what has gone stale here before. */
+
+
 const PX={
  9:['بازده کانال ۱','بازده مبدل بر حسب پرمیل برای تخمین جریان ورودی از توان باتری؛ صفر یعنی بدون تصحیح.'],
  10:['بازده کانال ۲','همان محاسبه برای کانال دوم؛ فقط روی عدد تخمینی جریان ورودی اثر دارد، نه روی شارژ.'],
@@ -1615,7 +1611,7 @@ const PX={
  47:['طول هر بوق قطع باتری','هر تک‌بوق چقدر طول بکشد (ms).'],
  48:['تعداد بوق قطع باتری','در هر دسته چند بوق زده شود؛ پیش‌فرض سه بوق کوتاه.'],
  49:['فاصلهٔ بوق‌های قطع باتری','سکوت بین دو بوق یک دسته (ms)؛ وقتی تعداد بیش از یکی است باید معنادار باشد.'],
- 50:['درصد شروع هشدار مصرف','از این درصد شارژ به پایین، بوق دوره‌ای حالت مصرف شروع می‌شود.'],
+ 50:['درصد شروع هشدار مصرف','زیر این درصد بوق شروع می‌شود؛ این حد شرط بازگشت وای‌فای روی باتری هم هست.'],
  51:['درصد بوق دوتایی','از این درصد به پایین، هشدار به دو بوق تغییر می‌کند — یعنی وضعیت جدی‌تر شد.'],
  52:['درصد بوق سه‌تایی','از این درصد به پایین، سه بوق؛ مرحلهٔ هشدار بعدی.'],
  53:['درصد بحرانی','از این درصد به پایین، حالت بحرانی با الگوی مخصوص خودش.'],
@@ -1661,7 +1657,7 @@ const PX={
  27:['ولتاژ قطع باتری','بالاتر از این و بدون جریان یعنی باتری جدا شده.'],
  28:['دیبانس قطع','چند میلی‌ثانیه شرط بالا باید برقرار بماند تا آلارم بزند؛ کوتاه یعنی آلارم فیک.'],
  29:['ولتاژ نبود باتری','زیر این یعنی اصلاً باتری وصل نیست.'],
- 30:['ولتاژ بازگشت باتری','بالای این یعنی باتری دوباره وصل شده.'],
+ 30:['ولتاژ بازگشت باتری','در فرم‌ور جدید، حد حضور هر دو نیم‌باتری تا شروع واقعی شارژ هم هست.'],
  31:['دیبانس نبود باتری','مدت لازم برای قطعی‌شدن تشخیص «نیست».'],
  32:['زمان ریکاوری','چقدر بعد از رفع مشکل صبر کند تا دوباره عادی شود.'],
  33:['کمینهٔ ورودی سالم','کف پنجرهٔ مشترک ورودی سالم برای نمایشگر، تغذیهٔ میکرو و شارژر. بیرون رفتن از پنجره مجوز مشترک را فوراً می‌اندازد؛ برگشت با حاشیهٔ پایین ۱۶۹ است.'],
@@ -1673,7 +1669,7 @@ const PX={
  71:['hysteresis اضافه‌ولتاژ','چقدر باید پایین بیاید تا هشدار برداشته شود؛ جلوی چشمک‌زدن را می‌گیرد.'],
  72:['بازنشسته (۷۲)','این شناسه از v1.74 بازنشسته است: آستانهٔ باتری کم به‌صورت ثابت داخل ماژول چنج‌اور رفت و دیگر از پنل تنظیم نمی‌شود.'],
  73:['بازنشسته (۷۳)','این شناسه از v1.74 بازنشسته است: سطح پاک‌شدن باتری کم به‌صورت ثابت داخل ماژول چنج‌اور رفت و دیگر از پنل تنظیم نمی‌شود.'],
- 74:['ولتاژ ۰٪ — سمت دشارژ','نردبان درصدِ دشارژ: کف آن. باندهای بوق و چشمک سبز از این ساخته می‌شوند (سمت شارژ جفت جدا دارد: ۱۱۹/۱۲۰).'],
+ 74:['ولتاژ ۰٪ — سمت دشارژ','کف درصد دشارژ و باندهای بوق/چشمک؛ در فرم‌ور جدید حد آمادگی باتری و مبنای تخلیهٔ عمیق یک ولت پایین‌تر است. سمت شارژ: ۱۱۹/۱۲۰.'],
  75:['ولتاژ ۱۰۰٪ — سمت دشارژ','سقف نردبان درصدِ دشارژ: ولتاژی که صد درصد حساب می‌شود. باندهای بوق و چشمک سبز بین این و حد پایین تقسیم می‌شوند (سمت شارژ جفت جدا دارد: ۱۱۹/۱۲۰).'],
  119:['ولتاژ ۰٪ — سمت شارژ','نردبان درصدِ شارژ، مستقل از نردبان دشارژ (۷۴/۷۵). درصدی که حین شارژ نشان داده می‌شود و نقطهٔ فول از این حساب می‌شوند.'],
  120:['ولتاژ ۱۰۰٪ — سمت شارژ','سقف نردبان درصدِ شارژ. جابه‌جاکردن آن، باندهای دشارژ را تکان نمی‌دهد.'],
@@ -1709,7 +1705,7 @@ const PX={
  101:['گین پشتیبان جریان','شدت برشِ سقف duty به ازای تجاوز جریان از Bulk max. صفر = خاموش.'],
  102:['گین پشتیبان ولتاژ','شدت برشِ سقف duty به ازای تجاوز ولتاژ از آستانهٔ پشتیبان. صفر = خاموش.'],
  103:['حاشیهٔ هدف جریان','هدف حلقهٔ جریان این‌قدر (mA) زیر Bulk max گذاشته می‌شود.'],
- 104:['زمان نشست اتصال','پس از اتصال معتبر، این مدت (ms) صبر و بعد شارژ شروع می‌شود.'],
+ 104:['زمان نشست اتصال','فرم‌ور جدید: تأیید باتری و ورودی؛ پیش‌فرض ۱۵ ثانیه، واحد ms.'],
  105:['قفل پس از تریپ','پس از هر قطع اضطراری، کانال این مدت (ms) خاموش می‌ماند.'],
  106:['واچ‌داگ حالت دستی','اگر پنل این مدت (ms) ساکت بماند، دستور دستی خودکار رها می‌شود.'],
  107:['فاصلهٔ رِمپ پایین','فاصلهٔ زمانی (ms) بین پله‌های کاهش نرم duty.'],
@@ -1738,11 +1734,11 @@ const PX={
  143:['زمان روشن ماندن اولیه روی باتری','مدت زمانی که پس از قطع برق ورودی و نبود کاربر، وای‌فای با قدرت آنتن پایین یکسره روشن می‌ماند (ms)؛ پیش‌فرض ۳۰ دقیقه (۱۸۰۰۰۰۰).'],
  144:['زمان روشن بودن در چرخهٔ متناوب','مدت روشن ماندن وای‌فای در هر سیکل متناوب پس از پایان ۳۰ دقیقهٔ اول (ms)؛ پیش‌فرض ۱ دقیقه (۶۰۰۰۰).'],
  145:['زمان خاموش بودن در چرخهٔ متناوب','مدت خاموش ماندن کامل ESP در هر سیکل متناوب روی باتری (ms)؛ ۰ = بدون خاموشی متناوب؛ پیش‌فرض ۲ دقیقه (۱۲۰۰۰۰).'],
- 146:['حد قطع کامل وای‌فای در باتری ضعیف','وقتی برق ورودی قطع است و درصد شارژ باتری زیر این عدد بیاید، ESP کاملاً خاموش می‌شود و دیگر اصلاً روشن نمی‌شود (٪)؛ پیش‌فرض ۲۰٪.'],
+ 146:['حد قطع کامل وای‌فای در باتری ضعیف','حد خاموشی وای‌فای روی باتری (٪)، پیش‌فرض ۲۰؛ صفر=قطع غیرفعال. بازگشت: ورودی پایدار ۳۰ثانیه‌ای، یا حد «شروع بوق» برای مدت تنظیم ۱۵۰؛ حالت دستی مستثناست.'],
  147:['فعال بودن حکم باتری ضعیف','۱ = تشخیص و نمایش سناریوی ۸ روشن، ۰ = خاموش؛ پیش‌فرض ۱.'],
  148:['مدت استراحت پیش از تلاش مجدد','مدت ولتاژ سالمِ پیوسته که پس از آن حکم پاک و یک بار تلاش مجدد انجام می‌شود (ms)؛ پیش‌فرض ۶۰۰۰۰۰ (۱۰ دقیقه).'],
  149:['پنجرهٔ محافظ چرخه','اگر دوباره قطع شدن داخل این مدت بعد از وصلِ بدون برق شهر رخ دهد، حکم باتری ضعیف صادر می‌شود (ms)؛ پیش‌فرض ۶۰۰۰۰.'],
- 150:['ولتاژ سالم پیوسته برای وصل بدون برق شهر','ولتاژ باید این مدت بدون هیچ افت در آستانهٔ وصل یا بالاتر بماند تا وصل بدون برق شهر مجاز شود (ms)؛ پیش‌فرض ۱۰۰۰۰.'],
+ 150:['ولتاژ سالم پیوسته برای وصل بدون برق شهر','مدت پایداری ولتاژ برای وصل خروجی؛ برای وای‌فای، مدت پایداری درصد در حد «شروع بوق» یا بالاتر (ms)؛ پیش‌فرض ۱۰۰۰۰.'],
  151:['دورهٔ چشمک قرمز باتری ضعیف','طول چرخهٔ روشن/خاموش قرمز سناریوی ۸ (ms)؛ صفر یعنی قرمز ثابت؛ پیش‌فرض ۵۰۰.'],
  152:['سهم روشنی قرمز باتری ضعیف','درصد روشن‌بودن قرمز در چرخهٔ سناریوی ۸؛ پیش‌فرض ۵۰.'],
  153:['دورهٔ بوق باتری ضعیف','فاصلهٔ تکرار بوق سناریوی ۸ (ms)؛ صفر یعنی بی‌صدا؛ پیش‌فرض ۳۰۰۰.'],
@@ -1750,7 +1746,7 @@ const PX={
  155:['تعداد بوق باتری ضعیف','تعداد بوق در هر الگوی سناریوی ۸؛ پیش‌فرض ۳.'],
  156:['گپ بوق باتری ضعیف','فاصلهٔ بین بوق‌های الگوی سناریوی ۸ (ms)؛ پیش‌فرض ۱۰۰.'],
  157:['جدا نگه‌داشتن باتری ضعیف از خروجی','۱ = تا پاک‌شدن حکم، مسیر باتری بسته بماند؛ ۰ = فقط هشدار؛ پیش‌فرض ۱.'],
- 165:['ولتاژ استراحت لازم برای حکم باتری ضعیف (mV)','باتری پیش از وصلِ بدون برق شهر باید حداقل این ولتاژ را داشته باشد تا قطعِ دوباره «ضعف» حساب شود. کمتر از ۲۵٬۰۰۰ یعنی باتری فقط خالی است، نه فرسوده؛ پیش‌فرض ۲۵٬۰۰۰.'],
+ 165:['ولتاژ استراحت لازم برای حکم باتری ضعیف (mV)','کف استراحت برای وصل خروجی بدون ورودی و تشخیص ضعف باتری؛ شرط وای‌فای نیست. پیش‌فرض ۲۵٬۰۰۰mV.'],
  158:['تیک هشدار سناریو 1 (اضافه‌ولتاژ ورودی)','۱ = چراغ و بوق این سناریو روشن باشد (پیش‌فرض)؛ ۰ = ساکت. تشخیص، قفل و محافظت دست نمی‌خورد.'],
  159:['تیک هشدار سناریو 2 (قطع باتری)','۱ = چراغ و بوق این سناریو روشن باشد (پیش‌فرض)؛ ۰ = ساکت. تشخیص، قفل و محافظت دست نمی‌خورد.'],
  160:['تیک هشدار سناریو 3 (دشارژ بی‌ورودی)','۱ = چراغ و بوق این سناریو روشن باشد (پیش‌فرض)؛ ۰ = ساکت. تشخیص، قفل و محافظت دست نمی‌خورد.'],
@@ -1799,7 +1795,7 @@ const PXT={
  101:'شدت ترمز اضطراری جریان. مثال: ۱۰۰ یعنی هر ‎۱ میلی‌آمپر‎ عبور از سقف ‎Bulk‎، سقف ‎duty‎ را ۰٫۱ پرمیل پایین می‌کشد؛ پس ‎۱۰۰ میلی‌آمپر‎ تجاوز یعنی ۱۰ پرمیل پایین. ۰ یعنی خاموش.',
  102:'شدت ترمز اضطراری ولتاژ. مثال: ۵۰۰ یعنی هر ‎۱ میلی‌ولت‎ بالاتر از آستانهٔ ۱۰۰، سقف ‎duty‎ را ۰٫۵ پرمیل پایین می‌آورد؛ ‎۱۰۰ میلی‌ولت‎ تجاوز یعنی ۵۰ پرمیل پایین. ۰ یعنی خاموش.',
  103:'فاصلهٔ ایمن تا سقف جریان. هدف حلقه = سقف ‎Bulk‎ منهای این عدد. مثال: سقف ‎۶۵۰ میلی‌آمپر‎ و فاصلهٔ ۱۰ یعنی قفل روی ‎۶۴۰ میلی‌آمپر‎، تا موج کوچک ترمز ۱۰۱ را بی‌دلیل روشن نکند.',
- 104:'بعد از وصل باتری این‌قدر صبر می‌کند تا ولتاژ بنشیند، بعد ‎Bulk‎ شروع می‌شود. مثال: ۱۵ ثانیه. واحد: میلی‌ثانیه. کمتر = شروع سریع‌تر ولی پرریسک‌تر.',
+ 104:'در فرم‌ور جدید، زمان تأیید باتری هر کانال و پایداری ورودی پیش از شروع خودکار؛ پیش‌فرض ۱۵ ثانیه. هر برگشت ورودی دوباره تأیید می‌شود. زمان‌ها هم‌پوشانی دارند؛ انتظار اولیهٔ یک‌دقیقه‌ای جداست. واحد: میلی‌ثانیه.',
  105:'بعد از هر تریپ، این مدت خاموش می‌ماند و بعد وصل می‌شود. مثال: ۳ ثانیه؛ جلوی وصل و قطع پشت‌سرهم را می‌گیرد. ۰ یعنی بدون قفل. واحد: میلی‌ثانیه.',
  106:'نگهبان مود دستی: اگر پنل این مدت ساکت بماند، فرمان دستی باطل می‌شود. مثال: ۳ ثانیه؛ با قطع مرورگر خروجی خودبه‌خود صفر می‌شود. واحد: میلی‌ثانیه.',
  107:'خاموشی نرم: ‎duty‎ هر این‌قدر میلی‌ثانیه یک پله پایین می‌آید تا جریان یک‌باره صفر نشود. مثال: ‎۵۰۰ میلی‌ثانیه‎ آرام، ‎۱۰۰ میلی‌ثانیه‎ پنج برابر تندتر.',
@@ -2795,15 +2791,75 @@ function xdiff(schema){
 function xnumber(v){return typeof v==='number'&&Number.isFinite(v);}
 function xpending(){const out={};for(const id in PEND)if(xnumber(PEND[id]))out[id]=PEND[id];return out;}
 function xsamples(raw){return Array.isArray(raw)?raw.map(calnorm).filter(Boolean):[];}
-function xlutpack(r){const src=r&&r.ready?r:null;if(!src||!Array.isArray(src.T)||src.T.length!==2)return null;const T=src.T.map(t=>({X:t.X.slice(),Y:t.Y.slice()}));if(T.some(t=>t.X.length!==t.Y.length))return null;return {ready:1,T:T};}
-async function xexp(){const x=$('xst');if(!D||!D.p){if(x)x.textContent='هنوز داده‌ای از برد نرسیده';return;}
-let lut=xlutpack(typeof LUT_LAST_AFTER!=='undefined'&&LUT_LAST_AFTER)||xlutpack(typeof LAT!=='undefined'&&LAT)||xlutpack(typeof LBT!=='undefined'&&LBT);
- if(!lut&&D.on==1&&!CAL_BUSY&&!(typeof W!='undefined'&&W.run)&&typeof lread==='function'){if(x)x.textContent='… جدول LUT فعلی برای پشتیبان خوانده می‌شود';try{lut=xlutpack(await lread());}catch(e){lut=null;}}
- const o={app:'ChangeOver-settings',v:4,ids:XIDS.length,saved:new Date().toISOString(),schema:xschema(),params:{},pending:xpending(),benchSamples:xsamples(typeof CALS!=='undefined'?CALS:[]),benchView:calview(),lut:lut,lutRole:'audit-only'};
- if(!o.benchView){if(x)x.textContent='⚠ انتخاب نقطه‌ها معتبر نیست؛ فایل ساخته نشد.';return;}
- XIDS.forEach(id=>{o.params[id]=D.p[id];});
- if(!await filesave('changeover-settings-'+o.saved.slice(0,10)+'.json',JSON.stringify(o,null,1),'application/json'))return false;
- if(x)x.textContent='⬇ پشتیبان '+XIDS.filter(id=>o.params[id]!=null).length+'/'+Object.keys(o.pending).length+' pending/'+o.benchSamples.length+' نمونه · '+(lut?'جدول فقط سندِ بازبینی است؛ بازیابی مستقیم ندارد':'بدون سند جدول');return true;}
+/* [EN] Browser-side ZIP STORE; no library, temporary flash file or restore commands. */
+function xutf(s){return Uint8Array.from(unescape(encodeURIComponent(s)),c=>c.charCodeAt(0));}
+function xzip(files){
+ const parts=[],central=[];let offset=0,size=0;
+ const head=n=>new Uint8Array(n),put=(b,p,v,n=4)=>{for(let i=0;i<n;i++)b[p+i]=(v>>>i*8)&255;};
+ for(const f of files){const name=xutf(f.name),data=xutf(f.text),crc=lcrc(data),h=head(30),c=head(46);
+ put(h,0,0x04034b50);put(h,4,20,2);put(h,6,2048,2);put(h,12,33,2);put(h,14,crc);put(h,18,data.length);put(h,22,data.length);put(h,26,name.length,2);
+ put(c,0,0x02014b50);put(c,4,20,2);put(c,6,20,2);put(c,8,2048,2);put(c,14,33,2);put(c,16,crc);put(c,20,data.length);put(c,24,data.length);put(c,28,name.length,2);put(c,42,offset);
+ parts.push(h,name,data);central.push(c,name);offset+=h.length+name.length+data.length;size+=c.length+name.length;
+ }
+ const end=head(22);put(end,0,0x06054b50);put(end,8,files.length,2);put(end,10,files.length,2);put(end,12,size);put(end,16,offset);
+ const out=head(offset+size+22);let p=0;for(const b of [...parts,...central,end]){out.set(b,p);p+=b.length;}return out;
+}
+/* [EN] Timeout covers response body consumption, unlike the shared history helper. */
+async function xread(url,json=false,method='GET'){
+ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),5000);
+ try{const r=await fetch(url,{method,cache:'no-store',signal:ac.signal});if(!r.ok)throw Error(url+' · '+r.status);
+ const text=await r.text(),src=r.headers&&r.headers.get('X-Log-Fs');
+ if(src&&src!=='1')throw Error(url+' · حافظهٔ تاریخچه سالم نیست');
+ return json?JSON.parse(text):text;
+ }finally{clearTimeout(tm);}
+}
+let XBACKUP=false;
+async function xexp(safety=false){
+ const x=$('xst');if(XBACKUP||W.run||W.opening||(CAL_BUSY&&!safety))return false;
+ if(!D||!D.p){if(x)x.textContent='هنوز داده‌ای از برد نرسیده';return false;}
+ const own=!CAL_BUSY;XBACKUP=true;CAL_BUSY=true;lupd();let complete=false;
+ try{
+ const saved=new Date().toISOString(),tag=evtDaySh(evtToday()).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c))+'_'+saved.slice(11,19).replace(/:/g,'');
+ const settings={app:'ChangeOver-settings',v:5,saved,schema:xschema(),params:{},pending:xpending()};XIDS.forEach(id=>settings.params[id]=D.p[id]??null);
+ const samples={app:'ChangeOver-bench-samples',v:2,saved,build:xbuild(),view:calview(),samples:xsamples(CALS)};
+ if(!samples.view||samples.samples.length!==CALS.length)throw Error('نمونه‌ها یا انتخاب نقطه‌ها معتبر نیستند');
+ const copy=o=>JSON.parse(JSON.stringify(o)),state=copy({telemetry:D,benchRows:W.K||[],controls:[...document.querySelectorAll('input,select')].filter(e=>e.id&&e.type!=='file').map(e=>({id:e.id,value:e.value,checked:e.checked}))});
+ const tables=[calbuild(1),calbuild(2)],cached=copy({before:LBT,after:LAT,lastBefore:LUT_LAST_BEFORE,lastAfter:LUT_LAST_AFTER,proposal:LUT_LAST_PROPOSAL,pending:LUT_PENDING});
+ let code='';if(CALR.length){calcode();code=$('calcd').value;}
+ const files=[],errors=[],absent=[],add=(folder,prefix,text)=>files.push({name:folder+'/'+prefix.replace(/(\.[^.]+)$/,'_'+tag+'$1'),text:typeof text==='string'?text:JSON.stringify(text,null,1)});
+ add('restore','settings.json',settings);add('restore','samples.json',samples);add('archive','session.json',state);add('archive','tables_cached.json',cached);
+ const csv=T=>'battery,counts,current_mA\n'+T.map((t,n)=>t.X.map((v,i)=>[n+1,v,t.Y[i]].join(',')).join('\n')).filter(Boolean).join('\n')+'\n';
+ if(samples.samples.length){add('archive','tables_generated.json',tables);add('archive','tables_generated.csv',csv(tables));if(code)add('archive','tables_generated.h',code);
+ tables.forEach((t,i)=>{if(t.bad)(calsel(i+1).length?errors:absent).push('جدول محاسبه‌شدهٔ باتری '+(i+1)+': '+t.bad);});if(!code)absent.push('خروجی کد آماده نیست؛ نمونه‌ها برای محاسبهٔ بعدی محفوظ‌اند');
+ }else absent.push('نمونه و جدول محاسبه‌شده‌ای در این مرورگر نیست');
+ if(XIDS.some(id=>settings.params[id]===null))errors.push('بعضی تنظیم‌ها هنوز از برد خوانده نشده‌اند');
+ if(D.on!==1)errors.push('برد آفلاین است؛ تنظیمات از آخرین گزارش‌اند');
+ const ok=await filesave('changeover-package-'+tag+'.zip',async()=>{
+ if(x)x.textContent='در حال جمع‌آوری فایل‌های بسته…';
+ const collect=async(label,fn)=>{try{await fn();}catch(e){errors.push(label+': '+String(e.message||e));}};
+ await collect('جدول برد',async()=>{
+ if(state.telemetry.on!==1)throw Error('برد آفلاین است؛ فقط جدول‌های قبلاً خوانده‌شده در آرشیو هستند');
+ const q=await xread('/lut/read',true,'POST');if(q.ok!==1)throw Error('درخواست بازخوانی پذیرفته نشد');
+ for(let i=0;i<30;i++){await sl(150);const j=await xread('/lut',true);if(j.read&&j.read.error)throw Error('بازخوانی ناقص');if(j.read&&j.read.ready===1){const r=j.read;if([1,2].some(n=>!Array.isArray(r['r'+n])||r['r'+n].length!==r['n'+n]||r['n'+n]>24||r['n'+n]===1||r['r'+n].some(q=>!Array.isArray(q)||q.length!==2||q.some(v=>!Number.isInteger(v)||v<0||v>4294967295))))throw Error('ساختار جدول نامعتبر');const t=ldecode(j);add('archive','tables_board.json',j.read);add('archive','tables_board.csv',csv(t.T));return;}}
+ throw Error('مهلت بازخوانی تمام شد');});
+ await collect('بنچ',async()=>{const j=await xread('/benchlog?i=1',true);if(j.fs!==1)throw Error('حافظه در دسترس نیست');add('archive','bench_info.json',j);if(j.size===0)absent.push('لاگ بنچ خالی است؛ فایل آن فقط سرستون دارد');const t=await xread('/benchlog');if(!t.startsWith('# cols:'))throw Error('قالب بنچ نامعتبر');add('archive','bench.csv',t);});
+ await collect('سهم حافظه',async()=>{const j=await xread('/evt/pct',true);if(!Number.isInteger(j.p)||j.p<40||j.p>100)throw Error('پاسخ نامعتبر');add('archive','history_share.json',j);});
+ await collect('تاریخچه',async()=>{const text=await xread('/evt/days'),days=text.trim()?text.trim().split(/\s+/):[];
+ if(days.length>32||days.some(d=>!/^\d{8}$/.test(d))||new Set(days).size!==days.length)throw Error('فهرست روزها نامعتبر است');
+ if(!days.length)absent.push('فایل تاریخچهٔ روزانه‌ای موجود نیست');
+ for(const d of days)await collect('روز '+d,async()=>{const t=await xread('/evt/dl?day='+d);if(!t.startsWith('# epoch,'))throw Error('قالب تاریخچه نامعتبر');add('archive','history_'+d+'.csv',t);if(/^# WARNING:/m.test(t))throw Error('دانلود هشدار خرابی یا خواندن ناقص دارد');});});
+ await collect('آخرین ردیف‌ها',async()=>{const t=await xread('/evt');if(!t.trim())absent.push('آخرین ردیف‌های تاریخچه موجود نیست');add('archive','history_tail.txt',t);});
+ complete=!errors.length;
+ const notice=[!complete?'بسته ناقص است:\nخطاهای خواندن یا دادهٔ نامعتبر:\n'+errors.join('\n'):'',absent.length?'اطلاعات ناموجود یا خالی:\n'+absent.join('\n'):''].filter(Boolean).join('\n\n');
+ if(notice&&!await pmConfirm(notice+'\n\n'+(!complete?'فایل‌های در دسترس با برچسب ناقص ذخیره شوند؟':'بقیهٔ اطلاعات ذخیره شوند؟')))throw Error('ذخیرهٔ بسته لغو شد');
+ const manifest={app:'ChangeOver-package',v:1,saved,finished:new Date().toISOString(),build:xbuild(),complete,errors,absent,unknownSettings:XIDS.filter(id=>settings.params[id]===null),files:files.map(f=>({path:f.name,bytes:xutf(f.text).length,crc32:lcrc(xutf(f.text)).toString(16).padStart(8,'0')}))};
+ files.push({name:'manifest.json',text:JSON.stringify(manifest,null,1)});return xzip(files);
+ },'application/zip');
+ if(x)x.textContent=ok?(complete?'بسته برای دانلود آماده شد.':'بستهٔ ناقص برای دانلود آماده شد؛ جزئیات در manifest.json است.'):'بسته ذخیره نشد.';
+ return !!ok&&(!safety||complete);
+ }catch(e){if(x)x.textContent='بسته ساخته نشد: '+String(e.message||e);return false;}
+ finally{XBACKUP=false;if(own)CAL_BUSY=false;lupd();}
+}
 function xclamp(id,n){const e=$('q'+id);
  if(e){const lo=+e.min,hi=+e.max;
   if(e.min!==''&&Number.isFinite(lo))n=Math.max(lo,n);
@@ -2871,12 +2927,8 @@ async function ximp(f){const x=$('xst');let o;try{o=JSON.parse(await f.text());}
  }
  const xi=$('xim');if(xi)xi.value='';}
 $('xim').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)ximp(f);};
-/* v1.27: سلامت لینک. تا پیش از این، اگر STM32 و ESP ناهماهنگ فلش می‌شدند پنل
-   فقط خالی می‌ماند و هیچ توضیحی نبود — همان حالتی که عیناً شبیه کابل قطع است.
-   حالا بایت نسخه در فریم هست و گیرنده ناهم‌نسخگی را می‌شمارد، پس می‌شود صریح گفت
-   چه اتفاقی افتاده. خطاهای CRC هم نمایش داده می‌شوند تا هارنس نویزی دیده شود.
-   v1.27: link health. A version-mismatched flash used to show an empty panel
-   with no explanation - identical in appearance to an unplugged cable. */
+
+
 let LINK_WARN_KEY='';
 let LINK_WARN_DISMISS='';
 function lnkDismiss(){const e=$('lnkw');if(!e)return;LINK_WARN_DISMISS=LINK_WARN_KEY;e.className='wbx';e.innerHTML='';}
@@ -3164,10 +3216,11 @@ function wbuild(SC,L){W.K=[];SC.forEach(sc=>L.forEach((d,i)=>W.K.push({sc,i,d}))
 function wbuttons(){document.querySelectorAll('[data-wretry]').forEach(b=>{const x=+b.dataset.wretry;b.disabled=W.saving||(!W.run&&W.opening)||(W.run&&!(W.K[x].done||W.current===x));});}
 function wrepeat(x){if(W.saving||CAL_BUSY||(!W.run&&W.opening)||!W.K[x])return;if(!W.run)return wStart(x);if(!(W.K[x].done||W.current===x))return;W.jump=x;if(W.choose)W.choose({a:'jump'});}
 function wpaint(x){const k=W.K[x];wcell(x,k.cells||Array(WSTC-3).fill('·'),k.issue?'⚠ '+k.issue:k.done?'ثبت شد':'در صف',k.issue?'erc':k.done?'okc':'lb');}
+const MANUAL_WAIT_HINT='مود دستی تأیید نشد؛ انتظار اولیه یکی از علت‌های ممکن است. فرم‌ور جدید: حداقل یک دقیقه و هر دو باتری لازم است. آمادگی گزارش نمی‌شود؛ پس از آماده‌شدن دوباره شروع کنید.';
 async function wprepare(sc){
  const act=WSC[sc];W.act=null;W.man=false;
- for(const [id,v] of [[16,0],[18,0],[11,act.includes(1)?1:0],[12,act.includes(2)?1:0],[19,1]]){wchk();await setv(id,v);}
- const end=Date.now()+3000;while(!(D.fl&32)){wchk();if(Date.now()>end)throw 'مود دستی روشن نشد';await sl(100);}
+ for(const [id,v] of [[16,0],[18,0],[11,act.includes(1)?1:0],[12,act.includes(2)?1:0],[19,1]]){wchk();try{await setv(id,v);}catch(e){throw id===19?String(e)+'؛ '+MANUAL_WAIT_HINT:e;}}
+ const end=Date.now()+3000;while(!(D.fl&32)){wchk();if(Date.now()>end)throw MANUAL_WAIT_HINT;await sl(100);}
  W.act=act;W.man=true;wchk();
  let run=1;try{run=(+localStorage.getItem('wrun')||0)+1;localStorage.setItem('wrun',run);}catch(e){}
  await wlog(`# run ${run} browser_ts=${new Date().toISOString()} scenario=${sc}\n`);WSIG=null;await wsync();
@@ -3272,8 +3325,10 @@ function calpush(m,v,act,sc,duty,replace){
  const sample={sc:sc,d:duty,use:1,r1:m.a(0),r2:m.a(7),
   b1:act.includes(1)?v.b1:null,b2:act.includes(2)?v.b2:null,
   ts:Date.now()};
- const i=Number.isInteger(replace)&&replace>=0&&replace<CALS.length?replace:CALS.length;
- CALS[i]=sample;calinvalidate();calsave();caln();calsmp();calchk();return i;}
+ const i=Number.isInteger(replace)&&replace>=0&&replace<CALS.length?replace:CALS.length,old=CALS[i];
+ CALS[i]=sample;
+ [1,2].forEach(n=>{const r=n===1?'r1':'r2',touched=[old,sample].filter(z=>z&&calowns(z,n)&&Number.isFinite(z[r])).map(z=>Math.round(z[r]));CALCUT[n-1]=CALCUT[n-1].filter(c=>!touched.includes(c));});
+ calprune();calinvalidate(true);calsave();caln();calsmp();calchk();return i;}
 async function calclr(){if(CAL_BUSY||W.run||W.opening)return;if(!(await pmConfirm('همهٔ نمونه‌های جمع‌شده پاک شوند؟'))||CAL_BUSY||W.run||W.opening)return;CALS=[];calinvalidate();calsave();caln();calsmp();
  stxt('calst','نمونه‌ها پاک شدند.');}
 function caln(){stxt('caln',String(CALS.length));}
@@ -3313,7 +3368,7 @@ function calview(v,S=CALS){
  if(!Array.isArray(cuts)||cuts.length!==2||cuts.some(a=>!Array.isArray(a)||a.length>4096))return null;
  if(sc!==null&&(!Array.isArray(sc)||sc.length>3||sc.some(k=>typeof k!=='string'||!Object.keys(WSC).includes(k))))return null;
  for(let k=0;k<2;k++)for(const c of cuts[k]){
-  const owns=z=>!z.sc||WSC[z.sc].includes(k+1),matches=z=>owns(z)&&Number.isFinite(z[k?'r2':'r1'])&&Math.round(z[k?'r2':'r1'])===c;
+  const matches=z=>calowns(z,k+1)&&Number.isFinite(z[k?'r2':'r1'])&&Math.round(z[k?'r2':'r1'])===c;
   if(!Number.isInteger(c)||c<0||c>4095||!S.some(matches)||S.some(z=>z.use!==0&&matches(z)&&z.d===0))return null;
  }
  return {cuts:cuts.map(a=>[...new Set(a)]),scenarios:sc&&sc.slice()};
@@ -3420,7 +3475,7 @@ function calsync(){
  document.querySelectorAll('#calsl [data-csample]').forEach((row,i)=>{row.dataset.csample=i;row.children[1].textContent=i+1;const box=row.querySelector('input');box.id='calu'+i;box.checked=CALS[i].use!==0;box.setAttribute('aria-label','استفاده از نمونهٔ '+(i+1));});
  calallSync();
 }
-function calchanged(){calinvalidate(true);calsave();calsync();if(CAL_AUTO)calrun();else calchk();}
+function calchanged(){calprune();calinvalidate(true);calsave();calsync();if(CAL_AUTO)calrun();else calchk();}
 function calrow(event,row){if(event.target.closest('input,button,a,label'))return;const i=+row.dataset.csample;if(CALS[i])caluse(i,CALS[i].use===0);}
 function caluse(i,on){if(CAL_BUSY||W.run||W.opening){calsync();return;}if(CALS[i]){CALS[i].use=on?1:0;calchanged();}}
 function calpick(on){if(CAL_BUSY||W.run||W.opening){calsync();return;}CALS.forEach(z=>z.use=on?1:0);calchanged();}
@@ -3431,7 +3486,13 @@ function caldelete(i){
  (W.K||[]).forEach(k=>{if(k.savedSample===sample){delete k.savedSample;delete k.sample;}else if(k.savedSample)k.sample=CALS.indexOf(k.savedSample);});
  caln();calchanged();
 }
-function calsel(n){return CALS.filter(z=>z.use!==0&&(n==null||z.sc==null||WSC[z.sc]==null||WSC[z.sc].indexOf(n)>=0)&&(!n||!CALCUT[n-1].includes(Math.round(z[n===1?'r1':'r2']))));}
+/* ==================== Sample channel ownership ==================== */
+/* [EN] Return whether sample z owns channel n (1 or 2); legacy unscoped samples own both. */
+function calowns(z,n){return z.sc==null||WSC[z.sc]==null||WSC[z.sc].includes(n);}
+/* ==================== Point exclusion lifetime ==================== */
+/* [EN] Retain exclusions backed by source samples, except selected duty-zero groups. */
+function calprune(){CALCUT=CALCUT.map((a,k)=>a.filter(c=>{const r=k?'r2':'r1',S=CALS.filter(z=>calowns(z,k+1)&&Number.isFinite(z[r])&&Math.round(z[r])===c);return S.length&&!S.some(z=>z.use!==0&&z.d===0);}));}
+function calsel(n){return CALS.filter(z=>z.use!==0&&(n==null||calowns(z,n))&&(!n||!CALCUT[n-1].includes(Math.round(z[n===1?'r1':'r2']))));}
 
 function caltargets(){
  const keys=Object.keys(WSC),chosen=keys.filter(k=>{const e=$('wc'+k);return !e||e.checked;});
@@ -3601,7 +3662,7 @@ async function calmodalApply(){
  calmodalClose();
  CALP=jobs;CAL_BUSY=true;
  try{
-  const backedUp=await xexp();if(!backedUp){CALP=[];stxt('calst','اعمال لغو شد؛ فایل پشتیبان برای دانلود تأیید نشد.');return;}
+  const backedUp=await xexp(true);if(!backedUp){CALP=[];stxt('calst','اعمال لغو شد؛ فایل پشتیبان برای دانلود تأیید نشد.');return;}
 
   /* [EN] /s=200 only queues; setv() waits for matching board readback. */
   let ok=0,fail=0;
@@ -3985,7 +4046,7 @@ async function lreset(){
 
 
 
-$('p1').innerHTML=`<div class="cd"><div class="hd"><b>۱) داده‌برداری</b><details class="bhelp"><summary>${bi('info')} راهنما</summary><div class="ds">در هر مرحله جریان باتری روشن را ثبت کنید. تکرار هر ردیف حتی پس از پایان ممکن است. هیچ عددی بدون تأیید روی برد نوشته نمی‌شود.</div></details></div>
+$('p1').innerHTML=`<div class="cd"><div class="hd"><b>۱) داده‌برداری</b><details class="bhelp"><summary>${bi('info')} راهنما</summary><div class="ds">در هر مرحله جریان باتری روشن را ثبت کنید. تکرار هر ردیف حتی پس از پایان ممکن است. هیچ عددی بدون تأیید روی برد نوشته نمی‌شود. فرم‌ور جدید: یک دقیقه انتظار اولیه، حضور هر دو باتری و تأیید مود دستی لازم است.</div></details></div>
 <div class="bctl"><label class="lb"><input type="checkbox" id="wSw" checked> SWEEP خودکار</label><label class="lb wmode-manual" id="wManual"><span class="t">فهرست duty دستی (%)</span><input type="text" id="wL" data-s class="dl" value="0,2,4,6,8,10,12,14,16,18,20"></label><span class="wmode-sweep" id="wSweep"><label class="lb"><span class="t">از</span><input type="number" id="wA" data-s value="0" min="0" max="50"></label><label class="lb"><span class="t">تا</span><input type="number" id="wB" data-s value="50" min="0" max="50"></label><label class="lb"><span class="t">گام</span><input type="number" id="wStep" data-s value="1" min="1" max="50"></label></span>${Object.keys(WSC).map(k=>`<label class="lb"><input type="checkbox" id="wc${k}" checked> ${WSN[k]}</label>`).join('')}</div>
 <div class="movl" id="wEx" style="display:none"><div class="mod" id="wExB"></div></div>
 <div class="bctl"><button class="sb brun pbg" onclick="wStart()" aria-label="شروع داده‌برداری" title="شروع">${bi('play')} شروع</button><button class="sb stp2 pbr wstop" onclick="W.abort=true" aria-label="پایان داده‌برداری" title="پایان">${bi('stop')} پایان</button><span class="lb">فایل: <b id="wF"></b></span><button class="sb sb2 pbb ibtn" onclick="wdl()" aria-label="دانلود فایل بنچ" title="دانلود فایل">${bi('download')}</button><button class="sb stp2 pbr" onclick="wclear()" aria-label="پاک کردن فایل بنچ" title="پاک کردن فایل">${bi('trash')} پاک‌کردن</button></div>
@@ -4036,12 +4097,12 @@ function mpre(d){const t=(d&&d.t)||[],p=(d&&d.p)||[],f=(d&&d.fl)|0,c1=p[11],c2=p
  return m;}
 function mchk(d){const m=mpre(d),bad=m.filter(x=>!x.ok);
  return 'پیش‌شرط‌های مود دستی: '+m.map(x=>'<span class="'+(x.ok?'mok':'mbad')+'" title="'+esc(x.ok?'درست است':x.why)+'">'+(x.ok?'✓':'✗')+' '+x.t+'</span>').join(' · ')+
- (bad.length?'<br>تا سبزشدن همه، مود دستی وارد نمی‌شود: '+bad.map(x=>x.why).join('؛ '):'<br>همه سبز است — مود دستی آماده است.');}
+ (bad.length?'<br>تا سبزشدن همه، مود دستی وارد نمی‌شود: '+bad.map(x=>x.why).join('؛ '):'<br>شرط‌های موجود برقرارند؛ آمادگی اولیهٔ برد در این پیام گزارش نمی‌شود. تأیید مود دستی لازم است.');}
 async function mset(v){if(W.run)return await pmAlert('داده‌برداری ویزارد در جریان است؛ اول آن را تمام کنید.');
  if(!D||D.on!=1)return await pmAlert('لینک STM32 برقرار نیست.');const man=manOn();if((man?1:0)===v)return;
  if(v){const bad=mpre(D).filter(x=>!x.ok);if(bad.length)return await pmAlert('مود دستی وارد نشد؛ این شرط‌ها سبز نیستند:\n• '+bad.map(x=>x.why).join('\n• ')+'\nوقتی همه سبز شدند، دوباره بزنید.');}
  if(v&&!man&&!await pmConfirm('شارژر خودکار و محافظت‌های باتری متوقف می‌شوند و duty را خودتان تعیین می‌کنید. ادامه؟'))return;
- try{await setv(19,v);}catch(e){await pmAlert(e);}}
+ try{await setv(19,v);}catch(e){await pmAlert(v?String(e)+'؛ '+MANUAL_WAIT_HINT:e);}}
 [1,2].forEach(n=>{const a=$('ma'+n),m=$('mm'+n);if(a)a.onclick=()=>mset(0);if(m)m.onclick=()=>mset(1);});
 function mview(d){const man=(d.fl&32)!=0,sup=d.p[19]!=null&&d.on==1;
  [1,2].forEach(n=>{const a=$('ma'+n),m=$('mm'+n);if(!a||!m)return;
@@ -4202,16 +4263,8 @@ function evtCols(r){
         still drawn red.
    [FA] هر ردیف به یک خط فارسی و یک شدت تبدیل می‌شود: ۳ خطا، ۲ هشدار،
         ۱ برگشت به سلامتی، ۰ تغییر ساده. بالاترین شدت همان ردیف برنده است. */
-/*
- * [EN] v1.123 (user order: "replace every event state with one or two English
- *      words that mean the same thing"). The event column of the table is a tag
- *      list now, not a Persian sentence: one glance says WHAT happened, the
- *      columns next to it say HOW MUCH, and the severity - and with it the row
- *      colour - is unchanged from v1.95.
- * [FA] نسخهٔ ۱٫۱۲۳ (دستور کاربر): ستون «اتفاق» حالا فهرست تگ است، نه جملهٔ
- *      فارسی: یک نگاه می‌گوید چه شد و ستون‌های کنارش می‌گویند چقدر؛ شدت - و
- *      در نتیجه رنگ ردیف - همان نسخهٔ ۱٫۹۵ است.
- */
+
+
 function evtRowText(r){
   const chg=r.chg|0,mains=r.mains|0,c1=r.c1|0,c2=r.c2|0,fault=r.fault|0,f2=r.flags2|0,fl=r.fl|0;
   const parts=[];let lv=0;
@@ -4292,18 +4345,8 @@ function evtParse(line){
 const xiso=s=>String(s).replace(/[0-9A-Za-z][0-9A-Za-z.:%-]*/g,x=>'<span class="lt">'+x+'</span>');
 const xspr=(s,c,tip)=>s.split(' · ').map(x=>'<span class="'+c+'" title="'+
   esc(tip?tip(x):evtTip(x))+'">'+xiso(x)+'</span>').join('');
-/*
- * [EN] v1.121 (user report: "the morning rows are gone"). The board answers
- *      /evt with a TAIL of 30 rows, so a busy day looked as if its morning had
- *      been deleted. "Older" fetches the whole day file through the same
- *      /evt/dl the download key saves and pages it 30 rows at a time; "all"
- *      draws the day in one go. Nothing changed on the board side: its tail
- *      buffer stays 3600 bytes, all of this runs in the browser.
- * [FA] نسخهٔ ۱٫۱۲۱ (گزارش کاربر): برد همیشه فقط ۳۰ ردیف آخر را می‌دهد، پس
- *      صبحِ یک روز شلوغ دیده نمی‌شد. «قدیمی‌تر» کل فایل آن روز را از همان
- *      /evt/dl می‌گیرد و ۳۰ ردیف‌۳۰ ردیف نشان می‌دهد؛ «همهٔ ردیف‌ها» کل روز
- *      را یک‌جا. سمت برد هیچ‌چیز عوض نشد؛ بافرش همان ۳۶۰۰ بایت است.
- */
+
+
 let evtRows=[],evtFrom=0,evtWhole=false,evtAll=false,evtPicked=false;
 /* [EN] v1.127: the answer currently drawn (see evtRender).
    [FA] نسخهٔ ۱٫۱۲۷: پاسخی که همین حالا روی صفحه است. */
@@ -4325,24 +4368,8 @@ const EVT_COLS=[['ساعت','ساعت رویداد — از گوشی یا کام
  ['D۱ ٪','درصد فرمان PWM کانال ۱'],
  ['D۲ ٪','درصد فرمان PWM کانال ۲'],
 ];
-/* [EN] v1.129 (owner: "do what the industry does"). Keyed reconciliation, the
-        way React and every list-diff library do it:
-          1. a row is identified by the DATA it shows - the raw line - so two
-             rows that share a second are still two different rows;
-          2. an element that is still on screen is REUSED, not rebuilt, so the
-             selection, the phosphor cells and the reader's scroll all survive an
-             update by construction, with no re-finding and no key hunting;
-          3. only the difference is touched: a new row is inserted, the row that
-             fell off the window is removed, everything else is left alone.
-     [FA] نسخهٔ ۱٫۱۲۹ (دستور کاربر: «کار روز دنیا را بکن»). تطبیق کلیددار، همان
-        کاری که React و هر کتابخانهٔ diff فهرست می‌کند:
-          ۱. ردیف با دادهٔ خودش شناخته می‌شود - خط خام - پس دو ردیف هم‌ثانیه
-             هنوز دو ردیف متفاوت‌اند؛
-          ۲. عنصری که روی صفحه مانده بازاستفاده می‌شود نه بازساخته، پس انتخاب،
-             خانه‌های فسفری و اسکرول کاربر به‌خودی خود می‌مانند: نه جست‌وجوی
-             دوباره، نه شکار کلید؛
-          ۳. فقط تفاوت دست می‌خورد: ردیف تازه درج می‌شود، ردیفی که از پنجره
-             افتاده حذف می‌شود، بقیه دست‌نخورده می‌مانند. */
+
+
 const evtRowKey=r=>r.id||'';
 function evtRowEl(r){
   const t=evtRowText(r);
@@ -4390,20 +4417,8 @@ function evtPager(){
   if(nx)nx.disabled=(!evtWhole||evtRows.length<=EVT_PAGE);
   if(al)al.disabled=(!evtRows.length||evtAll);
 }
-/*
- * [EN] v1.125 (user order: "when I click a record, show me in phosphor what is
- *      different from the step below it"). The table is newest first, so the row
- *      BELOW a step is the one before it. Each numeric cell that differs gets the
- *      phosphor class, the old value in its tooltip and an arrow in the text, so
- *      the change is readable on a phone where a tooltip cannot be hovered. The
- *      comparison uses the parsed numbers, not the printed text: "24.00" and
- *      "24000" are the same reading.
- * [FA] نسخهٔ ۱٫۱۲۵ (دستور کاربر): ردیف‌ها از جدید به قدیم‌اند، پس ردیف پایین‌تر
- *      همان پلهٔ قبلی است. هر خانهٔ عددی که فرق داشته باشد کلاس فسفری می‌گیرد،
- *      مقدار قبلی‌اش در tooltip می‌آید و جهت تغییر با فلش در خودِ عدد نوشته
- *      می‌شود تا روی گوشی هم - که tooltip ندارد - خوانده شود. مقایسه با عدد
- *      انجام می‌شود نه با متنِ چاپ‌شده.
- */
+
+
 function evtPick(tr){
   if(!tr||!tr.parentNode)return 0;
   const body=tr.parentNode;
@@ -4502,18 +4517,8 @@ function evtDayLoad(text,day){
   evtPaint();
   return evtRows.length;
 }
-/*
- * [EN] v1.129 audit: decide first, then commit. The old pair changed evtAll and
- *      only afterwards asked whether the view could move at all, so a press that
- *      did nothing still left the state saying "a page" while the screen showed
- *      the whole day. From the whole-day view one press now lands on the last
- *      page, which is the page the reader was on before show-all.
- * [FA] ممیزی ۱٫۱۲۹: اول تصمیم، بعد تغییر. جفت قدیمی اول evtAll را عوض می‌کرد و
- *      بعد می‌پرسید آیا نما می‌تواند تکان بخورد؛ پس فشاری که کاری نمی‌کرد، وضعیت
- *      را «یک صفحه» می‌گذاشت در حالی که صفحه کل روز را نشان می‌داد. حالا از نمای
- *      همهٔ ردیف‌ها، یک فشار به صفحهٔ آخر می‌رسد - همان صفحه‌ای که پیش از
- *      «همهٔ ردیف‌ها» روی آن بود.
- */
+
+
 function evtPageOlder(){
   if(!evtWhole)return false;
   if(evtAll){
@@ -4733,19 +4738,8 @@ async function evtclr(){
     const box=$('evtfs');if(box&&box.style.display!=='none')await evtfs(0);
   }catch(e){if(st)st.textContent='پاک نشد: ارتباط با پنل قطع شد';}
 }
-/* [EN] v1.127 (user report: "I click a row or page back, and every few seconds
-        it jumps away"). The tick asked for /evt - a 30-row tail - and repainted
-        the card, so the turned page, the picked row and its phosphor cells were
-        lost every 10 s. v1.128 finishes the job: only a DAY FILE being browsed
-        makes the tick step back (the tail cannot describe that window at all),
-        and a picked row no longer freezes anything - evtPaint puts it back by
-        name, so the rows keep arriving AND the selection stays.
-   [FA] نسخهٔ ۱٫۱۲۷ (گزارش کاربر): تیک، /evt را می‌گرفت که ۳۰ ردیف آخر است و
-        کارت را از نو می‌ساخت؛ پس صفحهٔ ورق‌خورده، ردیف انتخاب‌شده و خانه‌های
-        فسفری هر ۱۰ ثانیه می‌رفت. نسخهٔ ۱٫۱۲۸ کار را تمام می‌کند: فقط وقتی
-        فایل یک روز ورق می‌خورد تیک کنار می‌کشد (تیل آن پنجره را نمی‌تواند
-        توصیف کند) و ردیف انتخاب‌شده دیگر چیزی را قفل نمی‌کند - evtPaint آن را با
-        نامش برمی‌گرداند؛ هم ردیف‌ها می‌رسند، هم انتخاب می‌ماند. */
+
+
 function evtBrowsing(){return evtWhole||evtAll;}
 async function evtTick(){
   if(document.hidden||evtBusy)return;

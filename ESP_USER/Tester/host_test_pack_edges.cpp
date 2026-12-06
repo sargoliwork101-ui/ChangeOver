@@ -62,6 +62,7 @@ static void statusAndStorage()
     writeFile(SIMPLE_PACK_REVIEW_FILE,"");func__Simple_PackLoad();check(BOOL__G__PackReviewInvalid,"empty committed record is invalid");
     writeFile(SIMPLE_PACK_REVIEW_FILE,before);func__Simple_PackLoad();check(!BOOL__G__PackReviewInvalid,"valid disk recovery clears invalid state");
     record=SIMPLE_PACK__G__Review;record.limit=0;record.revision++;check(func__Simple_PackSave(record),"explicit reminder disable persists");
+    func__Simple_PackLoad();check(!BOOL__G__PackReviewInvalid&&SIMPLE_PACK__G__Review.limit==0u,"explicitly saved disable stays disabled after boot, rather than becoming the default");
     fresh();UINT32_T__G__ChargeCountCh1=271;UINT32_T__G__ChargeCountCh2=330;
     check(func__Simple_PackPublic().indexOf("\"state\":2")>=0&&SIMPLE_PACK__G__Review.replacedAt==1793836800u,"disable preserves date and baseline");
 }

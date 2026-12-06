@@ -61,10 +61,14 @@ const deferred=()=>{let resolve,reject;const promise=new Promise((r,j)=>{resolve
  danger.forEach(b=>b.onclick=w.Function(b.getAttribute('onclick')));
  w.confirm=()=>false;
  for(const b of danger){b.click();await tick();}
- check(!sent.length&&danger.length===5,'cancel blocks all reset and history-delete controls through native clicks');
+ check(!sent.length&&danger.length===4,'cancel blocks all reset and history-delete controls through native clicks');
  w.confirm=()=>true;
  for(const b of danger){b.click();await tick();}
- check(sent.length===5&&sent.filter(([u])=>u==='/latch/reset').map(([,p])=>p.get('n')).join(',')==='5,6,8'&&sent.some(([u,p])=>u==='/clear'&&p.get('type')==='all')&&sent.some(([u])=>u==='/evt/clr'),'confirmed compact controls preserve exact routes and reset codes');
+ check(sent.length===4&&sent.filter(([u])=>u==='/latch/reset').map(([,p])=>p.get('n')).join(',')==='5,6,8'&&sent.some(([u,p])=>u==='/clear'&&p.get('type')==='all')&&!sent.some(([u])=>u==='/evt/clr'),'confirmed compact controls preserve exact routes and reset codes');
+ sent=[];d.getElementById('admClearType').value='log';
+ const clearButton=danger.find(b=>/admClear\(/.test(b.getAttribute('onclick')));
+ clearButton.click();await tick();
+ check(sent.length===1&&sent[0][0]==='/evt/clr'&&!sent[0][1].has('type'),'log selected in the shared cleanup list uses the all-days log clear route');
  check(![...d.querySelectorAll('#adminCard button')].some(b=>b.disabled||b.hasAttribute('aria-busy')),'all compact controls unlock after completion');
  w.fetch=async()=>({status:500,json:async()=>({ok:0,e:'storage'})});
  d.getElementById('admSsid').value='retained-network';d.getElementById('admWpass').value='retained-password';

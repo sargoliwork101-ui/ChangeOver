@@ -78,6 +78,7 @@ SimWiFi WiFi;
 SimEsp ESP;
 SimLittleFS LittleFS;
 static bool BOOL__T__FormatFail = false;
+static bool BOOL__T__FormatNoErase = false;
 static bool BOOL__T__MountFail = false;
 static bool BOOL__T__SettingsWriteFail = false;
 static bool BOOL__T__RemoveFail = false;
@@ -99,6 +100,7 @@ bool SimLittleFS::begin(bool bool__formatOnFail) { (void)bool__formatOnFail; ret
 bool SimLittleFS::format(void)
 {
     if (BOOL__T__FormatFail) return false;
+    if (BOOL__T__FormatNoErase) return true;
     static const std::string PREFIX = "changeover_simple_test_";
     DIR *dir__handle = ::opendir("/tmp");
     if (dir__handle != NULL)
@@ -437,8 +439,10 @@ static void func__T_TestResetOrderAndHandshake(void)
                       (string__panel.find("رمز فعلی درست نیست") != std::string::npos),
                       "پیام خطای برد (فیلد e) به فارسی ترجمه می‌شود، نه «انجام نشد»");
         func__T_Check((string__panel.find("همهٔ لاگ‌ها پاک شد") != std::string::npos) &&
+                      (string__panel.find("<option value=\"log\">لاگ</option>") != std::string::npos) &&
+                      (string__panel.find("title=\"حذف لاگ\"") == std::string::npos) &&
                       (string__panel.find("پاک‌کردن امروز") == std::string::npos),
-                      "برچسب پاک‌کردن لاگ با کار واقعی برد (حذف همهٔ روزها) یکی است");
+                      "حذف لاگ داخل فهرست پاک‌سازی است و دکمهٔ جدا ندارد");
         func__T_Check((string__panel.find("function admDl(") != std::string::npos) &&
                       (string__panel.find("return evtDlDay((sel&&sel.value)||evtToday())") != std::string::npos),
                       "لینک دانلود همان روزِ انتخابی کارت لاگ را می‌گیرد");
@@ -695,18 +699,196 @@ static void func__T_TestWifiPowerSave(void)
     func__T_Check(WiFi.isApActive() && (WiFi.outputPowerDbm() < 0.1f),
                   "پس از قطع اتصال کاربر روی باتری: شروع مجدد ۳۰ دقیقهٔ اول با قدرت آنتن پایین");
 
-    /* ۶. باتری زیر ۲۰ درصد روی باتری: خاموش شدن کامل وای‌فای حتی در صورت حضور کاربر */
+    /* Low battery does not override a connected viewer; STM32 owns CH_PD. */
     WiFi.setStationNum(1);
     UINT32_T__G__TlmField[15] = 22000u; /* ۱۲ درصد (< ۲۰٪) */
     func__Simple_WifiPowerSaveTick(2000u + 1800000u + 210000u);
-    func__T_Check(!WiFi.isApActive(),
-                  "وقتی باتری زیر ۲۰ درصد بیاید، وای‌فای کاملاً خاموش می‌شود و روشن نمی‌شود");
+    func__T_Check(WiFi.isApActive() && WiFi.outputPowerDbm() > 20.0f,
+                  "باتری ضعیف، اتصال کاربر را در ESP مستقلاً قطع نمی‌کند");
 
     /* ۷. بازگشت برق ورودی: روشن شدن مجدد با بیشترین قدرت آنتن */
     UINT8_T__G__TlmFlags = SIMPLE_TLM_FLAG_INPUT_PRESENT;
     func__Simple_WifiPowerSaveTick(2000u + 1800000u + 220000u);
     func__T_Check(WiFi.isApActive() && (WiFi.outputPowerDbm() > 20.0f),
                   "با وصل شدن مجدد برق ورودی، وای‌فای با بیشترین قدرت آنتن روشن می‌شود");
+}
+
+/* ==================== کاربر فعال و چرخهٔ خاموش/روشن ==================== */
+/**
+ * Reproduce the field symptom on the production ESP power-save code:
+ * the board is already in the 2-minute OFF / 1-minute ON battery cycle,
+ * then a user joins during an ON window and keeps the panel alive.
+ * The AP must leave the cycle immediately; a station-less but polling
+ * browser must work too, and ending activity must start a fresh 30-minute
+ * idle window rather than switching off after one minute.
+ */
+static void func__T_TestActiveSessionEscapesPowerCycle(void)
+{
+    static const uint8_t uint8_t__expectedFrame[9] = {
+        0xAAu, 0x55u, 0x02u, SIMPLE_MSG_WIFI_CLIENT_STATE,
+        0x01u, 0x00u, 0x01u, 0xABu, 0xC5u
+    };
+    uint8_t uint8_t__byte = 0u;
+    uint8_t uint8_t__frame[9];
+    uint8_t uint8_t__frameLen = 0u;
+    uint32_t uint32_t__t;
+    uint32_t uint32_t__i;
+    uint32_t uint32_t__reports = 0u;
+    /* Reports land on the first tick, then once per 30 s. The final
+     * renewal at exactly 180 s/60 s is outside these half-open loops. */
+    const uint32_t uint32_t__expectedReports =
+        1u + ((180000u - 1u) / SIMPLE_WIFI_CLIENT_REPORT_MS);
+    const uint32_t uint32_t__expectedMismatchReports =
+        1u + ((60000u - 1u) / SIMPLE_WIFI_CLIENT_REPORT_MS);
+    bool bool__apStayedOn = true;
+    bool bool__frameMatches = false;
+    bool bool__firstFrame = true;
+
+    (void)printf("\n== کاربر فعال نباید در چرخهٔ خاموش/روشن باتری بماند ==\n");
+
+    BOOL__G__TlmSeen = true;
+    UINT8_T__G__TlmFlags = 0u; /* battery */
+    UINT32_T__G__TlmField[15] = 25000u; /* 50 percent */
+    BOOL__G__BrowserSeen = false;
+    WiFi.setStationNum(0);
+    (void)WiFi.softAP(CHAR__G__WifiSsid, CHAR__G__WifiPass);
+    WiFi.setOutputPower(SIMPLE_WIFI_TX_MAX_DBM);
+    BOOL__G__WifiApActive = true;
+    BOOL__G__WifiHighPower = true;
+    BOOL__G__WifiBatteryIdleTracking = false;
+    UINT32_T__G__WifiBatteryIdleStartMs = 0u;
+    BOOL__G__WifiLastReportedConnected = false;
+    UINT32_T__G__WifiLastReportMs = 0u;
+    UINT32_T__G__WifiStationSinceMs = 0u;
+    while (Serial.takeEspByte(&uint8_t__byte)) {}
+
+    /* Reach the ordinary OFF phase with nobody using the board. */
+    func__Simple_WifiPowerSaveTick(1000u);
+    func__Simple_WifiPowerSaveTick(1000u + SIMPLE_WIFI_IDLE_LOW_POWER_MS);
+    func__T_Check(!WiFi.isApActive(),
+                  "چرخهٔ تست: بدون کاربر، AP وارد فاز خاموش می‌شود");
+
+    /* Enter the one-minute ON window. */
+    uint32_t__t = 1000u + SIMPLE_WIFI_IDLE_LOW_POWER_MS +
+                  SIMPLE_WIFI_CYCLE_OFF_MS;
+    func__Simple_WifiPowerSaveTick(uint32_t__t);
+    func__T_Check(WiFi.isApActive(),
+                  "چرخهٔ تست: پنجرهٔ یک‌دقیقهٔ روشن شروع می‌شود");
+
+    /* A user joins and the open panel really polls /t every second. */
+    WiFi.setStationNum(1);
+    BOOL__G__BrowserSeen = true;
+    for (uint32_t__i = 0u; uint32_t__i < 180u; uint32_t__i++)
+    {
+        uint32_t__t += 1000u;
+        UINT32_T__G__LastBrowserPollMs = uint32_t__t;
+        func__Simple_WifiPowerSaveTick(uint32_t__t);
+        if (!WiFi.isApActive())
+        {
+            bool__apStayedOn = false;
+        }
+        while (Serial.takeEspByte(&uint8_t__byte))
+        {
+            uint8_t__frame[uint8_t__frameLen++] = uint8_t__byte;
+            if (uint8_t__frameLen == sizeof(uint8_t__frame))
+            {
+                if ((uint8_t__frame[3] == SIMPLE_MSG_WIFI_CLIENT_STATE) &&
+                    (uint8_t__frame[6] == 1u))
+                {
+                    uint32_t__reports++;
+                }
+                if (bool__firstFrame)
+                {
+                    bool__frameMatches =
+                        (memcmp(uint8_t__frame, uint8_t__expectedFrame,
+                                sizeof(uint8_t__frame)) == 0);
+                    bool__firstFrame = false;
+                }
+                uint8_t__frameLen = 0u;
+            }
+        }
+    }
+    func__T_Check(bool__apStayedOn,
+                  "کاربر فعال در پنجرهٔ روشن، AP را برای ۳ دقیقهٔ کامل روشن نگه می‌دارد");
+    func__T_Check(uint32_t__reports == uint32_t__expectedReports,
+                  "ESP با فاصلهٔ ۳۰ ثانیه گزارش 0x33=1 را برای STM32 می‌فرستد");
+    func__T_Check(bool__frameMatches,
+                  "بایت‌های 0x33 تولیدشده با فریم مورد انتظار STM32 یکسان است");
+
+    /* A browser-only client also keeps the AP awake (station count is 0). */
+    WiFi.setStationNum(0);
+    BOOL__G__BrowserSeen = true;
+    bool__apStayedOn = true;
+    for (uint32_t__i = 0u; uint32_t__i < 120u; uint32_t__i++)
+    {
+        uint32_t__t += 1000u;
+        UINT32_T__G__LastBrowserPollMs = uint32_t__t;
+        func__Simple_WifiPowerSaveTick(uint32_t__t);
+        if (!WiFi.isApActive())
+        {
+            bool__apStayedOn = false;
+        }
+    }
+    func__T_Check(bool__apStayedOn,
+                  "حتی اگر station count صفر باشد، polling فعال پنل AP را روشن نگه می‌دارد");
+
+    /* Once the user really leaves, the next OFF is a fresh 30 minutes away,
+       not the remainder of the old one-minute ON window. */
+    WiFi.setStationNum(0);
+    BOOL__G__BrowserSeen = false;
+    bool__apStayedOn = true;
+    for (uint32_t__i = 0u; uint32_t__i < 120u; uint32_t__i++)
+    {
+        uint32_t__t += 1000u;
+        func__Simple_WifiPowerSaveTick(uint32_t__t);
+        if (!WiFi.isApActive())
+        {
+            bool__apStayedOn = false;
+        }
+    }
+    func__T_Check(bool__apStayedOn,
+                  "پس از پایان واقعی نشست، AP بعد از یک دقیقه خاموش نمی‌شود");
+
+    /*
+     * The STM32, not the ESP, owns the battery power decision. A stale or
+     * not-yet-received telemetry flag can make the ESP believe mains is
+     * present while the STM32 is on battery. That disagreement must not stop
+     * the 30-second active-user keepalive, otherwise the STM32 sees one
+     * report (or none) and resumes its OFF/ON cycle under a working user.
+     */
+    BOOL__G__TlmSeen = true;
+    UINT8_T__G__TlmFlags = SIMPLE_TLM_FLAG_INPUT_PRESENT;
+    BOOL__G__BrowserSeen = true;
+    WiFi.setStationNum(1);
+    BOOL__G__WifiBatteryIdleTracking = false;
+    BOOL__G__WifiLastReportedConnected = false;
+    UINT32_T__G__WifiLastReportMs = 0u;
+    while (Serial.takeEspByte(&uint8_t__byte)) {}
+    uint32_t__reports = 0u;
+    uint8_t__frameLen = 0u;
+    for (uint32_t__i = 0u; uint32_t__i < 60u; uint32_t__i++)
+    {
+        uint32_t__t += 1000u;
+        UINT32_T__G__LastBrowserPollMs = uint32_t__t;
+        func__Simple_WifiPowerSaveTick(uint32_t__t);
+        while (Serial.takeEspByte(&uint8_t__byte))
+        {
+            uint8_t__frame[uint8_t__frameLen++] = uint8_t__byte;
+            if (uint8_t__frameLen == sizeof(uint8_t__frame))
+            {
+                if ((uint8_t__frame[3] == SIMPLE_MSG_WIFI_CLIENT_STATE) &&
+                    (uint8_t__frame[6] == 1u))
+                {
+                    uint32_t__reports++;
+                }
+                uint8_t__frameLen = 0u;
+            }
+        }
+    }
+    (void)printf("  active keepalive reports while ESP thinks mains: %lu in 60s\n",
+                 (unsigned long)uint32_t__reports);
+    func__T_Check(uint32_t__reports == uint32_t__expectedMismatchReports,
+                  "اختلاف نظر ESP و STM32 دربارهٔ برق ورودی، keepalive کاربر فعال را قطع نمی‌کند");
 }
 
 /* ==================== توان آنتن روی باتری: فقط وقتی کسی تماشا می‌کند (v1.112) ====================
@@ -729,7 +911,6 @@ static void func__T_TestWifiViewerPower(void)
     WiFi.setOutputPower(SIMPLE_WIFI_TX_MAX_DBM);
     BOOL__G__WifiApActive = true;
     BOOL__G__WifiHighPower = true;
-    BOOL__G__WifiBatCutoffLatched = false;
     BOOL__G__WifiBatteryIdleTracking = false;
     BOOL__G__WifiLastReportedConnected = false;
     BOOL__G__BrowserSeen = false;
@@ -773,6 +954,65 @@ static void func__T_TestWifiViewerPower(void)
     func__Simple_WifiPowerSaveTick(uint32_t__t + 3000u);
     func__T_Check(WiFi.outputPowerDbm() > 20.0f,
                   "اتصال دوبارهٔ گوشی روی باتری: باز هم ۱۰ دقیقه بیشینه");
+}
+
+/** @brief Exercise production radio policy across cutoffs, voltage maps and old recovery edges. */
+static void func__T_TestNoLocalWifiCutoff(void)
+{
+    const unsigned before = UINT32_T__G__Checks;
+    const unsigned failures = UINT32_T__G__Failures;
+    const uint32_t cutoffs[] = {0u, 10u, 20u, 40u, 98u, 100u};
+    const uint32_t maps[][2] = {{21000u,29000u},{21000u,25000u},{25000u,25000u}};
+    const uint32_t volts[] = {0u,20000u,21000u,22000u,22520u,22600u,22680u,22760u,25000u,29000u,UINT32_MAX};
+    BOOL__G__TlmSeen = true;
+    UINT8_T__G__TlmFlags = 0u;
+    BOOL__G__BrowserSeen = false;
+    WiFi.setStationNum(0);
+    for (const auto &map : maps)
+    {
+        func__Simple_StoreBoardParam(SIMPLE_PARAM_PCT_VMIN_MV, map[0]);
+        func__Simple_StoreBoardParam(SIMPLE_PARAM_PCT_VMAX_MV, map[1]);
+        for (uint32_t cutoff : cutoffs)
+        {
+            func__Simple_StoreBoardParam(SIMPLE_PARAM_WIFI_BAT_CUTOFF_PCT, cutoff);
+            BOOL__G__WifiBatteryIdleTracking = false;
+            for (uint32_t voltage : volts)
+            {
+                UINT32_T__G__TlmField[15] = voltage;
+                func__Simple_WifiPowerSaveTick(1000u);
+                func__T_Check(WiFi.isApActive() && WiFi.outputPowerDbm() < 0.1f,
+                    "voltage/cutoff does not shut down battery idle AP or change low TX");
+            }
+        }
+    }
+    // At zero volts and a 100-percent cutoff the ordinary cycle must still work.
+    UINT32_T__G__TlmField[15] = 0u;
+    func__Simple_WifiPowerSaveTick(1000u + SIMPLE_WIFI_IDLE_LOW_POWER_MS);
+    func__T_Check(!WiFi.isApActive() && !BOOL__G__DnsRunning && !WIFI_UDP_T__G__DnsUdp.listening,
+        "ordinary OFF phase stops AP and DNS even after percentage cutoff removal");
+    func__Simple_WifiPowerSaveTick(1000u + SIMPLE_WIFI_IDLE_LOW_POWER_MS + SIMPLE_WIFI_CYCLE_OFF_MS);
+    func__T_Check(WiFi.isApActive() && BOOL__G__DnsRunning && WIFI_UDP_T__G__DnsUdp.listening &&
+        WIFI_UDP_T__G__DnsUdp.boundPort == 53u && WiFi.outputPowerDbm() < 0.1f,
+        "ordinary ON phase restarts AP and port-53 DNS at low TX without percent recovery");
+    func__Simple_WifiPowerSaveTick(1000u + SIMPLE_WIFI_IDLE_LOW_POWER_MS + SIMPLE_WIFI_CYCLE_PERIOD_MS);
+    func__T_Check(!WiFi.isApActive(), "ordinary second OFF phase remains enabled");
+    WiFi.setStationNum(1);
+    func__Simple_WifiPowerSaveTick(2000u + SIMPLE_WIFI_IDLE_LOW_POWER_MS + SIMPLE_WIFI_CYCLE_PERIOD_MS);
+    func__T_Check(WiFi.isApActive() && BOOL__G__DnsRunning && WiFi.outputPowerDbm() > 20.0f && BOOL__G__WifiClientConnected,
+        "connected user wakes ordinary OFF phase at maximum TX regardless of battery percent");
+    WiFi.setStationNum(0);
+    BOOL__G__TlmSeen = false;
+    func__Simple_StopSoftAp();
+    func__Simple_WifiPowerSaveTick(3000u);
+    func__T_Check(WiFi.isApActive() && BOOL__G__DnsRunning && WiFi.outputPowerDbm() > 20.0f,
+        "no telemetry retains startup availability at maximum TX");
+    for (uint8_t id : {SIMPLE_PARAM_PCT_VMIN_MV, SIMPLE_PARAM_PCT_VMAX_MV, SIMPLE_PARAM_WIFI_BAT_CUTOFF_PCT})
+        BOOL__G__BoardParamKnown[id] = false;
+    BOOL__G__TlmSeen = true;
+    UINT8_T__G__TlmFlags = SIMPLE_TLM_FLAG_INPUT_PRESENT;
+    UINT32_T__G__TlmField[15] = 25000u;
+    func__Simple_WifiPowerSaveTick(4000u);
+    printf("WIFI CUTOFF REMOVAL: checks=%u failures=%u\n", UINT32_T__G__Checks-before, UINT32_T__G__Failures-failures);
 }
 
 /* ==================== همگام‌سازی ساعت از میکرو STM32 و ثبت نمودار با ثانیهٔ واقعی ==================== */
@@ -2061,8 +2301,13 @@ static void func__T_TestClearOrphansAndUpdateRow(void)
         {
             BOOL__G__TlmSeen = true;
             UINT8_T__G__TlmFlags = 0u;
-            UINT32_T__G__TlmField[15] = 22000u; /* زیر ۲۰٪ -> خاموشی کامل وای‌فای */
+            UINT32_T__G__TlmField[15] = 22000u;
             WiFi.setStationNum(0);
+            BOOL__G__BrowserSeen = false;
+            BOOL__G__WifiBatteryIdleTracking = true;
+            // Exercise the retained ordinary OFF phase, not the removed percent latch.
+            UINT32_T__G__WifiBatteryIdleStartMs = 9000000u -
+                func__Simple_BoardParam(SIMPLE_PARAM_WIFI_IDLE_LOW_POWER_MS);
             func__Simple_WifiPowerSaveTick(9000000u);
             func__T_Check(!WiFi.isApActive() && !WiFi.sleepDisabled && !BOOL__G__DnsRunning,
                           "در حالت WIFI_OFF رادیو خاموش و سوکت درگاه ۵۳ بسته می‌شود");
@@ -2801,6 +3046,16 @@ static void func__T_TestHeaderSession(void)
                   "دستگاه دیگر بدون شناسهٔ نشست نمی‌تواند جای مدیر فعال را بگیرد");
     SIMPLE_WEB_SERVER_T__G__Server.simSetHeader("X-Admin-Token", string__token.c_str());
     func__T_Check(func__Simple_IsAdmin(), "شناسهٔ معتبر در هدر بدون کوکی دسترسی مدیر دارد");
+    func__T_UseCookie(string__token);
+    SIMPLE_WEB_SERVER_T__G__Server.simSetHeader("X-Admin-Token", "0000000000000000000000000000000000000000000000000000000000000000");
+    func__T_Check(func__Simple_SessionValid(), "کوکی معتبر با هدر کهنهٔ تب دیگر هنوز مدیر را می‌شناسد");
+    func__T_UseCookie("0000000000000000000000000000000000000000000000000000000000000000");
+    SIMPLE_WEB_SERVER_T__G__Server.simSetHeader("X-Admin-Token", string__token.c_str());
+    func__T_Check(func__Simple_SessionValid(), "هدر معتبر با کوکی کهنه هنوز مدیر را می‌شناسد");
+    SIMPLE_WEB_SERVER_T__G__Server.simSetHeader("X-Admin-Token", "0000000000000000000000000000000000000000000000000000000000000000");
+    func__T_Check(!func__Simple_SessionValid(), "کوکی و هدر کهنه با هم هیچ دسترسی‌ای نمی‌سازند");
+    func__T_ClearCookie();
+    SIMPLE_WEB_SERVER_T__G__Server.simSetHeader("X-Admin-Token", string__token.c_str());
     const uint32_t uint32_t__now = (uint32_t)millis();
     UINT32_T__G__SessionStartMs = uint32_t__now - SIMPLE_SESSION_TIMEOUT_MS + 100u;
     func__T_Check(func__Simple_IsAdmin() && UINT32_T__G__SessionStartMs == (uint32_t)millis(),
@@ -2988,10 +3243,21 @@ static void func__T_TestAutomaticBrowserClock(void)
     SIMPLE_WEB_SERVER_T__G__Server.simCall("/clock", HTTP_POST);
     func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simStatus() == 403, "درخواست خالی ساعت هنوز مجوز مدیر را بررسی می‌کند");
     uint8_t uint8_t__byte;while (Serial.takeEspByte(&uint8_t__byte)) {}
+    func__Simple_TimeSet(uint32_t__sec-3600u,true);
+    INT64_T__G__ChargeTimeOffsetSec=0;
+    UINT32_T__G__TimeUserFixCount=0u;UINT32_T__G__TimeUserFixLastSec=0u;
+    UINT8_T__G__TimeUserFixDateCount=0u;UINT8_T__G__TimeUserFixDateNext=0u;
+    memset(UINT32_T__G__TimeUserFixDates,0,sizeof(UINT32_T__G__TimeUserFixDates));
+    BOOL__G__TimeUserFixDirty=false;
+    const uint32_t uint32_t__internalBefore=func__Simple_ChargeRawNowSec();
     BOOL__G__TimeFromDisk = true;
     SIMPLE_WEB_SERVER_T__G__Server.simCall("/clock", HTTP_POST, "sec=1793793600&tz=-18000");
     func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simStatus() == 200 && func__Simple_NowSec() == uint32_t__sec &&
                   INT32_T__G__LogTzSec == -18000 && !func__Simple_IsAdmin(), "ساعت مرورگر بدون ورود و بدون اعطای دسترسی مدیر پذیرفته می‌شود");
+    func__T_Check(func__Simple_ChargeRawNowSec()==uint32_t__internalBefore &&
+                  UINT32_T__G__TimeUserFixCount==1u && UINT32_T__G__TimeUserFixLastSec==uint32_t__sec &&
+                  UINT8_T__G__TimeUserFixDateCount==1u && UINT32_T__G__TimeUserFixDates[0]==uint32_t__sec,
+                  "ساعت کاربر مبنای تاریخچه می‌شود بدون اینکه ساعت داخلی مشاهدهٔ شارژ بپرد");
     uint8_t uint8_t__frame[16];unsigned uint__len = 0;
     while (Serial.takeEspByte(&uint8_t__byte) && uint__len < sizeof(uint8_t__frame)) uint8_t__frame[uint__len++] = uint8_t__byte;
     func__T_Check(uint__len == 12u && uint8_t__frame[3] == SIMPLE_MSG_TIME_SYNC &&
@@ -3004,6 +3270,10 @@ static void func__T_TestAutomaticBrowserClock(void)
                   "ساعت منطبق برد همگام‌سازی را تأیید می‌کند");
     func__Simple_TimeLoad();
     func__T_Check(func__Simple_NowSec() == uint32_t__sec && INT32_T__G__LogTzSec == -18000, "ساعت و منطقهٔ گوشی در فایل ساعت ذخیره و بازیابی می‌شوند");
+    func__T_Check(INT64_T__G__ChargeTimeOffsetSec==3600 && UINT32_T__G__TimeUserFixCount==1u &&
+                  UINT32_T__G__TimeUserFixLastSec==uint32_t__sec &&
+                  UINT8_T__G__TimeUserFixDateCount==1u && UINT32_T__G__TimeUserFixDates[0]==uint32_t__sec,
+                  "اختلاف ساعت و شمارنده و تاریخ اصلاح تاریخچه هم در فایل ساعت بازیابی می‌شوند");
     SIMPLE_WEB_SERVER_T__G__Server.simCall("/time", HTTP_POST, "ts=1793793600");
     func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simStatus() == 403, "عمومی‌شدن همگام‌سازی مسیر قدیمی مدیریت را باز نمی‌کند");
     (void)func__Simple_AuthLogin("admin", "admin");
@@ -3125,7 +3395,9 @@ int main(void)
     func__T_TestSender();
     func__T_TestEchoAndNak();
     func__T_TestWifiPowerSave();
+    func__T_TestActiveSessionEscapesPowerCycle();
     func__T_TestWifiViewerPower();
+    func__T_TestNoLocalWifiCutoff();
     func__T_TestStm32TimeAndChartScheduling();
     func__T_TestChartZeroOnStaleTelemetry();
     func__T_TestDiagStatePersistenceAndClear();

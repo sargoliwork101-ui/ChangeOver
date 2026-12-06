@@ -9,6 +9,9 @@
   "not_simultaneous_with": "ESP_Calibration",
   "http_routes": [
     "GET /",
+    "GET /about",
+    "GET /about.js",
+    "GET /calendar.js",
     "GET /charts",
     "GET /diag",
     "GET /evt",
@@ -16,6 +19,9 @@
     "GET /evt/dl",
     "GET /evt/fs",
     "GET /latch",
+    "GET /pack",
+    "GET /pack.js",
+    "GET /pack/settings",
     "GET /t",
     "GET /wifi",
     "POST /clear",
@@ -28,9 +34,12 @@
     "POST /latch/reset",
     "POST /login",
     "POST /logout",
+    "POST /pack/replace",
+    "POST /pack/settings",
     "POST /setwifi",
     "POST /time",
-    "POST /wifi"
+    "POST /wifi",
+    "POST /work/reset"
   ]
 }
 ```
@@ -58,7 +67,7 @@
 | ESP_USER → STM32 | `GET_PARAMS` (`0x02`) | Output: empty request for current parameters |
 | ESP_USER → STM32 | `TIME_SYNC` (`0x30`) | Output: Unix time `u32 LE` |
 | ESP_USER → STM32 | `DIAG_REQ` (`0x31`) | Output: empty request, or one-byte clear request when clearing diagnostics |
-| ESP_USER → STM32 | `WIFI_CLIENT_STATE` (`0x33`) | Output: connected `1` / disconnected `0` |
+| ESP_USER → STM32 | `WIFI_CLIENT_STATE` (`0x33`) | Connected `1` immediately on connection and every 30 s while active; `0` on disconnect |
 | Browser ↔ ESP_USER | HTTP routes below | Request arguments and response data below |
 
 UART frame: `AA 55`, version `2`, type, payload length `u16 LE`, payload, CRC-16/CCITT-FALSE `u16 LE`; maximum payload 512 bytes. `GET_PARAMS` reads parameter ids 0–170. `SET_PARAM` is used here only for reset-slot ids 200–204.
@@ -68,7 +77,8 @@ UART frame: `AA 55`, version `2`, type, payload length `u16 LE`, payload, CRC-16
 | `/` | GET | — | Embedded panel HTML |
 | `/t` | GET | — | JSON telemetry, link state and parameter values |
 | `/charts` | GET | `range`: `1d`, `7d`, `1m`, or `3m` (default `1d`) | JSON arrays `pct`, `vin`, `vpack`, `time`, with `range` and `count` |
-| `/diag` | GET | — | JSON diagnostic, power and charge history |
+| `/diag` | GET | — | Raw diagnostic/power/charge history plus `workPeriod`: `valid`, period seconds `charge`/`uptime`, committed `revision` |
+| `/work/reset` | POST | Admin; `confirm=START_WORK_PERIOD`, matching decimal `revision`; fresh diagnostic chunk zero and live telemetry | 200 only after verified ESP persistence; 400 confirmation, 403 auth, 409 stale data/revision, 503 storage |
 | `/time` | POST | Admin session; `ts`, optional `tz` | JSON result |
 | `/login` | POST | `user`, `pass` | JSON result with session `token`, plus HttpOnly session cookie |
 | `/logout` | POST | Session cookie or `X-Admin-Token` | JSON result; invalidates session and expires cookie |
@@ -89,7 +99,8 @@ UART frame: `AA 55`, version `2`, type, payload length `u16 LE`, payload, CRC-16
 | `/evt/file` | POST | Admin session; exact absolute root `name` | JSON `ok`; 400 invalid path, 403 unauthorized, 404 missing, 500 remove failed, 503 unmounted |
 
 Admin requests accept either the session cookie or the same 64-character token in
-`X-Admin-Token`. The panel retains that token only in this tab's `sessionStorage`;
+`X-Admin-Token`; a stale copy of one credential cannot mask the other valid one.
+The panel retains that token only in this tab's `sessionStorage`;
 it never stores the password. Authorized admin requests renew the 30-minute idle
 deadline. A valid owner can reauthenticate without rotating the active token;
 a second client without that token/cookie still receives 409. Public telemetry
@@ -149,9 +160,26 @@ aggregate counters may still be saved. `/t` reports `timeOk=0, bt=0, boardTime=0
 `/diag` reports `timeOk=0, panelTime=0` while keeping the raw board response.
 Unconfirmed disk time is never sent to STM32 or advanced by periodic saves. The
 firmware-stamp writer preserves the committed disk timestamp while unconfirmed.
-No historical sample is synthesized to fill the gap. Existing change masks can
+A charge start edge actually observed while the clock is unavailable retains its monotonic age and is dated only after clock verification; this does not infer an unseen start. Existing change masks can
 coalesce while waiting and describe observed state on recovery, not every event
 in the missing interval. Hourly/500-mV triggers and shared summaries are unchanged.
+
+Charge history is stored on a continuous internal clock that keeps running even
+when the public/panel clock loses trust. Authoritative browser sync computes a
+signed user-minus-internal offset (`co` sign, `cm` magnitude in `/time.json`)
+and applies it to every retained `ts`/`start` value when `/diag` serializes
+history; raw records are not rewritten and duration is unchanged.
+The same offset drives the existing today-plus-29-day retention, so expired rows
+are removed using the user's dates. A user correction therefore does not look
+like a telemetry gap and does not break a live charge session. `uc` counts
+corrections of at least two seconds, `ut` records the latest correction's
+user epoch, and `fn`/`fp` plus `f0...f15` keep the latest sixteen correction
+epochs in order. The clock settings section displays the count and dates. A
+browser request first catches the clock up from a recently observed board
+uptime when possible, so ESP-off time is not mistaken for clock error. If both
+boards were off, the missing interval still cannot be inferred without the user
+or another source. The user-clock basis is saved before a retention pass deletes
+expired charge rows.
 
 At 40,000 boot milliseconds without a trusted clock, retain one unresolved incident
 in `/clock_gap.json` (`note=8, reason=clock_unavailable`). The fixed small record is
@@ -292,3 +320,12 @@ A note=7 day-start row is durable once per new current day, excluded from the
 ordinary-row cap and preserved during day compaction. It never resets the
 heartbeat/change baseline, including across reboot. Unresolved-clock warnings
 use note=8 in both the synthetic response and the recovered dated row.
+
+## ESP-only work-period clocks
+The public work clocks subtract one CRC-protected, atomically committed pair of offsets in `/work_period.txt`. The technical board-information view uses the same validated period deltas; no visible work-time view falls back to lifetime board totals when a period is absent or invalid. The actual board clock remains a real timestamp, not a resettable work counter. Raw `totalChargeSec` and `uptimeSec` remain unchanged. A missing record starts once from fresh board diagnostics and telemetry, including first use and after factory erase; restored diagnostics cannot authorize a baseline. The record uses the existing settings quota, survives ordinary format and ESP reboot, and is protected from generic file deletion. Corruption, stale counters or rollback are unknown, never implicit zero. Confirmed admin reset can explicitly recover a corrupt record. Matching revisions prevent duplicate/late reset requests from rebasing twice. Initial automatic write failure retries every 30 seconds with the same captured pair; no writes occur inside UART frame decoding. No new UART command or STM32 modification is introduced.
+
+## Factory pack origin
+Factory erasure and empty-panel boot initialize pack usage and the two displayed battery charge counts from fresh extended board diagnostics, never restored RAM. `WP2` extends `/work_period.txt` with independent channel origins and an explicit readiness flag under the same CRC/atomic write and settings quota. A short diagnostic can seed clocks while pack usage remains unknown; the first later extended snapshot adds the origins once. Failed writes retain the captured origins for bounded retry, and uncommitted data is never reported as valid zero. Legacy `WP1` decodes and upgrades without moving clock offsets; existing PR1 replacement records, custom limits and explicit disabled limits remain valid. Before an actual replacement, pack work is the maximum channel delta from this factory origin; afterwards it uses the separately saved replacement origins. Manual clock restart and ordinary format preserve the factory origins. No replacement date is invented, no board command is sent and no calibration or raw board count is changed. A reboot before the first successful commit can lose the still-uncommitted starting sample; later normal reboots load the exact saved pair.
+
+## Recovering unavailable work statistics
+Boot and bounded 30-second read retries first accept a valid committed work record. If it is missing or unreadable, a fully decoded CRC-valid staging record may be atomically renamed into place; a valid committed record always wins over staging, even when staging has a higher revision. Neither an incomplete staged-only record nor corrupt committed bytes authorize an implicit new zero period. Recovery and retries require mounted storage; no new UART command is sent. A recovered record still requires fresh live counters before it can be displayed. `workPeriod.reason` distinguishes 0 valid, 1 waiting/stale data, 2 unavailable filesystem, 3 unreadable period, 4 mismatched counter epoch, 5 charge rollback, 6 uptime rollback, and 7 pending initial commit. The page explains the condition instead of leaving bare dashes. When recovery is impossible, the existing authenticated, explicitly confirmed work-period action starts a new period without erasing passwords, history, Wi-Fi or the separate PR1 replacement record; it does not reconstruct lost work. It preserves intact channel origins; origins already lost inside an irrecoverable corrupt record cannot be guaranteed. No board reboot or corruption is assumed to have occurred on the customer's device without its original diagnostics.

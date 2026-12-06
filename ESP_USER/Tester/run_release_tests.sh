@@ -24,10 +24,13 @@ export SIMPLE_TEST_BUILD="$WORK/host"
 python3 "$DIR/host_test_release_preflight.py"
 python3 "$DIR/../make_simple_preview.py"
 bash "$DIR/run_simple_tests.sh"
+node "$DIR/host_test_settings_browser.js"
 # The upstream flash profiles include concurrent logs/charts/history/pack settings.
 SIMPLE_TEST_BUILD="$WORK/flash" bash "$DIR/run_storage_littlefs.sh"
 g++ -std=gnu++17 -O1 -g -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable \
     -I "$DIR/../Simulator/stubinc" -I "$DIR/../Simulator" \
     -o "$WORK/sim_panel" "$DIR/../Simulator/main.cpp"
+SIMPLE_SIM_BINARY="$WORK/sim_panel" node "$DIR/host_test_connection_live.js"
 SIMPLE_SIM_BINARY="$WORK/sim_panel" node "$DIR/host_test_pack_browser.js"
+SIMPLE_SIM_BINARY="$WORK/sim_panel" node "$DIR/host_test_factory_browser.js"
 echo "ALL MANDATORY ESP RELEASE TESTS PASSED (host, DOM, real LittleFS, power cuts, live Chromium)"

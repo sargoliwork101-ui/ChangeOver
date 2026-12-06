@@ -333,10 +333,26 @@ static void func__Simple_SendGetParams(void)
 #ifndef SIMPLE_CHARGE_HISTORY_FILE
 #define SIMPLE_CHARGE_HISTORY_FILE      "/charge_hist.json"
 #endif
+static const uint32_t SIMPLE_CHARGE_CHECKPOINT_MS = 120000u;
+static const uint32_t SIMPLE_CHARGE_SAVE_RETRY_MS = 30000u;
+static uint32_t UINT32_T__G__ChargeHistSavedMs = 0u;
+static uint32_t UINT32_T__G__ChargeHistAttemptMs = 0u;
+static bool BOOL__G__ChargeHistRetry = false;
+/* ==================== Charge snapshot commit acknowledgement ==================== */
+/** @brief Acknowledge a committed snapshot or explicit clear; re-arm the two-minute interval. */
+static void func__Simple_ChargeHistorySaved(void)
+{
+    BOOL__G__ChargeHistDirty = false;
+    BOOL__G__ChargeHistFlushPending = false;
+    BOOL__G__ChargeHistRetry = false;
+    UINT32_T__G__ChargeHistSavedMs = (uint32_t)millis();
+}
 /* ==================== Charge snapshot write ==================== */
 /** @brief Commit bounded version-two session rows through the shared atomic writer. */
 static void func__Simple_ChargeHistorySave(void)
 {
+    UINT32_T__G__ChargeHistAttemptMs = (uint32_t)millis();
+    BOOL__G__ChargeHistRetry = true;
     if (!BOOL__G__FsOk) return;
     String string__data;
     if (!func__Simple_StorageTextAppend(string__data, String("{\"v\":2,\"hist\":["))) return;
@@ -351,7 +367,20 @@ static void func__Simple_ChargeHistorySave(void)
         if (!func__Simple_StorageTextAppend(string__data, String(char__row))) return;
     }
     if (!func__Simple_StorageTextAppend(string__data, String("]}"))) return;
-    if (func__Simple_StorageWrite(SIMPLE_CHARGE_HISTORY_FILE, string__data)) BOOL__G__ChargeHistDirty = false;
+    if (func__Simple_StorageWrite(SIMPLE_CHARGE_HISTORY_FILE, string__data)) func__Simple_ChargeHistorySaved();
+}
+/* ==================== Charge snapshot scheduling ==================== */
+/** @brief Service terminal results immediately in the main loop; checkpoint RAM every two minutes. */
+static void func__Simple_ChargeHistorySaveTick(uint32_t uint32_t__nowMs)
+{
+    if (!BOOL__G__ChargeHistDirty) return;
+    if (BOOL__G__ChargeHistRetry)
+    {
+        if ((uint32_t)(uint32_t__nowMs - UINT32_T__G__ChargeHistAttemptMs) < SIMPLE_CHARGE_SAVE_RETRY_MS) return;
+    }
+    else if (!BOOL__G__ChargeHistFlushPending &&
+        (uint32_t)(uint32_t__nowMs - UINT32_T__G__ChargeHistSavedMs) < SIMPLE_CHARGE_CHECKPOINT_MS) return;
+    func__Simple_ChargeHistorySave();
 }
 /* ==================== Strict snapshot numbers ==================== */
 /** @brief Read one unsigned decimal and required delimiter; reject overflow and junk. */
@@ -374,11 +403,14 @@ static bool func__Simple_ChargeNumber(const String &text, int &pos, uint32_t &va
     return true;
 }
 /* ==================== Charge snapshot read ==================== */
-/** @brief Load only complete version-two snapshots; interrupted observation stays unknown. */
+/** @brief Load complete version-two snapshots; open rows await a fresh state and confirmed clock. */
 static void func__Simple_ChargeHistoryLoad(void)
 {
     UINT8_T__G__ChargeHistoryCount = 0u;
     func__Simple_ChargeReset();
+    BOOL__G__ChargeHistFlushPending = false;
+    BOOL__G__ChargeHistRetry = false;
+    UINT32_T__G__ChargeHistSavedMs = (uint32_t)millis();
     if (!BOOL__G__FsOk || !LittleFS.exists(SIMPLE_CHARGE_HISTORY_FILE)) return;
     File file = LittleFS.open(SIMPLE_CHARGE_HISTORY_FILE, "r");
     if (!file || file.size() > SIMPLE_STORAGE_HISTORY_BYTES) return;
@@ -388,7 +420,7 @@ static void func__Simple_ChargeHistoryLoad(void)
     if (text.substring(0, prefix.length()) != prefix) return;
     int pos = (int)prefix.length();
     uint8_t count = 0u;
-    bool recovered = false;
+    bool bool__openChannel[2] = {false, false};
     while (text.charAt((unsigned)pos) == '[' && count < SIMPLE_DIAG_MAX_POWER_EVENTS)
     {
         pos++;
@@ -397,7 +429,11 @@ static void func__Simple_ChargeHistoryLoad(void)
             if (!func__Simple_ChargeNumber(text, pos, value[i], i < 4u ? ',' : ']')) return;
         if (value[0] < SIMPLE_TIME_VALID_MIN || value[1] < 1u || value[1] > 2u || value[4] > 3u ||
             (value[3] && (value[3] < SIMPLE_TIME_VALID_MIN || value[3] > value[0]))) return;
-        if (value[4] == 3u) { value[4] = 0u; value[2] = 0u; recovered = true; }
+        if (value[4] == 3u)
+        {
+            if (bool__openChannel[value[1] - 1u]) return;
+            bool__openChannel[value[1] - 1u] = true;
+        }
         if (!value[3] || value[4] == 0u) value[2] = 0u;
         SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[count++] = {value[0], (uint8_t)value[1], value[2], value[3], (uint8_t)value[4]};
         if (text.charAt((unsigned)pos) != ',') break;
@@ -406,7 +442,8 @@ static void func__Simple_ChargeHistoryLoad(void)
     }
     if (text.substring(pos) != "]}") return;
     UINT8_T__G__ChargeHistoryCount = count;
-    if (recovered) BOOL__G__ChargeHistDirty = true;
+    BOOL__G__ChargeRecover[0] = bool__openChannel[0];
+    BOOL__G__ChargeRecover[1] = bool__openChannel[1];
 }
 #ifndef SIMPLE_DIAG_FILE
 #define SIMPLE_DIAG_FILE            "/diag.json"
@@ -591,7 +628,7 @@ static bool func__Simple_ChargeHistoryClear(bool bool__persist = true)
     UINT32_T__G__PrevChargeCountCh1 = UINT32_T__G__ChargeCountCh1;
     UINT32_T__G__PrevChargeCountCh2 = UINT32_T__G__ChargeCountCh2;
     BOOL__G__ChargeCountBaselineReady = BOOL__G__DiagValid;
-    BOOL__G__ChargeHistDirty = false;
+    func__Simple_ChargeHistorySaved();
     return true;
 }
 static bool func__Simple_ChartsClear(bool bool__persist = true)

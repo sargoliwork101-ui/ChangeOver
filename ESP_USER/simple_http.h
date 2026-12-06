@@ -1,3 +1,4 @@
+#include "simple_work_period.h"
 #include "simple_pack_review.h"
 #include "about_content.h"
 #include "about_footer.h"
@@ -370,6 +371,28 @@ static void func__Simple_HttpCharts(void)
     func__Simple_SendChartArray("],\"time\":[", uint32_t__ptrTime, uint16_t__size, uint16_t__count, uint16_t__index);
     SIMPLE_WEB_SERVER_T__G__Server.sendContent("]}");
 }
+/** @brief Start both display clocks after authenticated confirmation and a matching saved revision. */
+static void func__Simple_HttpWorkReset(void)
+{
+    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    if (!func__Simple_IsAdmin())
+    { SIMPLE_WEB_SERVER_T__G__Server.send(403, "application/json", "{\"ok\":0,\"e\":\"admin\"}"); return; }
+    String confirm, revision;
+    if (!func__Simple_GetArg("confirm", confirm) || confirm != "START_WORK_PERIOD" ||
+        !func__Simple_GetArg("revision", revision))
+    { SIMPLE_WEB_SERVER_T__G__Server.send(400, "application/json", "{\"ok\":0,\"e\":\"confirm\"}"); return; }
+    if (revision != String((unsigned long)SIMPLE_WORK__G__Period.revision) || SIMPLE_WORK__G__Period.revision == UINT32_MAX)
+    { SIMPLE_WEB_SERVER_T__G__Server.send(409, "application/json", "{\"ok\":0,\"e\":\"revision\"}"); return; }
+    if (!func__Simple_WorkFresh())
+    { SIMPLE_WEB_SERVER_T__G__Server.send(409, "application/json", "{\"ok\":0,\"e\":\"data\"}"); return; }
+    SimpleWorkPeriod record = SIMPLE_WORK__G__Period;
+    record.charge = UINT32_T__G__TotalChargeSec;
+    record.uptime = UINT32_T__G__UptimeSec;
+    record.reset = UINT32_T__G__ResetCount;
+    record.revision++;
+    bool ok = func__Simple_WorkSave(record);
+    SIMPLE_WEB_SERVER_T__G__Server.send(ok ? 200 : 503, "application/json", ok ? "{\"ok\":1}" : "{\"ok\":0,\"e\":\"storage\"}");
+}
 static void func__Simple_HttpDiag(void)
 {
     uint32_t uint32_t__now = (uint32_t)millis();
@@ -383,6 +406,7 @@ static void func__Simple_HttpDiag(void)
     String s; s.reserve(384);
     s = "{\"valid\":"; s += BOOL__G__DiagValid ? "1" : "0";
     s += ",\"totalChargeSec\":"; s += String(UINT32_T__G__TotalChargeSec);
+    s += ",\"workPeriod\":"; s += func__Simple_WorkPublic();
     s += ",\"chargeCount\":"; s += String(UINT32_T__G__ChargeCount);
     s += ",\"chargeCountCh1\":"; s += String(UINT32_T__G__ChargeCountCh1);
     s += ",\"chargeCountCh2\":"; s += String(UINT32_T__G__ChargeCountCh2);
@@ -393,6 +417,28 @@ static void func__Simple_HttpDiag(void)
     s += ",\"boardTime\":"; s += String(UINT32_T__G__BoardTimeSec);
     s += ",\"panelTime\":"; s += String(func__Simple_TimeBootReady() ? func__Simple_NowSec() : 0u);
     s += ",\"timeOk\":"; s += String(func__Simple_TimeBootReady() ? 1u : 0u);
+    s += ",\"clockFix\":{\"count\":"; s += String(UINT32_T__G__TimeUserFixCount);
+    s += ",\"last\":"; s += String(UINT32_T__G__TimeUserFixLastSec);
+    s += ",\"dates\":[";
+    {
+        uint8_t uint8_t__start = (UINT8_T__G__TimeUserFixDateCount < SIMPLE_TIME_USER_FIX_DATES_MAX)
+            ? 0u : UINT8_T__G__TimeUserFixDateNext;
+        uint8_t uint8_t__j;
+        bool bool__first = true;
+        for (uint8_t__j = 0u; uint8_t__j < UINT8_T__G__TimeUserFixDateCount; uint8_t__j++)
+        {
+            uint8_t uint8_t__slot = uint8_t__start + uint8_t__j;
+            uint32_t uint32_t__date;
+            if (uint8_t__slot >= SIMPLE_TIME_USER_FIX_DATES_MAX)
+                uint8_t__slot -= SIMPLE_TIME_USER_FIX_DATES_MAX;
+            uint32_t__date = UINT32_T__G__TimeUserFixDates[uint8_t__slot];
+            if (uint32_t__date < SIMPLE_TIME_VALID_MIN) continue;
+            if (!bool__first) s += ",";
+            s += String(uint32_t__date);
+            bool__first = false;
+        }
+    }
+    s += "]}";
     s += ",\"errCount\":"; s += String(UINT8_T__G__DiagErrorCount);
     s += ",\"powerCount\":"; s += String(UINT8_T__G__PowerEventCount);
     s += ",\"errors\":[";
@@ -429,11 +475,13 @@ static void func__Simple_HttpDiag(void)
     {
         if (uint8_t__i != 0u) SIMPLE_WEB_SERVER_T__G__Server.sendContent(",");
         String ch; ch.reserve(48);
-        ch = "{\"ts\":"; ch += String(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].timestamp);
+        ch = "{\"ts\":"; ch += String(func__Simple_ChargeDisplaySec(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].timestamp));
         ch += ",\"ch\":"; ch += String(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].channel);
         ch += ",\"dur\":"; ch += String(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].durationSec);
-        ch += ",\"start\":"; ch += String(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].startSec);
+        ch += ",\"start\":"; ch += String(func__Simple_ChargeDisplaySec(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].startSec));
         uint8_t status = SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].status;
+        uint8_t uint8_t__channel = SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].channel;
+        if (status == 3u && BOOL__G__ChargeRecover[uint8_t__channel - 1u]) status = 0u;
         ch += ",\"status\":\"";
         ch += status == 1u ? "complete" : status == 2u ? "partial" : status == 3u ? "charging" : "unknown";
         ch += "\"}";
@@ -442,6 +490,17 @@ static void func__Simple_HttpDiag(void)
     SIMPLE_WEB_SERVER_T__G__Server.sendContent("]}");
 }
 /* ==================== - JSON + query ==================== */
+/** @brief Apply authoritative browser time and expire history in the new user dates. */
+static void func__Simple_HttpAdoptUserTime(uint32_t uint32_t__epochSec)
+{
+    uint8_t uint8_t__before = UINT8_T__G__ChargeHistoryCount;
+    func__Simple_TimeCatchUpFromBoard();
+    (void)func__Simple_TimeSetFromUser(uint32_t__epochSec);
+    /* Persist the new user basis before committing a destructive retention pass. */
+    func__Simple_TimeSave();
+    func__Simple_ChargePrune(uint32_t__epochSec);
+    if (UINT8_T__G__ChargeHistoryCount != uint8_t__before) func__Simple_ChargeHistorySave();
+}
 static void func__Simple_HttpTimeSync(void)
 {
     if (!func__Simple_IsAdmin())
@@ -471,7 +530,7 @@ static void func__Simple_HttpTimeSync(void)
             INT32_T__G__LogTzSec = int32_t__tz;
         }
     }
-    func__Simple_TimeSet((uint32_t)int32_t__ts, true);
+    func__Simple_HttpAdoptUserTime((uint32_t)int32_t__ts);
     func__Simple_TimeSave();
     func__Simple_SendTimeSync(func__Simple_NowSec());
     UINT32_T__G__BoardTimeSec = func__Simple_NowSec();
@@ -742,7 +801,7 @@ static void func__Simple_HttpClockSet(void)
     INT32_T__G__LogTzSec = int32_t__tz;
     if (bool__hasSec)
     {
-        func__Simple_TimeSet((uint32_t)int32_t__sec, true);
+        func__Simple_HttpAdoptUserTime((uint32_t)int32_t__sec);
         BOOL__G__BrowserTimePending = true;
         BOOL__G__TimeFromDisk = false;
         UINT32_T__G__TimePushMs = (uint32_t)millis();
@@ -783,6 +842,7 @@ static void func__Simple_HttpEventFormat(void)
         return;
     }
     SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    String workBackup = func__Simple_WorkBackup();
     String packBackup = func__Simple_PackEncode(SIMPLE_PACK__G__Review);
     if (BOOL__G__PackReviewInvalid) packBackup = "invalid";
     LittleFS.end();
@@ -827,13 +887,15 @@ static void func__Simple_HttpEventFormat(void)
         file__probe.close();
     }
     (void)LittleFS.remove("/fs-check");
+    bool workSaved = !workBackup.length() || func__Simple_StorageWrite(SIMPLE_WORK_PERIOD_FILE, workBackup);
+    if (!workSaved) BOOL__G__WorkActive = false;
     bool packSaved = func__Simple_StorageWrite(SIMPLE_PACK_REVIEW_FILE, packBackup);
     if (!packSaved) BOOL__G__PackReviewInvalid = true;
     func__Simple_AuthSave();
     func__Simple_WifiSave();
     UINT32_T__G__LastSavedTimeSec = 0u;
     func__Simple_TimeSave();
-    if (!packSaved || !bool__writable || !func__Simple_FormatSettingsValid(SIMPLE_USERS_FILE) ||
+    if (!workSaved || !packSaved || !bool__writable || !func__Simple_FormatSettingsValid(SIMPLE_USERS_FILE) ||
         !func__Simple_FormatSettingsValid(SIMPLE_WIFI_FILE))
     {
         UINT8_T__G__LogWriteFault = 1u;
@@ -844,6 +906,24 @@ static void func__Simple_HttpEventFormat(void)
     /* [EN] Long flash operations must not consume the owner's idle deadline. */
     UINT32_T__G__SessionStartMs = (uint32_t)millis();
     SIMPLE_WEB_SERVER_T__G__Server.send(200, "text/plain", "ok");
+}
+/* ==================== Factory erase verification ==================== */
+/** @brief Check the mounted root, including unknown files and directories; metadata allocation is not user data. */
+static bool func__Simple_FactoryStorageEmpty(void)
+{
+    if (!BOOL__G__FsOk) return false;
+#if defined(ESP32)
+    File file__root = LittleFS.open("/", "r");
+    if (!file__root || !file__root.isDirectory()) return false;
+    File file__entry = file__root.openNextFile();
+    bool bool__empty = !file__entry;
+    file__entry.close();
+    file__root.close();
+    return bool__empty;
+#else
+    Dir dir__root = LittleFS.openDir("/");
+    return !dir__root.next();
+#endif
 }
 /* ==================== Panel-only factory reset ==================== */
 /** @brief Erase ESP data only after administrator authentication and explicit destructive confirmation. */
@@ -879,7 +959,7 @@ static void func__Simple_HttpFactoryReset(void)
     BOOL__G__FactoryResetPending = true;
     UINT32_T__G__FactoryResetMs = (uint32_t)millis();
     bool bool__verified = false;
-    if (BOOL__G__FsOk)
+    if (func__Simple_FactoryStorageEmpty())
     {
         File file__probe = LittleFS.open("/fs-check", "w");
         bool__verified = file__probe && (file__probe.print("fs-ok") == 5u);
@@ -891,6 +971,14 @@ static void func__Simple_HttpFactoryReset(void)
             file__read.close();
         }
         bool__verified = LittleFS.remove("/fs-check") && bool__verified;
+        LittleFS.end();
+#if defined(ESP8266)
+        BOOL__G__FsOk = LittleFS.begin();
+#else
+        BOOL__G__FsOk = LittleFS.begin(false);
+#endif
+        BOOL__G__FsMountFailed = !BOOL__G__FsOk;
+        bool__verified = func__Simple_FactoryStorageEmpty() && bool__verified;
     }
     func__Simple_AuthLogout();
     func__Simple_LoginClear();
@@ -898,7 +986,7 @@ static void func__Simple_HttpFactoryReset(void)
     BOOL__G__WifiRebootPending = false;
     SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
     SIMPLE_WEB_SERVER_T__G__Server.send(bool__verified ? 200 : 500, "application/json",
-        bool__verified ? "{\"ok\":1,\"erased\":1,\"restart\":1}" : "{\"ok\":0,\"e\":\"verify\",\"erased\":1,\"restart\":1}");
+        bool__verified ? "{\"ok\":1,\"erased\":1,\"restart\":1}" : "{\"ok\":0,\"e\":\"verify\",\"erased\":0,\"restart\":1}");
 }
 /* ==================== Erased-panel reboot barrier ==================== */
 /** @brief Stop UART processing and all persistence until the wiped ESP restarts; never command STM32. */
@@ -1176,7 +1264,8 @@ static void func__Simple_HttpFileDelete(void)
             return;
         }
     }
-    if (string__name == SIMPLE_PACK_REVIEW_FILE || string__name == String(SIMPLE_PACK_REVIEW_FILE) + ".tmp")
+    if (string__name == SIMPLE_PACK_REVIEW_FILE || string__name == String(SIMPLE_PACK_REVIEW_FILE) + ".tmp" ||
+        string__name == SIMPLE_WORK_PERIOD_FILE || string__name == String(SIMPLE_WORK_PERIOD_FILE) + ".tmp")
     {
         SIMPLE_WEB_SERVER_T__G__Server.send(409, "application/json", "{\"ok\":0,\"e\":\"protected\"}");
         return;

@@ -1,0 +1,53 @@
+/* Exercise the production log with CRC telemetry and actual durable day records. */
+#define main func__T_UnusedSimulatorMain
+#include "../Simulator/main.cpp"
+#undef main
+#include <cassert>
+#include <cstdio>
+static unsigned checks=0;
+static void check(bool ok,const char *why){if(!ok){fprintf(stderr,"STABILITY FAIL: %s\n",why);abort();}++checks;printf("PASS: %s\n",why);}
+static void at(uint32_t now){(void)millis();struct timeval tv;gettimeofday(&tv,NULL);UNSIGNED_LONG__G__MillisStart=(unsigned long)(tv.tv_sec*1000L+tv.tv_usec/1000L)-now;}
+static void frame(uint32_t now,uint8_t a,uint8_t b,uint32_t fault=0,bool mains=true){
+ at(now);uint8_t payload[SIMPLE_LINK_TLM_SIZE]={};payload[2]=mains?2u:0u;
+ uint32_t fields[SIMPLE_LINK_TLM_FIELD_COUNT]={};fields[6]=a;fields[13]=b;fields[14]=24000;fields[15]=26000;fields[17]=13000;fields[18]=13000;fields[19]=fault;
+ for(unsigned k=0;k<SIMPLE_LINK_TLM_FIELD_COUNT;++k)for(unsigned j=0;j<4;++j)payload[SIMPLE_LINK_TLM_FIELD_OFFSET+k*4+j]=(uint8_t)(fields[k]>>(8*j));
+ uint8_t hdr[]={SIMPLE_LINK_SOF_BYTE0,SIMPLE_LINK_SOF_BYTE1,SIMPLE_LINK_PROTOCOL_VERSION,SIMPLE_MSG_TLM_LIVE,(uint8_t)sizeof(payload),(uint8_t)(sizeof(payload)>>8)};
+ uint16_t crc=SIMPLE_LINK_CRC16_INIT;for(unsigned k=2;k<sizeof(hdr);++k)crc=func__Simple_Crc16(crc,hdr[k]);for(uint8_t v:payload)crc=func__Simple_Crc16(crc,v);
+ for(uint8_t v:hdr)func__Simple_ParseByte(v);
+ for(uint8_t v:payload)func__Simple_ParseByte(v);
+ func__Simple_ParseByte((uint8_t)crc);func__Simple_ParseByte((uint8_t)(crc>>8));
+ func__SimpleLog_Tick();
+}
+static std::vector<SimpleLogCodec::State> rows(){char path[SIMPLE_LOG_PATH_MAX];func__SimpleLog_PathOf(path,func__SimpleLog_TodayCode());File f=LittleFS.open(path,"r");SimpleLogCodec::State s;std::vector<SimpleLogCodec::State> out;assert(f&&SimpleLogCodec::begin(f,s)==1);while(SimpleLogCodec::next(f,s))out.push_back(s);assert(!s.ioError);return out;}
+int main(){
+ setenv("SIMPLE_SIM_FS","/tmp/changeover-log-stability",1);setenv("SIMPLE_SIM_PORT","0",1);BOOL__G__FsOk=LittleFS.begin();assert(LittleFS.format());setup();func__Simple_TimeSet(1793836800u,true);
+ frame(1000,1,1);const size_t base=rows().size();check(base>=1,"initial baseline is stored");
+ for(uint32_t t=2000;t<32000;t+=1000)frame(t,(t/1000)%2?1:2,1);
+ check(rows().size()==base,"repeated short bulk/absorb slips do not append any day records");
+ for(uint32_t t=32000;t<=45000;t+=1000)frame(t,1,1);
+ check(rows().size()==base,"return to the recorded state stays silent even after ten seconds");
+ frame(46000,2,1);for(uint32_t t=47000;t<=55000;t+=1000)frame(t,2,1);frame(55990,2,1);
+ check(rows().size()==base,"no charge change is stored before ten seconds");
+ frame(56010,2,1);auto r=rows();check(r.size()==base+1&&r.back().value[6]==2&&(r.back().value[2]&SIMPLE_LOG_CHG_CHG1),"stable change stores exactly one new state");
+ for(uint32_t t=57000;t<=90000;t+=1000)frame(t,2,1);
+ check(rows().size()==base+1,"unchanged stable state is not stored again every ten seconds");
+ // A fault must not accidentally record an unconfirmed charging state.
+ frame(91000,3,1);frame(92000,3,1);frame(93000,3,1,1);
+ r=rows();check(r.back().value[8]==1&&r.back().value[6]==2,"fault is recorded promptly without leaking the transient charge state");
+ frame(94000,2,1,1);for(uint32_t t=95000;t<=106000;t+=1000)frame(t,2,1,1);
+ check(rows().size()==base+2,"cancelled candidate does not reappear through another event or pending flush");
+ // Each channel owns its own uninterrupted window.
+ for(uint32_t t=107000;t<=119000;t+=1000)frame(t,t%2000?1:2,2,1);
+ r=rows();check(r.size()==base+3&&r.back().value[6]==2&&r.back().value[7]==2,"channel two settles independently while channel one chatters");
+ // A long silence is not evidence of a stable stage.
+ frame(120000,3,2,1);frame(140000,3,2,1);check(rows().size()==base+3,"telemetry gap does not qualify a stale candidate");
+ for(uint32_t t=141000;t<=150010;t+=1000)frame(t,3,2,1);
+ r=rows();check(r.size()==base+4&&r.back().value[6]==3,"ten seconds of fresh evidence after a gap records once");
+ // Restoring history must preserve deduplication, not seed the old candidate.
+ func__SimpleLog_RestoreFromLastRow();for(uint32_t t=151000;t<=165000;t+=1000)frame(t,3,2,1);
+ check(rows().size()==base+4,"restored stable state is not recorded again");
+ // Mains is deliberately outside the charge-stage stability filter.
+ frame(166000,3,2,1,false);r=rows();check(r.size()==base+5&&r.back().value[4]==0,"mains loss keeps its immediate event path");
+ check(UINT32_T__G__TlmField[6]==3&&UINT32_T__G__TlmField[13]==2,"live telemetry remains untouched");
+ printf("ALL %u LOG STABILITY CHECKS PASSED\n",checks);
+}

@@ -47,6 +47,7 @@ void setup(void)
     func__Simple_ChartsLoad();
     func__Simple_DiagLoad();
     func__Simple_PackLoad();
+    func__Simple_WorkLoad();
     func__SimpleLog_Begin();
     UINT32_T__G__ChargeCountCh1 = UINT32_T__G__PrevChargeCountCh1;
     UINT32_T__G__ChargeCountCh2 = UINT32_T__G__PrevChargeCountCh2;
@@ -67,6 +68,7 @@ void setup(void)
     SIMPLE_WEB_SERVER_T__G__Server.on("/t", HTTP_GET, func__Simple_HttpTelemetry);
     SIMPLE_WEB_SERVER_T__G__Server.on("/charts", HTTP_GET, func__Simple_HttpCharts);
     SIMPLE_WEB_SERVER_T__G__Server.on("/diag", HTTP_GET, func__Simple_HttpDiag);
+    SIMPLE_WEB_SERVER_T__G__Server.on("/work/reset", HTTP_POST, func__Simple_HttpWorkReset);
     SIMPLE_WEB_SERVER_T__G__Server.on("/time", HTTP_POST, func__Simple_HttpTimeSync);
     SIMPLE_WEB_SERVER_T__G__Server.on("/login", HTTP_POST, func__Simple_HttpLogin);
     SIMPLE_WEB_SERVER_T__G__Server.on("/logout", HTTP_POST, func__Simple_HttpLogout);
@@ -99,8 +101,10 @@ void loop(void)
     func__Simple_DnsTick();
     SIMPLE_WEB_SERVER_T__G__Server.handleClient();
     if (func__Simple_FactoryResetTick()) return;
+    func__Simple_WorkTick();
     func__Simple_WifiPowerSaveTick((uint32_t)millis());
     func__Simple_ChargeTick();
+    func__Simple_ChargeHistorySaveTick((uint32_t)millis());
     func__Simple_ChartTick();
     func__Simple_SlotTick();
     func__Simple_HandshakeTick((uint32_t)millis());
@@ -161,7 +165,6 @@ void loop(void)
     if ((uint32_t__now - uint32_t__lastSaveMs) > 30000u)
     {
         func__Simple_TimeSave();
-        if (BOOL__G__ChargeHistDirty) func__Simple_ChargeHistorySave();
         if (BOOL__G__DiagDirty) func__Simple_DiagSave();
         if (BOOL__G__BoardParamsDirty) func__Simple_ParamsSave();
         uint32_t__lastSaveMs = uint32_t__now;

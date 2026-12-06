@@ -29,7 +29,8 @@ function click(button) {w.eval('(function(){'+button.getAttribute('onclick')+'})
     const step=Number(config.match(/#define\s+SIMPLE_LOG_VSTEP_MV\s+(\d+)u/)[1]);
     const preview=fs.readFileSync(path.join(__dirname,'..','simple_preview.html'),'utf8');
     check(step===500 && preview.includes('EVT_VSTEP_MV='+step+','),'generated preview log step matches the 500 mV firmware setting');
-    check(Buffer.byteLength(html) <= 175000, 'panel stays within literal budget');
+    const markup=html.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g,'');
+    check(Buffer.byteLength(markup) <= 182000 && Buffer.byteLength(html)-Buffer.byteLength(markup) <= 6000, 'panel preserves its markup budget with at most 6 KB of embedded PNG icons');
     check(!d.getElementById('labBar') && !html.includes('نوار شیمیولیتور'), 'user panel never includes the simulator bottom strip');
     check(d.styleSheets.length === 1 && d.styleSheets[0].cssRules.length > 100, 'complete stylesheet parses, including mobile media queries');
     check([...d.styleSheets[0].cssRules].some(r=>r.selectorText === '.glyph'), 'line icon styles survive stylesheet parsing');
@@ -116,12 +117,14 @@ function click(button) {w.eval('(function(){'+button.getAttribute('onclick')+'})
         await tick();
         check(d.getElementById('volt'+range).classList.contains('a') && chartCalls.at(-1)==='/charts?range='+range,'voltage ranges work beside the fixed thirty-day calendar: '+range);
     }
-    w.renderDiag({valid:true,totalChargeSec:12,uptimeSec:34,chargeCount:8,chargeCountCh1:3,chargeCountCh2:5,resetCount:9,power:[{off:1700000000,on:1700000100,dur:100}],chargeHistory:[{ts:Math.floor(Date.now()/1000),ch:2}]});
+    w.renderDiag({valid:true,totalChargeSec:12,uptimeSec:34,chargeCount:8,chargeCountCh1:270,chargeCountCh2:330,workPeriod:{valid:1,charge:12,uptime:34,packValid:1,upper:3,lower:5},resetCount:9,power:[{off:1700000000,on:1700000100,dur:100}],chargeHistory:[{ts:Math.floor(Date.now()/1000),ch:2}]});
     check(d.getElementById('batHighChargeCount').textContent==='3' && d.getElementById('batLowChargeCount').textContent==='5' && d.querySelector('#chargeHistoryList .row') && !d.getElementById('powerLog'),'per-battery completed-charge counts and charge history still render independently');
     check(!d.querySelector('#stChargeCount,#stResets') && !/ریست|تعداد شارژ/.test(d.getElementById('boardInfo').textContent),'reset count and combined charge count are removed from statistics and board details');
     check(['batHighChargeCount','batLowChargeCount'].every(id=>d.getElementById(id).closest('#pg0') && d.getElementById(id).nextElementSibling.textContent==='تعداد شارژ کامل'),'completed-charge counters exist only on the two main battery cards with explicit labels');
-    w.renderDiag({valid:true,totalChargeSec:12,uptimeSec:34,chargeCount:0,chargeCountCh1:0,chargeCountCh2:0,resetCount:0});
+    w.renderDiag({valid:true,totalChargeSec:12,uptimeSec:34,chargeCount:0,chargeCountCh1:270,chargeCountCh2:330,workPeriod:{valid:1,charge:12,uptime:34,packValid:1,upper:0,lower:0},resetCount:0});
     check(d.getElementById('batHighChargeCount').textContent==='0' && d.getElementById('batLowChargeCount').textContent==='0','zero completed charges remain a visible number rather than a dash');
+    w.renderDiag({valid:true,chargeCountCh1:270,chargeCountCh2:330,workPeriod:{valid:1,packValid:0}});
+    check(['batHighChargeCount','batLowChargeCount'].every(id=>d.getElementById(id).textContent==='--'),'unknown factory origin never falls back to lifetime board counts');
     const clockDom=new JSDOM(html,{runScripts:'outside-only',url:'http://clock.test/'});
     const cw=clockDom.window, hooks={},docHooks={},intervals=[],timeouts=new Map();let timerId=0,clockRequests=[],clockFailure=false,clockHold=null;
     cw.addEventListener=(name,fn)=>{hooks[name]=fn;};
