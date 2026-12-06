@@ -93,11 +93,9 @@ struct SimBoardState
     uint32_t vPackMv = 25500u;
     uint32_t vLowMv = 12500u;
     uint32_t vHighMv = 13000u;
-    /* هر دو کانال از حالت عادی بالا می‌آیند تا گذر واقعی به شارژ برای پنل
-       قابل مشاهده باشد؛ شروعِ پیش از بوت پنل حدس زده نمی‌شود. */
-    uint32_t state1 = 0u;
+    uint32_t state1 = 1u;
     uint32_t state2 = 0u;
-    bool chargeActive[2] = {false, false};
+    bool chargeActive[2] = {true, false};
     uint32_t faultMask = 0u;
     uint32_t deadMask = 0u;
     uint32_t imbEvents = 2u;

@@ -435,7 +435,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
   var sim = {
     linkUp: true,
     vin: BOOT.vin, vpack: BOOT.vpack, vlow: BOOT.vlow, vhigh: BOOT.vhigh,
-    state1: 0, state2: 0,
+    state1: 1, state2: 0,
     fault: 0, deadMask: 0, ce: 0, vm: 0
   };
   /* پارامترهای خود برد شبیه‌سازی‌شده - همان‌هایی که چراغ سبز و درصد باتری
@@ -1183,32 +1183,15 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
     linkRow.appendChild(el('span', {}, 'لینک وصل است'));
     linkBox.appendChild(linkRow);
 
-    var scenarioTimers = [];
-    function clearScenarioTimers() {
-      for (var i = 0; i < scenarioTimers.length; i++) { clearTimeout(scenarioTimers[i]); }
-      scenarioTimers = [];
-    }
-    function scenarioLater(delay, update) {
-      scenarioTimers.push(setTimeout(function () {
-        update(); applySim(); simRefresh();
-      }, delay));
-    }
     var scenarioRow = el('div', { 'class': 'simrow' });
     [['برق شهر ۲۴ ولت', function () { sim.vin = 24000; }],
      ['قطع برق شهر', function () { sim.vin = 0; }],
-     ['شارژ کامل', function () {
-        sim.vpack = 28500; sim.vlow = 14200; sim.vhigh = 14300;
-        sim.state1 = 0; sim.state2 = 0;
-        /* پنل ابتدا ورود به شارژ را می‌بیند و سپس پایان را؛ بنابراین شروع و
-           مدت از مشاهدهٔ واقعی ساخته می‌شوند، نه از حدس زمان پیش از بوت. */
-        scenarioLater(200, function () { sim.state1 = 1; sim.state2 = 1; });
-        scenarioLater(2400, function () { sim.state1 = 3; sim.state2 = 3; });
-     }],
+     ['شارژ کامل', function () { sim.vpack = 28500; sim.vlow = 14200; sim.vhigh = 14300; sim.state1 = 3; sim.state2 = 3; }],
      ['خطای فنی', function () { sim.fault |= (1 << 7); }],
      ['باتری قطع', function () { sim.fault |= (1 << 6); }],
      ['ریست سیمولاتور', function () {
         sim.vin = BOOT.vin; sim.vpack = BOOT.vpack; sim.vlow = BOOT.vlow; sim.vhigh = BOOT.vhigh;
-        sim.state1 = 0; sim.state2 = 0; sim.fault = 0; sim.deadMask = 0; sim.linkUp = true;
+        sim.state1 = 1; sim.state2 = 0; sim.fault = 0; sim.deadMask = 0; sim.linkUp = true;
         board.vmin = PANEL.BAT_VMIN; board.vmax = PANEL.BAT_VMAX;
         board.cvmin = PANEL.CHG_VMIN; board.cvmax = PANEL.CHG_VMAX;
         board.imin = PANEL.INPUT_CONN_THR; board.imax = PANEL.INPUT_WINDOW_MAX;
@@ -1217,9 +1200,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
      }]
     ].forEach(function (scenario) {
       var button = el('button', { 'class': 'btn sec' }, scenario[0]);
-      button.addEventListener('click', function () {
-        clearScenarioTimers(); scenario[1](); applySim(); simRefresh();
-      });
+      button.addEventListener('click', function () { scenario[1](); applySim(); simRefresh(); });
       scenarioRow.appendChild(button);
     });
     linkBox.appendChild(scenarioRow);
