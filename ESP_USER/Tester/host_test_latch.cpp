@@ -439,8 +439,10 @@ static void func__T_TestResetOrderAndHandshake(void)
                       (string__panel.find("رمز فعلی درست نیست") != std::string::npos),
                       "پیام خطای برد (فیلد e) به فارسی ترجمه می‌شود، نه «انجام نشد»");
         func__T_Check((string__panel.find("همهٔ لاگ‌ها پاک شد") != std::string::npos) &&
+                      (string__panel.find("<option value=\"log\">لاگ</option>") != std::string::npos) &&
+                      (string__panel.find("title=\"حذف لاگ\"") == std::string::npos) &&
                       (string__panel.find("پاک‌کردن امروز") == std::string::npos),
-                      "برچسب پاک‌کردن لاگ با کار واقعی برد (حذف همهٔ روزها) یکی است");
+                      "حذف لاگ داخل فهرست پاک‌سازی است و دکمهٔ جدا ندارد");
         func__T_Check((string__panel.find("function admDl(") != std::string::npos) &&
                       (string__panel.find("return evtDlDay((sel&&sel.value)||evtToday())") != std::string::npos),
                       "لینک دانلود همان روزِ انتخابی کارت لاگ را می‌گیرد");
