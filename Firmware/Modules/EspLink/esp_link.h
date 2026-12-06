@@ -136,8 +136,9 @@
  *      payload: 1 = client connected, 0 = no client connected) and default
  *      timing/battery-cutoff windows on battery:
  *        - Battery cutoff (< 20 % by default): when running on battery and
- *          battery percentage drops below the threshold, ESP is powered down
- *          completely (CH_PD low) and does not turn on at all.
+ *          battery percentage drops below the threshold, a NEW user is
+ *          refused and ESP is powered down. A session already active may
+ *          finish first; after it ends the same cutoff applies.
  *        - First 30 minutes (1800000 ms) on battery with no user connected:
  *          ESP stays ON (CH_PD high) at low antenna TX power.
  *        - After 30 minutes: STM32 cycles CH_PD 2 minutes OFF (120000 ms) and
@@ -161,7 +162,7 @@
 #define ESPLINK_WIFI_BAT_CUTOFF_PCT              20u
 #define ESPLINK_WIFI_BAT_CUTOFF_MIN_PCT           0u
 #define ESPLINK_WIFI_BAT_CUTOFF_MAX_PCT         100u
-#define ESPLINK_WIFI_CLIENT_HOLD_MS           15000u
+#define ESPLINK_WIFI_CLIENT_HOLD_MS           180000u
 /*
  * ==================== Handshake / (v1.111) ====================
  * [EN] User order 2026-10-25: "the board and the ESP must shake hands so I can

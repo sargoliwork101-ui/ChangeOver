@@ -1310,8 +1310,8 @@ static void func__Esp_ApplyTxPower(bool bool__high, bool bool__force)
  * @brief  [EN] Hybrid Wi-Fi TX power and battery duty-cycling tick:
  *              - Mains input present: AP stays ON at maximum TX power (20.5 dBm).
  *              - On battery with battery percentage below the configured
- *                cutoff (default 20 %): AP is turned completely OFF and does
- *                not turn on at all.
+ *                cutoff (default 20 %): a NEW user is refused and the AP is
+ *                turned OFF. A session already active may finish first.
  *              - On battery at/above cutoff with user connected: AP stays ON
  *                at maximum TX power.
  *              - On battery at/above cutoff with no user connected:
@@ -1327,6 +1327,7 @@ static void func__Esp_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
         ((UINT8_T__G__TlmFlags & ESP_TLM_FLAG_INPUT_PRESENT) != 0u);
     bool bool__stationConnected = (WiFi.softAPgetStationNum() > 0);
     bool bool__clientConnected = func__Esp_IsWifiClientConnected(uint32_t__nowMs);
+    bool bool__wasClientActive = BOOL__G__WifiClientConnected;
     uint32_t uint32_t__idleLowPowerMs = func__Esp_GetWifiParam(
         ESP_PARAM_WIFI_IDLE_LOW_POWER_MS, ESP_WIFI_IDLE_LOW_POWER_MS);
     uint32_t uint32_t__cycleOnMs = func__Esp_GetWifiParam(
@@ -1356,8 +1357,15 @@ static void func__Esp_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
             BOOL__G__WifiBatCutoffLatched = false;
         }
     }
-    if ((!bool__inputPresent) && BOOL__G__WifiBatCutoffLatched)
+    BOOL__G__WifiClientConnected = bool__clientConnected;
+    if ((!bool__inputPresent) && BOOL__G__WifiBatCutoffLatched &&
+        ((!bool__wasClientActive) || (!bool__clientConnected)))
     {
+        /*
+         * [EN] Low battery blocks NEW sessions. An already-active user may
+         *      finish; the end of that session stops the AP, and the next
+         *      connection attempt is rejected until recovery/input return.
+         */
         BOOL__G__WifiClientConnected = false;
         if (BOOL__G__WifiLastReportedConnected && (UINT8_T__G__LutTxStage == 0u))
         {
@@ -1371,13 +1379,15 @@ static void func__Esp_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
         }
         return;
     }
-    BOOL__G__WifiClientConnected = bool__clientConnected;
+    /*
+     * [EN] Keep the 30-second active-user report independent of our local
+     *      input estimate: the STM32 makes the battery decision and its view
+     *      may differ while telemetry is stale or still starting.
+     */
     if ((UINT8_T__G__LutTxStage == 0u) &&
-        (((!bool__inputPresent) &&
-          ((bool__clientConnected != BOOL__G__WifiLastReportedConnected) ||
-           (bool__clientConnected &&
-            ((uint32_t__nowMs - UINT32_T__G__WifiLastReportMs) >= ESP_WIFI_CLIENT_REPORT_MS)))) ||
-         ((!bool__clientConnected) && BOOL__G__WifiLastReportedConnected)))
+        ((bool__clientConnected != BOOL__G__WifiLastReportedConnected) ||
+         (bool__clientConnected &&
+          ((uint32_t__nowMs - UINT32_T__G__WifiLastReportMs) >= ESP_WIFI_CLIENT_REPORT_MS))))
     {
         func__Esp_SendWifiClientState(bool__clientConnected);
         BOOL__G__WifiLastReportedConnected = bool__clientConnected;

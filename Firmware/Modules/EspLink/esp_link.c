@@ -2547,15 +2547,36 @@ uint32_t func__EspLink_GetBatteryIdleElapsedMs(void)
  */
 void func__EspLink_NotifyWifiClientState(bool bool__connected)
 {
+    bool bool__alreadyActive;
     if (bool__connected != false)
     {
-        if ((BOOL__G__LastInputPresent == false) &&
-            ((BOOL__G__WifiBatCutoffLatched != false) ||
-             ((uint32_t)UINT8_T__G__BatteryPercent < UINT32_T__G__WifiBatCutoffPct)))
+        bool__alreadyActive = (BOOL__G__WifiClientConnected != false) ||
+                              (UINT32_T__G__ClientActiveHoldMs > 0u);
+        if ((bool__alreadyActive == false) &&
+            (BOOL__G__LastInputPresent == false) &&
+            (UINT32_T__G__WifiBatCutoffPct != 0u))
         {
-            BOOL__G__WifiClientConnected = false;
-            UINT32_T__G__ClientActiveHoldMs = 0u;
-            return;
+            uint32_t uint32_t__recoverPct =
+                UINT32_T__G__WifiBatCutoffPct + 2u;
+            bool bool__lowBattery =
+                ((uint32_t)UINT8_T__G__BatteryPercent <
+                 UINT32_T__G__WifiBatCutoffPct);
+            if (uint32_t__recoverPct > 100u)
+            {
+                uint32_t__recoverPct = 100u;
+            }
+            if ((BOOL__G__WifiBatCutoffLatched != false) &&
+                ((uint32_t)UINT8_T__G__BatteryPercent < uint32_t__recoverPct))
+            {
+                bool__lowBattery = true;
+            }
+            if (bool__lowBattery != false)
+            {
+                /* Low battery refuses a NEW user; an active session may finish. */
+                BOOL__G__WifiClientConnected = false;
+                UINT32_T__G__ClientActiveHoldMs = 0u;
+                return;
+            }
         }
         BOOL__G__WifiClientConnected = true;
         UINT32_T__G__ClientActiveHoldMs = (uint32_t)ESPLINK_WIFI_CLIENT_HOLD_MS;
@@ -2605,8 +2626,8 @@ uint8_t func__EspLink_GetBatteryPercent(void)
  *              - Mains input present: CH_PD stays ON and the battery idle
  *                timer resets to 0.
  *              - On battery with battery percentage below the configured
- *                cutoff (default 20 %): CH_PD is driven OFF completely and
- *                does not turn on at all.
+ *                cutoff (default 20 %): a NEW user is refused and CH_PD is
+ *                driven OFF. A session already active may finish first.
  *              - On battery at/above cutoff with user connected: CH_PD stays
  *                ON and the battery idle timer resets to 0.
  *              - On battery at/above cutoff with no user connected: CH_PD
@@ -2667,16 +2688,6 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
         else
         {
         }
-        if (BOOL__G__WifiBatCutoffLatched != false)
-        {
-            BOOL__G__WifiClientConnected = false;
-            UINT32_T__G__ClientActiveHoldMs = 0u;
-            if (BOOL__G__EspPowerOn != false)
-            {
-                func__EspLink_Power(false);
-            }
-            return;
-        }
     }
     if (UINT32_T__G__ClientActiveHoldMs > uint32_t__stepMs)
     {
@@ -2690,8 +2701,40 @@ void func__EspLink_PowerSaveTick(bool bool__inputPresent,
     bool__clientActive = (BOOL__G__WifiClientConnected != false) ||
                          (UINT32_T__G__ClientActiveHoldMs > 0u);
     if ((bool__inputPresent != false) ||
-        (bool__manualActive != false) ||
-        (bool__clientActive != false))
+        (bool__manualActive != false))
+    {
+        UINT32_T__G__BatteryIdleElapsedMs = 0u;
+        if (BOOL__G__EspPowerOn == false)
+        {
+            func__EspLink_Power(true);
+        }
+        return;
+    }
+    if (BOOL__G__WifiBatCutoffLatched != false)
+    {
+        /*
+         * [EN] An active session may finish below the cutoff. Its regular
+         *      reports keep clientActive true. Once it ends, the same
+         *      low-battery state keeps ESP off and rejects new wakeups.
+         */
+        if (bool__clientActive != false)
+        {
+            UINT32_T__G__BatteryIdleElapsedMs = 0u;
+            if (BOOL__G__EspPowerOn == false)
+            {
+                func__EspLink_Power(true);
+            }
+            return;
+        }
+        BOOL__G__WifiClientConnected = false;
+        UINT32_T__G__ClientActiveHoldMs = 0u;
+        if (BOOL__G__EspPowerOn != false)
+        {
+            func__EspLink_Power(false);
+        }
+        return;
+    }
+    if (bool__clientActive != false)
     {
         UINT32_T__G__BatteryIdleElapsedMs = 0u;
         if (BOOL__G__EspPowerOn == false)
@@ -2746,10 +2789,6 @@ void func__EspLink_Run(const measurement_snapshot_t *measurement_snapshot_t__sna
 {
     uint8_t uint8_t__byte;
     bool bool__inputPresent = true;
-    while (func__BspUart_ReadByte(&uint8_t__byte) != false)
-    {
-        func__EspLink_ParseByte(uint8_t__byte);
-    }
     if ((measurement_snapshot_t__snap != NULL) &&
         (measurement_snapshot_t__snap->valid != false))
     {
@@ -2774,6 +2813,15 @@ void func__EspLink_Run(const measurement_snapshot_t *measurement_snapshot_t__sna
             func__EspLink_SetBatteryPercent((uint8_t)uint32_t__pct);
         }
 #endif
+    }
+    /*
+     * [EN] Make the current input/battery state visible before a received
+     *      0x33 frame decides whether a NEW low-battery session may start.
+     */
+    BOOL__G__LastInputPresent = bool__inputPresent;
+    while (func__BspUart_ReadByte(&uint8_t__byte) != false)
+    {
+        func__EspLink_ParseByte(uint8_t__byte);
     }
     func__EspLink_PowerSaveTick(bool__inputPresent, APP_CONFIG.comm_period_ms);
     /*

@@ -1366,16 +1366,58 @@ int main(void)
             BOOL__G__WifiBatteryIdleTracking = false;
         }
 
-        /* 6) Battery < 20% on battery power -> AP turns completely OFF even if a client is present */
+        /* 6) Close the previous 50% session first, then drop below 20%.
+           A NEW user is refused while no session is active. */
+        WiFi.stationNum = 0;
+        BOOL__G__BrowserSeen = false;
+        func__Esp_WifiPowerSaveTick(5000000u);
         WiFi.stationNum = 1;
         UINT32_T__G__TlmField[15] = 22000u; /* 12% (< 20% default cutoff) */
-        func__Esp_WifiPowerSaveTick(2000u + 1800000u + 210000u);
+        func__Esp_WifiPowerSaveTick(5001000u);
         check(!WiFi.apActive,
-              "when battery drops below 20% on battery power, Wi-Fi AP turns completely OFF");
+              "below 20% on battery, a new user is refused and Wi-Fi AP stays OFF");
+
+        /* 6b) An already-active session may finish at low battery. A later
+           disconnect ends it, and the next new user is refused again. */
+        UINT32_T__G__TlmField[15] = 25000u; /* 50%: recover above cutoff + 2% */
+        Serial.tx.clear();
+        func__Esp_WifiPowerSaveTick(5002000u);
+        check(WiFi.apActive &&
+              Serial.tx.size() == 9u &&
+              Serial.tx[3] == ESP_MSG_WIFI_CLIENT_STATE &&
+              Serial.tx[6] == 1u,
+              "after battery recovery, a new user is accepted again");
+
+        UINT32_T__G__TlmField[15] = 22000u; /* 12% again */
+        func__Esp_WifiPowerSaveTick(5003000u);
+        check(WiFi.apActive,
+              "battery falling below 20% does not cut an already-active session");
+
+        Serial.tx.clear();
+        func__Esp_WifiPowerSaveTick(5033000u);
+        check(Serial.tx.size() == 9u &&
+              Serial.tx[3] == ESP_MSG_WIFI_CLIENT_STATE &&
+              Serial.tx[6] == 1u,
+              "the active session keeps its 30-second keepalive at low battery");
+
+        Serial.tx.clear();
+        WiFi.stationNum = 0;
+        func__Esp_WifiPowerSaveTick(5034000u);
+        check(!WiFi.apActive &&
+              Serial.tx.size() == 9u &&
+              Serial.tx[3] == ESP_MSG_WIFI_CLIENT_STATE &&
+              Serial.tx[6] == 0u,
+              "ending the low-battery session reports 0x33=0 and stops the AP");
+
+        Serial.tx.clear();
+        WiFi.stationNum = 1;
+        func__Esp_WifiPowerSaveTick(5035000u);
+        check(!WiFi.apActive && Serial.tx.empty(),
+              "a new user after that session is still refused at low battery");
 
         /* 7) Mains input returns -> AP turns back ON at max TX power even if battery < 20% */
         UINT8_T__G__TlmFlags = ESP_TLM_FLAG_INPUT_PRESENT;
-        func__Esp_WifiPowerSaveTick(2000u + 1800000u + 220000u);
+        func__Esp_WifiPowerSaveTick(5036000u);
         check(WiFi.apActive && WiFi.outputPowerDbm > 20.0f,
               "when mains input returns, Wi-Fi AP turns back ON at max TX power");
     }

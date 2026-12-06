@@ -102,6 +102,75 @@ const app_config_t APP_CONFIG =
     .protection_period_ms = 5u,
     .comm_period_ms       = 100u
 };
+/*
+ * [EN] Field symptom: the board is already in its battery OFF/ON cycle, a
+ *      user joins during the one-minute ON window, and the panel stays open.
+ *      A single valid 0x33 report must restart the 30-minute idle window, and
+ *      regular 30-second reports must keep CH_PD on indefinitely. The
+ *      exact byte string below is the frame the ESP transmits on the wire.
+ */
+static void test_active_session_escapes_power_cycle(void)
+{
+    static const uint8_t espClientFrame[9] = {
+        0xAAu, 0x55u, 0x02u, 0x33u, 0x01u, 0x00u, 0x01u, 0xABu, 0xC5u
+    };
+    uint8_t connected = 1u;
+    uint32_t index;
+    uint32_t second;
+
+    printf("== active user vs battery power cycle ==\n");
+    func__EspLink_HostTest_Reset();
+    func__EspLink_SetBatteryPercent(50u);
+    func__EspLink_PowerSaveTick(false, 1800000u);
+    CHECK(func__EspLink_IsPowerOn() == false);
+    func__EspLink_PowerSaveTick(false, 120000u);
+    CHECK(func__EspLink_IsPowerOn() == true);
+
+    for (index = 0u; index < 9u; index++)
+    {
+        func__EspLink_HostTest_FeedByte(espClientFrame[index]);
+    }
+    CHECK(func__EspLink_IsWifiClientConnected() == true);
+    CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
+    CHECK(func__EspLink_IsPowerOn() == true);
+
+    /* Even if no second report arrived, the next OFF is 30 minutes away;
+       the old one-minute ON window must not switch the user off. */
+    for (second = 0u; second < 180u; second++)
+    {
+        func__EspLink_PowerSaveTick(false, 1000u);
+    }
+    CHECK(func__EspLink_IsPowerOn() == true);
+    CHECK(func__EspLink_GetBatteryIdleElapsedMs() < 1800000u);
+
+    /* The ESP reports on connection and then every 30 seconds. Run through
+       the original 30-minute boundary and the next OFF/ON period. */
+    func__EspLink_HostTest_Reset();
+    func__EspLink_SetBatteryPercent(50u);
+    for (second = 0u; second < 1980u; second++)
+    {
+        if (((second % 30u) == 0u) && (second != 900u) && (second != 930u))
+        {
+            feed_frame((uint8_t)ESPLINK_MSG_WIFI_CLIENT_STATE,
+                       &connected, 1u, false);
+        }
+        /* Two consecutive reports are deliberately lost at 900/930 s. The
+           180-second hold must still consider the user active at 959 s. */
+        if (second == 959u)
+        {
+            CHECK(func__EspLink_IsWifiClientConnected() == true);
+        }
+        func__EspLink_PowerSaveTick(false, 1000u);
+        if (func__EspLink_IsPowerOn() == false)
+        {
+            break;
+        }
+    }
+    CHECK(second == 1980u);
+    CHECK(func__EspLink_IsPowerOn() == true);
+    CHECK(func__EspLink_GetBatteryIdleElapsedMs() == 0u);
+}
+
 int main(void)
 {
     uint8_t crcPayload = 0u;
@@ -109,6 +178,7 @@ int main(void)
     uint16_t crc;
     bool foundCrcHighAa = false;
     printf("== EspLink parser host test ==\n");
+    test_active_session_escapes_power_cycle();
     func__EspLink_HostTest_Reset();
     /* A normal zero-length frame is accepted. */
     feed_frame(0x01u, NULL, 0u, false);
@@ -279,6 +349,35 @@ int main(void)
     CHECK(func__EspLink_IsPowerOn() == false);
     func__EspLink_PowerSaveTick(true, 100u);
     CHECK(func__EspLink_IsPowerOn() == true);
+    /* An already-active session may finish below 20%. Once it ends, a NEW
+       user is refused until recovery or input-power return. */
+    func__EspLink_HostTest_Reset();
+    func__EspLink_SetBatteryPercent(50u);
+    func__EspLink_PowerSaveTick(false, 1000u);
+    func__EspLink_NotifyWifiClientState(true);
+    CHECK(func__EspLink_IsWifiClientConnected() == true);
+    CHECK(func__EspLink_IsPowerOn() == true);
+    func__EspLink_SetBatteryPercent(19u);
+    func__EspLink_PowerSaveTick(false, 100u);
+    CHECK(func__EspLink_IsWifiClientConnected() == true);
+    CHECK(func__EspLink_IsPowerOn() == true);
+    func__EspLink_NotifyWifiClientState(true); /* normal 30-second renewal */
+    CHECK(func__EspLink_IsWifiClientConnected() == true);
+    CHECK(func__EspLink_IsPowerOn() == true);
+    func__EspLink_NotifyWifiClientState(false);
+    CHECK(func__EspLink_IsWifiClientConnected() == false);
+    func__EspLink_PowerSaveTick(false, 100u);
+    CHECK(func__EspLink_IsPowerOn() == false);
+    func__EspLink_NotifyWifiClientState(true);
+    CHECK(func__EspLink_IsWifiClientConnected() == false);
+    CHECK(func__EspLink_IsPowerOn() == false);
+    func__EspLink_SetBatteryPercent(22u);
+    /* A connection frame at the recovery threshold is accepted even before
+       the next power-save tick clears the stored cutoff latch. */
+    func__EspLink_NotifyWifiClientState(true);
+    CHECK(func__EspLink_IsWifiClientConnected() == true);
+    CHECK(func__EspLink_IsPowerOn() == true);
+    func__EspLink_PowerSaveTick(false, 100u);
     /* Configurable Wi-Fi parameters 143..146 via ApplyParam / GetParam */
     {
         uint32_t applied = 0u;

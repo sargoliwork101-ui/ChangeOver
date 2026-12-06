@@ -38,7 +38,7 @@
 | ESP_Calibration → STM32 | `LUT_COMMIT` (`0x06`) | CRC32 `u32 LE` of staged table contents |
 | ESP_Calibration → STM32 | `LUT_RESET` (`0x07`) | Four bytes `RST!`; sent only after successful commit and point-by-point readback |
 | ESP_Calibration → STM32 | `LUT_READ` (`0x08`) | Empty request for active table points |
-| ESP_Calibration → STM32 | `WIFI_CLIENT_STATE` (`0x33`) | One byte: connected `1`, disconnected `0` |
+| ESP_Calibration → STM32 | `WIFI_CLIENT_STATE` (`0x33`) | One byte: connected `1` immediately on connection and every 30 s while active; `0` on disconnect |
 | Either direction | UART frame | `AA 55`, version `2`, type, length `u16 LE`, payload, CRC-16/CCITT-FALSE `u16 LE`; payload maximum 512 bytes |
 | Browser → ESP_Calibration | `POST /s?id=&v=` | Parameter id 0–170 and integer value; board-side range clamp; JSON `{ok}` |
 | Browser → ESP_Calibration | `POST /m` / `GET /m` | POST resets the sample window and queues `GET_PARAMS`; GET returns JSON `n`, `s[31]`, `lo[31]`, `hi[31]`, `la[31]`, `or`, `seq`, `fl` |
