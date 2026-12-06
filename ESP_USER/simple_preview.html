@@ -55,8 +55,9 @@ header .brand-text b{display:block;font-size:14px}
 header .brand-text span{display:block;font-size:10.5px;color:var(--mu);font-weight:600;letter-spacing:.6px;margin-top:1px}
 header .hdr{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--mu);background:var(--cd);border:1px solid var(--ln);border-radius:var(--r-full);padding:6px 14px 6px 8px;box-shadow:var(--sh2)}
 header .dot{width:8px;height:8px;border-radius:50%;background:var(--mu2);display:inline-block;position:relative;transition:.3s}
-header .dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid currentColor;opacity:.3;animation:pulse 2s infinite}
+header .dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid currentColor;opacity:0;animation:none}
 header .dot.on{background:var(--ok);color:var(--ok);box-shadow:0 0 12px var(--ok)}
+header .dot.on::after{opacity:.3;animation:pulse 2s infinite}
 @keyframes pulse{0%{transform:scale(.8);opacity:.6}50%{transform:scale(1.2);opacity:0}100%{transform:scale(1.4);opacity:0}}
 /* Nav - pill with indicator */
 nav{display:flex;gap:6px;background:var(--cd);border:1px solid var(--ln);border-radius:16px;padding:5px;position:sticky;top:64px;z-index:70;margin-bottom:20px;box-shadow:var(--sh);backdrop-filter:blur(12px)}
@@ -2760,6 +2761,13 @@ function setCls(el, cls){
 if(!el) return;
 if(el.className!==cls) el.className=cls;
 }
+let g_boardLinkShown=false;
+function setHdrLink(on){
+let linked=(on===1||on===true),dot=document.getElementById('hdrDot');
+g_boardLinkShown=linked;
+setCls(dot,'dot'+(linked?' on':''));
+setTxt('hdrText',linked?'متصل':'قطع');
+}
 function setShow(id, show){
 let el=document.getElementById(id); if(!el) return;
 let val=show?'':'none';
@@ -2944,8 +2952,7 @@ else { if(heroFaultHtml) setHtml('heroFault', heroFaultTxt); else setTxt('heroFa
 }
 setTxt('linkState', 'Link: '+(data.on?'Connected':'Disconnected')+' | CRC errors: '+data.ce+' | Vin: '+(vIn/1000).toFixed(2)+' V');
 setTxt('seqInfo', 'Frames: '+data.n+' | Last update: '+data.age+' ms ago | Battery: '+pctPack+'% | Raw: '+rawPackDis+'%'+(isCharging?' | Charging range: '+getChargingBounds(pctPack).base+'-'+getChargingBounds(pctPack).top+'%':''));
-setCls(document.getElementById('hdrDot'), 'dot '+(data.on?'on':''));
-setTxt('hdrText', data.on?'متصل':'قطع');
+setHdrLink(data.on);
 document.body.style.overflow='';
 let pt=document.getElementById('phoneTime'); if(pt) pt.textContent=fmtJalaliFull(Math.floor(Date.now()/1000));
 }
@@ -2955,9 +2962,11 @@ let g_diagBase=null;
 let g_diagChargeAccumMs=0;
 let g_diagChargeTickAt=0;
 let g_tlmReceiveAt=0;
+let g_linkPollSerial=0,g_linkPollAbort=null;
 function tickDiagClocks(){
-if(!g_diagBase) return;
 let now=Date.now();
+if(g_boardLinkShown && ((now-g_tlmReceiveAt)>2500)) setHdrLink(false);
+if(!g_diagBase) return;
 if(document.hidden){ g_diagChargeTickAt=now; return; }
 let extra=Math.floor((now-g_diagBase.at)/1000);
 setTxt('stUptime', fmtSecLive(g_diagBase.uptime+extra));
@@ -3014,7 +3023,30 @@ drawChargeHistory(j.chargeHistory, chartRanges.charge);
 renderChargeHistoryList(j.chargeHistory);
 }
 }
-async function poll(){ try{ let r=await fetch('/t',{cache:'no-store'}); let j=await r.json(); render(j); }catch(e){} }
+async function poll(){
+const serial=++g_linkPollSerial;
+if(g_linkPollAbort) g_linkPollAbort.abort();
+const controller=new AbortController();
+g_linkPollAbort=controller;
+const timer=setTimeout(function(){
+ if(serial!==g_linkPollSerial) return;
+ g_linkPollSerial++;g_linkPollAbort=null;
+ setHdrLink(false);
+ controller.abort();
+},2500);
+try{
+ let r=await fetch('/t',{cache:'no-store',signal:controller.signal});
+ if(!r.ok) throw Error('telemetry http');
+ let j=await r.json();
+ if(serial!==g_linkPollSerial) return;
+ render(j);
+}catch(e){
+ if(serial===g_linkPollSerial) setHdrLink(false);
+}finally{
+ clearTimeout(timer);
+ if(serial===g_linkPollSerial) g_linkPollAbort=null;
+}
+}
 async function pollDiag(){const work=g_workEpoch,epoch=historyEpoch;try{let r=await fetch('/diag',{cache:'no-store'});if(!r.ok)return;let j=await r.json();if(epoch===historyEpoch&&work===g_workEpoch)renderDiag(j);}catch(e){}}
 
 
