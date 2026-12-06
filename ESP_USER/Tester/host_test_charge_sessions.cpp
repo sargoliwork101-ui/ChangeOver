@@ -329,9 +329,13 @@ int main()
     // The demo board must count completions, not minutes spent on the page.
     SIMPLE_WEB_SERVER_T__G__Server.on("/sim",HTTP_ANY,func__Sim_HttpSim);
     SIM_BOARD_STATE_T__G__Board = SimBoardState{};
+    check(!SIM_BOARD_STATE_T__G__Board.state1&&!SIM_BOARD_STATE_T__G__Board.state2&&
+          !SIM_BOARD_STATE_T__G__Board.chargeActive[0]&&!SIM_BOARD_STATE_T__G__Board.chargeActive[1],
+          "simulator boots with both chargers idle so charging starts are observed, not invented");
     const uint32_t initialCount=SIM_BOARD_STATE_T__G__Board.chargeCount;
     for(uint32_t i=1;i<=180;i++) func__Sim_Tick(i*1000u);
     check(SIM_BOARD_STATE_T__G__Board.chargeCount==initialCount,"simulator does not invent a full charge every minute");
+    SIMPLE_WEB_SERVER_T__G__Server.simCall("/sim",HTTP_POST,"s1=1");
     SIMPLE_WEB_SERVER_T__G__Server.simCall("/sim",HTTP_POST,"s1=3");
     check(SIM_BOARD_STATE_T__G__Board.chargeCount==initialCount+1u,"simulator counts an actual upper-channel FLOAT transition");
     SIMPLE_WEB_SERVER_T__G__Server.simCall("/sim",HTTP_POST,"s1=3");
