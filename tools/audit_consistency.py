@@ -1955,8 +1955,8 @@ def sec_charge_csv():
     ok("host_test_panel_actions.js" in runner and "host_test_csv.js" not in runner,
        "ESP_USER runner must use panel actions, not the obsolete chart CSV test")
     cfg = read("ESP_USER/simple_config.h")
-    ok(define(cfg, "SIMPLE_ESP_FW_VERSION") == 118,
-       "ESP_USER firmware version is not 118 after the log rollover rewrite")
+    ok(define(cfg, "SIMPLE_ESP_FW_VERSION") == 120,
+       "ESP_USER firmware version is not 120 after the reviewed panel import")
 def sec_docs_current():
     """[EN] A few high-risk documentation facts are pinned to the code so the
        next edit cannot silently leave the old number behind.
@@ -1973,7 +1973,7 @@ def sec_docs_current():
     spec = read("ESP_AGENT_SPEC.md")
     ok("171" in spec and "0..170" in spec, "spec does not state the 171-id wire range")
     readme = read("README.md")
-    ok("v1.118" in readme, "root README does not state ESP_USER v1.118")
+    ok("پنل کاربر v1.120" in readme, "root README does not state ESP_USER v1.120")
     user = read("ESP_USER/README.md")
     ok("مدت" not in user or "حذف" in user,
        "ESP_USER README still promises a charge-duration CSV column")
