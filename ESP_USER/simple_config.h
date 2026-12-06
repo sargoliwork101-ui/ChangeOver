@@ -21,7 +21,7 @@
 #define SIMPLE_HELLO_INTERVAL_MS        2000u
 #define SIMPLE_HELLO_TIMEOUT_MS         6000u
 #define SIMPLE_ESP_ROLE_USER            1u
-#define SIMPLE_ESP_FW_VERSION           118u
+#define SIMPLE_ESP_FW_VERSION           120u
 #define SIMPLE_TLM_FLAG_LINK_OK         0x40u
 #define SIMPLE_MSG_TLM_LIVE             0x10u
 #define SIMPLE_MSG_TIME_SYNC            0x30u
@@ -35,7 +35,7 @@
 #define SIMPLE_WIFI_CYCLE_PERIOD_MS     180000u
 #define SIMPLE_WIFI_BAT_CUTOFF_PCT      20u
 #define SIMPLE_WIFI_CLIENT_HOLD_MS      10000u
-#define SIMPLE_WIFI_CLIENT_REPORT_MS    1000u
+#define SIMPLE_WIFI_CLIENT_REPORT_MS    30000u
 #define SIMPLE_WIFI_TX_MAX_DBM          20.5f
 #define SIMPLE_WIFI_TX_LOW_DBM          0.0f
 #define SIMPLE_WIFI_DNS_PORT            53u
@@ -123,6 +123,12 @@
 #define SIMPLE_TIME_SYNC_DELAY_MS       3000u
 #define SIMPLE_TIME_RESEND_MS           600000u
 #define SIMPLE_TIME_ADOPT_DIFF_SEC      300u
+/* Ignore sub-two-second browser/network jitter when counting clock corrections. */
+#define SIMPLE_TIME_USER_FIX_MIN_SEC    2u
+/* Keep the latest correction dates for the clock settings panel. */
+#define SIMPLE_TIME_USER_FIX_DATES_MAX  16u
+/* A browser request may first catch the clock up from a fresh board uptime. */
+#define SIMPLE_TIME_CATCHUP_MAX_MS      15000u
 /* A missing clock never expires into a trusted timestamp. */
 #define SIMPLE_TIME_WARN_MS             40000u
 #define SIMPLE_TIME_WARN_RETRY_MS       5000u

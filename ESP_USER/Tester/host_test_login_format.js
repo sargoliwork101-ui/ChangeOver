@@ -32,6 +32,9 @@ async function login(password){
     await login('admin');
     check(d.getElementById('admGate').hidden && !d.getElementById('adminCard').hidden,'admin password accepted through actual click and form encoding');
     check(d.getElementById('resetHelp').textContent.includes('ریست ضعف باتری'),'permitted reset choices are explained in the panel');
+    const recovery=d.getElementById('resetHelp').closest('details');
+    check(['قفل خطا','باتری خراب','باتری ضعیف'].every(x=>recovery.textContent.includes(x))&&(recovery.textContent.match(/با کلیک:/g)||[]).length===3,'each recovery button explains its error and click result in plain language');
+    check(!recovery.textContent.includes('ماسک'),'recovery explanations avoid internal technical terms');
     for(const n of ['','5junk','6junk','8junk','05','+5',' 5','5 ','5.0','7','۵']){
         const r=await w.fetch('/latch/reset',{method:'POST',body:new w.URLSearchParams({n}).toString()});
         const j=await r.json();

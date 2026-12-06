@@ -701,8 +701,13 @@ static void func__Simple_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
     uint32_t uint32_t__cycleOnMs = func__Simple_BoardParam(SIMPLE_PARAM_WIFI_CYCLE_ON_MS);
     uint32_t uint32_t__cycleOffMs = func__Simple_BoardParam(SIMPLE_PARAM_WIFI_CYCLE_OFF_MS);
     BOOL__G__WifiClientConnected = bool__clientConnected;
+    /*
+     * [EN] The STM32 owns the battery decision and may see a different input
+     *      state (telemetry can be stale). Once a user is active, keep the
+     *      30-second keepalive going regardless of our input estimate.
+     */
     if ((bool__clientConnected != BOOL__G__WifiLastReportedConnected) ||
-        (bool__clientConnected && (!bool__inputPresent) &&
+        (bool__clientConnected &&
          ((uint32_t__nowMs - UINT32_T__G__WifiLastReportMs) >= SIMPLE_WIFI_CLIENT_REPORT_MS)))
     {
         func__Simple_SendWifiClientState(bool__clientConnected);

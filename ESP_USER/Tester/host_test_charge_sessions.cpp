@@ -24,7 +24,12 @@ static void run(uint32_t first, uint32_t second, unsigned seconds)
 static void clean()
 {
     func__Simple_ChargeHistoryClear(false); BOOL__G__TimeFromDisk=false;
-    INT32_T__G__LogTzSec=0; func__Simple_TimeSet(1793836800u,true);
+    INT32_T__G__LogTzSec=0; INT64_T__G__ChargeTimeOffsetSec=0;
+    UINT32_T__G__TimeUserFixCount=0u; UINT32_T__G__TimeUserFixLastSec=0u;
+    UINT8_T__G__TimeUserFixDateCount=0u; UINT8_T__G__TimeUserFixDateNext=0u;
+    memset(UINT32_T__G__TimeUserFixDates,0,sizeof(UINT32_T__G__TimeUserFixDates));
+    BOOL__G__TimeUserFixDirty=false;
+    func__Simple_TimeSet(1793836800u,true);
 }
 static simple_charge_event_t event(uint8_t channel)
 {
@@ -161,6 +166,140 @@ static void testRebootRecovery()
     UNSIGNED_LONG__G__MillisStart-=30001u;savedLoop();func__Simple_ChargeHistoryLoad();
     check(event(1).status==1&&!BOOL__G__ChargeHistDirty,"recovery outcome retries durably through the existing bounded failure schedule");
 }
+static void testDefaultClockRebase()
+{
+    clean();
+    frame(0,0);frame(1,0);run(1,0,601);
+    const uint32_t rawStart=event(1).startSec;
+    const uint32_t rawEnd=event(1).timestamp;
+    check(func__Simple_TimeStore(),"the provisional panel/default clock is saved with history");
+    func__Simple_TimeLoad();
+    const uint32_t defaultNow=func__Simple_NowSec();
+    const uint32_t internalBefore=func__Simple_TimeInternalNowSec();
+    check(defaultNow>=SIMPLE_TIME_VALID_MIN&&!func__Simple_TimeBootReady(),
+          "a saved default clock is usable as the provisional record time basis");
+    BOOL__G__TimeValid=false;
+    check(func__Simple_TimeInternalNowSec()==internalBefore,
+          "losing public-clock trust does not stop the charge history basis");
+    const uint32_t userNow=defaultNow+86400u;
+    check(func__Simple_TimeSetFromUser(userNow),"first user connection rebases the provisional clock");
+    const int64_t offset=INT64_T__G__ChargeTimeOffsetSec;
+    check(offset==(int64_t)userNow-(int64_t)internalBefore,"the user-minus-default difference is retained");
+    check(func__Simple_TimeInternalNowSec()==internalBefore,
+          "user synchronization does not move the continuous internal clock");
+    check(func__Simple_ChargeDisplaySec(rawStart)==(uint32_t)((int64_t)rawStart+offset)&&
+          func__Simple_ChargeDisplaySec(rawEnd)==(uint32_t)((int64_t)rawEnd+offset),
+          "records made on the default clock move to user dates");
+}
+static void testUserClockRebase()
+{
+    clean();
+    frame(0,0);frame(1,0);run(1,0,601);
+    const uint32_t rawStart=event(1).startSec;
+    const uint32_t rawEnd=event(1).timestamp;
+    const uint32_t userNow=func__Simple_NowSec()+7200u;
+    check(func__Simple_TimeSetFromUser(userNow),"a real browser-clock difference is counted as a history correction");
+    check(func__Simple_NowSec()==userNow,"browser time becomes the visible panel clock");
+    check(func__Simple_ChargeDisplaySec(rawStart)==rawStart+7200u&&
+          func__Simple_ChargeDisplaySec(rawEnd)==rawEnd+7200u,
+          "retained charge start and end both follow the user clock without rewriting raw history");
+    check(UINT32_T__G__TimeUserFixCount==1u&&UINT32_T__G__TimeUserFixLastSec==userNow,
+          "the correction count and user-time date are retained");
+    check(UINT8_T__G__TimeUserFixDateCount==1u&&UINT32_T__G__TimeUserFixDates[0]==userNow,
+          "the exact correction date enters the bounded update history");
+    SIMPLE_WEB_SERVER_T__G__Server.simCall("/diag",HTTP_GET);
+    std::string body=SIMPLE_WEB_SERVER_T__G__Server.simBody();
+    check(body.find("\"clockFix\":{\"count\":1,\"last\":"+std::to_string(userNow)+
+                   ",\"dates\":["+std::to_string(userNow)+"]}")!=std::string::npos,
+          "diagnostic JSON exposes the correction count and dates");
+    check(body.find("\"ts\":"+std::to_string(rawEnd+7200u))!=std::string::npos,
+          "public charge history is emitted on the user clock");
+    UNSIGNED_LONG__G__MillisStart-=60000u;
+    check(!func__Simple_TimeSetFromUser(userNow+60u),"an equal-rate browser refresh is not a new correction");
+    check(func__Simple_ChargeDisplaySec(rawStart)==rawStart+7200u&&UINT32_T__G__TimeUserFixCount==1u,
+          "repeated user sync never shifts the same history twice");
+    check(func__Simple_TimeSetFromUser(userNow+3600u),"a later real clock change is another history correction");
+    check(UINT32_T__G__TimeUserFixCount==2u&&UINT32_T__G__TimeUserFixLastSec==userNow+3600u&&
+          UINT8_T__G__TimeUserFixDateCount==2u&&UINT32_T__G__TimeUserFixDates[0]==userNow&&
+          UINT32_T__G__TimeUserFixDates[1]==userNow+3600u,
+          "every real correction keeps its own date in order");
+    check(func__Simple_TimeStore(),"user offset and correction metadata use the atomic clock file");
+    const int64_t savedOffset=INT64_T__G__ChargeTimeOffsetSec;
+    INT64_T__G__ChargeTimeOffsetSec=0;UINT32_T__G__TimeUserFixCount=0u;UINT32_T__G__TimeUserFixLastSec=0u;
+    UINT8_T__G__TimeUserFixDateCount=0u;UINT8_T__G__TimeUserFixDateNext=0u;
+    memset(UINT32_T__G__TimeUserFixDates,0,sizeof(UINT32_T__G__TimeUserFixDates));
+    func__Simple_TimeLoad();
+    check(INT64_T__G__ChargeTimeOffsetSec==savedOffset&&UINT32_T__G__TimeUserFixCount==2u&&
+          UINT32_T__G__TimeUserFixLastSec==userNow+3600u&&
+          UINT8_T__G__TimeUserFixDateCount==2u&&UINT32_T__G__TimeUserFixDates[0]==userNow&&
+          UINT32_T__G__TimeUserFixDates[1]==userNow+3600u,
+          "clock reload preserves the user offset, count, and correction dates");
+    check(func__Simple_ChargeDisplaySec(rawEnd)==rawEnd+savedOffset,"reloaded history keeps the corrected user dates");
+    clean();frame(0,0);frame(1,0);run(1,0,601);
+    const uint32_t liveStart=event(1).startSec;
+    const uint32_t liveUser=func__Simple_NowSec()+3600u;
+    check(func__Simple_TimeSetFromUser(liveUser),"a correction during charging is recorded");
+    frame(1,0);run(1,0,5);frame(3,0);
+    check(UINT8_T__G__ChargeHistoryCount==1u&&event(1).status==1u&&event(1).startSec==liveStart,
+          "user clock correction does not break the live charge observation");
+    check(func__Simple_ChargeDisplaySec(event(1).startSec)==liveStart+3600u,
+          "the live session start is shown on the user clock after completion");
+    clean();frame(0,0);frame(1,0);run(1,0,601);
+    const uint32_t recoveredStart=event(1).startSec;
+    const uint32_t recoveredEnd=event(1).timestamp;
+    const uint32_t recoveredUser=func__Simple_NowSec()+3600u;
+    check(func__Simple_TimeSetFromUser(recoveredUser),"recovery setup applies a real user correction");
+    func__Simple_TimeNoteBoard(1000u,true,42u);
+    const uint32_t recoveredBase=func__Simple_NowSec();
+    func__Simple_TimeNoteBoard(8200u,true,42u);
+    check(func__Simple_NowSec()==recoveredBase+7200u,"board uptime recovers ESP-off time before browser comparison");
+    check(!func__Simple_TimeSetFromUser(func__Simple_NowSec()),"recovered off-time is not counted as user clock error");
+    check(INT64_T__G__ChargeTimeOffsetSec==3600 &&
+          func__Simple_ChargeDisplaySec(recoveredStart)==recoveredStart+3600u &&
+          func__Simple_ChargeDisplaySec(recoveredEnd)==recoveredEnd+3600u,
+          "power-cycle recovery advances both clocks without shifting corrected charge dates");
+    check(UINT32_T__G__TimeUserFixCount==1u&&UINT8_T__G__TimeUserFixDateCount==1u,
+          "off-time recovery does not create a fake clock-update record");
+    clean();
+    const uint32_t pruneUser=func__Simple_NowSec()+7200u;
+    check(func__Simple_TimeSetFromUser(pruneUser),"retention test correction is applied");
+    const int64_t cutoff=((int64_t)pruneUser/86400-29)*86400;
+    const int64_t offset=INT64_T__G__ChargeTimeOffsetSec;
+    UINT8_T__G__ChargeHistoryCount=2u;
+    SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[0]={(uint32_t)(cutoff-1-offset),1u,0u,0u,1u};
+    SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[1]={(uint32_t)(cutoff-offset),2u,0u,0u,1u};
+    func__Simple_HttpAdoptUserTime(pruneUser);
+    check(UINT8_T__G__ChargeHistoryCount==1u&&event(2).timestamp==(uint32_t)(cutoff-offset),
+          "connection-time retention uses corrected user dates and removes only expired rows");
+    func__Simple_ChargeHistoryLoad();
+    check(UINT8_T__G__ChargeHistoryCount==1u&&event(2).timestamp==(uint32_t)(cutoff-offset),
+          "the retention deletion is committed on the user connection");
+}
+static void testClockFixRing()
+{
+    clean();
+    const uint32_t base=func__Simple_NowSec();
+    std::string expected;
+    for (uint8_t uint8_t__i=1u; uint8_t__i<=20u; uint8_t__i++)
+        check(func__Simple_TimeSetFromUser(base+(uint32_t)uint8_t__i*3600u),
+              "each real clock correction is counted");
+    check(UINT32_T__G__TimeUserFixCount==20u&&UINT8_T__G__TimeUserFixDateCount==16u&&
+          UINT8_T__G__TimeUserFixDateNext==4u,
+          "the date ring keeps sixteen entries while the lifetime count stays exact");
+    check(func__Simple_TimeStore(),"full correction date ring fits the atomic clock file");
+    func__Simple_TimeLoad();
+    check(UINT32_T__G__TimeUserFixCount==20u&&UINT8_T__G__TimeUserFixDateCount==16u&&
+          UINT8_T__G__TimeUserFixDateNext==4u,
+          "the bounded correction history survives power-cycle reload");
+    for (uint8_t uint8_t__i=5u; uint8_t__i<=20u; uint8_t__i++)
+    {
+        if (!expected.empty()) expected += ",";
+        expected += std::to_string(base+(uint32_t)uint8_t__i*3600u);
+    }
+    SIMPLE_WEB_SERVER_T__G__Server.simCall("/diag",HTTP_GET);
+    check(SIMPLE_WEB_SERVER_T__G__Server.simBody().find("\"dates\":["+expected+"]")!=std::string::npos,
+          "diagnostic output emits correction dates oldest to newest");
+}
 int main()
 {
     char root[]="/tmp/changeover-charge-sessions-XXXXXX";assert(mkdtemp(root));
@@ -260,6 +399,30 @@ int main()
     check(!UINT8_T__G__ChargeHistoryCount,"unknown clock cannot create dated records");
     func__Simple_TimeSet(1793836800u,true);frame(1,0);frame(3,0);
     check(event(1).startSec==0,"clock recovery does not invent the missing start");
+    // A charge edge observed while the clock is still untrusted must survive
+    // clock acquisition; only panel-observed time is used to date its start.
+    for (unsigned clockMode=0; clockMode<2u; clockMode++) {
+        clean();
+        func__Simple_TimeSet(1793836800u,true);
+        const uint32_t base=func__Simple_NowSec();
+        if (clockMode==0u) BOOL__G__TimeValid=false;
+        else { BOOL__G__TimeFromDisk=true; BOOL__G__TimeBoardSeen=false; }
+        frame(0,0);                 // observed idle edge
+        frame(1,0);                 // observed charging edge without a trusted clock
+        const uint32_t expectedStart=base+2u;
+        run(1,0,30);
+        check(!UINT8_T__G__ChargeHistoryCount,"clock acquisition never publishes a pre-clock charge record early");
+        func__Simple_TimeSet(base+32u,true);
+        frame(1,0);                 // first frame after the clock becomes trusted
+        run(1,0,580);
+        check(UINT8_T__G__ChargeHistoryCount==1&&event(1).startSec==expectedStart,
+              "charge start observed before clock sync is recovered from monotonic age, not zero or a hard-gap reset");
+        frame(3,0);
+        check(event(1).status==1&&event(1).startSec==expectedStart&&event(1).durationSec>=600u&&event(1).durationSec<620u,
+              "the recovered start survives completion with observed duration and no invented interval");
+        func__Simple_ChargeHistorySave(); func__Simple_ChargeHistoryLoad();
+        check(event(1).startSec==expectedStart,"the recovered start is persisted in the real history snapshot");
+    }
     clean();frame(0,0);frame(1,0);run(1,0,601);frame(3,0);frame(0,1);run(0,1,601);
     func__Simple_ChargeHistorySave();check(!BOOL__G__ChargeHistDirty,"qualified snapshot persists normally");
     const uint32_t savedStart=event(1).startSec;
@@ -322,6 +485,9 @@ int main()
     clean();frame(0,0);frame(4,0);frame(1,0);frame(3,0);check(event(1).startSec>=SIMPLE_TIME_VALID_MIN,"known inactive edge remains armed through bringup");
     testSaveCadence();
     testRebootRecovery();
+    testDefaultClockRebase();
+    testUserClockRebase();
+    testClockFixRing();
     // Cross the production observer's 32-bit millis wrap with a confirmed wall clock.
     UNSIGNED_LONG__G__MillisStart-=(uint32_t)(UINT32_MAX-300000u-(uint32_t)millis());
     clean();frame(0,0);frame(1,0);run(1,0,601);frame(3,0);
