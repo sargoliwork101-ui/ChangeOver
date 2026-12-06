@@ -1,6 +1,7 @@
 ## Stable sample-row editing
-`node ESP_Calibration/Tester/host_test_sample_rows.js` runs 22 real-panel DOM
-checks for whole-row and checkbox clicks, retained row/table nodes and focus,
+`node ESP_Calibration/Tester/host_test_sample_rows.js` runs 24 real-panel DOM
+checks. It activates the samples tab before focus or row interaction, then
+checks whole-row and checkbox clicks, retained row/table nodes and focus,
 unchanged sample order, select-all, source deletion (including zero/last),
 updated event indices and bench-repeat references, local persistence, stale
 payload/code invalidation, missing-zero rejection and all three edit guards.
