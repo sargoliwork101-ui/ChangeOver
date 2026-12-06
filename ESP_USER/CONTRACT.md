@@ -155,6 +155,23 @@ A charge start edge actually observed while the clock is unavailable retains its
 coalesce while waiting and describe observed state on recovery, not every event
 in the missing interval. Hourly/500-mV triggers and shared summaries are unchanged.
 
+Charge history is stored on a continuous internal clock that keeps running even
+when the public/panel clock loses trust. Authoritative browser sync computes a
+signed user-minus-internal offset (`co` sign, `cm` magnitude in `/time.json`)
+and applies it to every retained `ts`/`start` value when `/diag` serializes
+history; raw records are not rewritten and duration is unchanged.
+The same offset drives the existing today-plus-29-day retention, so expired rows
+are removed using the user's dates. A user correction therefore does not look
+like a telemetry gap and does not break a live charge session. `uc` counts
+corrections of at least two seconds, `ut` records the latest correction's
+user epoch, and `fn`/`fp` plus `f0...f15` keep the latest sixteen correction
+epochs in order. The clock settings section displays the count and dates. A
+browser request first catches the clock up from a recently observed board
+uptime when possible, so ESP-off time is not mistaken for clock error. If both
+boards were off, the missing interval still cannot be inferred without the user
+or another source. The user-clock basis is saved before a retention pass deletes
+expired charge rows.
+
 At 40,000 boot milliseconds without a trusted clock, retain one unresolved incident
 in `/clock_gap.json` (`note=8, reason=clock_unavailable`). The fixed small record is
 written to `.tmp`, read back and atomically renamed. Failed attempts retry at most

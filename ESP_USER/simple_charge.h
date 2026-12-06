@@ -17,6 +17,29 @@ static uint32_t UINT32_T__G__ChargeFrameMs = 0u;
 static uint32_t UINT32_T__G__ChargeFrameSec = 0u;
 static bool BOOL__G__ChargeFrameSeen = false;
 static bool BOOL__G__ChargeClockSeen = false;
+/* ==================== Internal/display time conversion ==================== */
+/**
+ * @brief Convert one stored internal charge timestamp to the user-facing clock.
+ * @param uint32_t__internalSec Stored epoch, or zero when the start is unknown.
+ * @return User-clock epoch, or zero when it is outside the supported range.
+ */
+static uint32_t func__Simple_ChargeDisplaySec(uint32_t uint32_t__internalSec)
+{
+    int64_t int64_t__shown;
+    if (uint32_t__internalSec == 0u) return 0u;
+    int64_t__shown = (int64_t)uint32_t__internalSec + INT64_T__G__ChargeTimeOffsetSec;
+    if ((int64_t__shown < SIMPLE_TIME_VALID_MIN) || (int64_t__shown > (int64_t)UINT32_MAX)) return 0u;
+    return (uint32_t)int64_t__shown;
+}
+/**
+ * @brief Read the internal clock used by charge observations. Browser sync only
+ *        changes its display offset, so a correction never looks like a gap.
+ * @return Internal epoch, or zero when no valid clock exists.
+ */
+static uint32_t func__Simple_ChargeRawNowSec(void)
+{
+    return func__Simple_TimeInternalNowSec();
+}
 /* ==================== Session lookup ==================== */
 /** @brief Find a live session for a zero-based channel; return -1 if absent. */
 static int func__Simple_ChargeFind(uint8_t uint8_t__channel)
@@ -102,7 +125,9 @@ static void func__Simple_ChargePrune(uint32_t uint32_t__now)
     int64_t int64_t__cutoff = (int64_t__day - 29) * 86400 - INT32_T__G__LogTzSec;
     for (uint8_t uint8_t__i = 0u; uint8_t__i < UINT8_T__G__ChargeHistoryCount;)
     {
-        if ((int64_t)SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].timestamp < int64_t__cutoff)
+        int64_t int64_t__shown = (int64_t)SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].timestamp +
+            INT64_T__G__ChargeTimeOffsetSec;
+        if (int64_t__shown < int64_t__cutoff)
             func__Simple_ChargeRemove(uint8_t__i);
         else uint8_t__i++;
     }
@@ -171,9 +196,12 @@ static void func__Simple_ChargeResolveStart(uint8_t uint8_t__channel, uint32_t u
 static void func__Simple_ChargeOnFrame(void)
 {
     uint32_t uint32_t__nowMs = (uint32_t)millis();
-    uint32_t uint32_t__nowSec = func__Simple_NowSec();
+    uint32_t uint32_t__userSec = func__Simple_NowSec();
+    uint32_t uint32_t__nowSec = func__Simple_ChargeRawNowSec();
     uint32_t uint32_t__deltaMs = uint32_t__nowMs - UINT32_T__G__ChargeFrameMs;
-    bool bool__clock = func__Simple_TimeBootReady() && uint32_t__nowSec >= SIMPLE_TIME_VALID_MIN;
+    bool bool__clock = func__Simple_TimeBootReady() &&
+        (uint32_t__userSec >= SIMPLE_TIME_VALID_MIN) &&
+        (uint32_t__nowSec >= SIMPLE_TIME_VALID_MIN);
     bool bool__stale = BOOL__G__ChargeFrameSeen && uint32_t__deltaMs > SIMPLE_LINK_TIMEOUT_MS;
     bool bool__hardGap = false;
     /*
@@ -188,7 +216,7 @@ static void func__Simple_ChargeOnFrame(void)
     }
     if (bool__hardGap) func__Simple_ChargeGap();
     if (!bool__clock) func__Simple_ChargeSealUnrecovered();
-    else func__Simple_ChargePrune(uint32_t__nowSec);
+    else func__Simple_ChargePrune(uint32_t__userSec);
     for (uint8_t uint8_t__ch = 0u; uint8_t__ch < 2u; uint8_t__ch++)
     {
         uint32_t uint32_t__state = UINT32_T__G__TlmField[uint8_t__ch == 0u ? 6u : 13u];

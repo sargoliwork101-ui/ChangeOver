@@ -3053,10 +3053,21 @@ static void func__T_TestAutomaticBrowserClock(void)
     SIMPLE_WEB_SERVER_T__G__Server.simCall("/clock", HTTP_POST);
     func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simStatus() == 403, "درخواست خالی ساعت هنوز مجوز مدیر را بررسی می‌کند");
     uint8_t uint8_t__byte;while (Serial.takeEspByte(&uint8_t__byte)) {}
+    func__Simple_TimeSet(uint32_t__sec-3600u,true);
+    INT64_T__G__ChargeTimeOffsetSec=0;
+    UINT32_T__G__TimeUserFixCount=0u;UINT32_T__G__TimeUserFixLastSec=0u;
+    UINT8_T__G__TimeUserFixDateCount=0u;UINT8_T__G__TimeUserFixDateNext=0u;
+    memset(UINT32_T__G__TimeUserFixDates,0,sizeof(UINT32_T__G__TimeUserFixDates));
+    BOOL__G__TimeUserFixDirty=false;
+    const uint32_t uint32_t__internalBefore=func__Simple_ChargeRawNowSec();
     BOOL__G__TimeFromDisk = true;
     SIMPLE_WEB_SERVER_T__G__Server.simCall("/clock", HTTP_POST, "sec=1793793600&tz=-18000");
     func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simStatus() == 200 && func__Simple_NowSec() == uint32_t__sec &&
                   INT32_T__G__LogTzSec == -18000 && !func__Simple_IsAdmin(), "ساعت مرورگر بدون ورود و بدون اعطای دسترسی مدیر پذیرفته می‌شود");
+    func__T_Check(func__Simple_ChargeRawNowSec()==uint32_t__internalBefore &&
+                  UINT32_T__G__TimeUserFixCount==1u && UINT32_T__G__TimeUserFixLastSec==uint32_t__sec &&
+                  UINT8_T__G__TimeUserFixDateCount==1u && UINT32_T__G__TimeUserFixDates[0]==uint32_t__sec,
+                  "ساعت کاربر مبنای تاریخچه می‌شود بدون اینکه ساعت داخلی مشاهدهٔ شارژ بپرد");
     uint8_t uint8_t__frame[16];unsigned uint__len = 0;
     while (Serial.takeEspByte(&uint8_t__byte) && uint__len < sizeof(uint8_t__frame)) uint8_t__frame[uint__len++] = uint8_t__byte;
     func__T_Check(uint__len == 12u && uint8_t__frame[3] == SIMPLE_MSG_TIME_SYNC &&
@@ -3069,6 +3080,10 @@ static void func__T_TestAutomaticBrowserClock(void)
                   "ساعت منطبق برد همگام‌سازی را تأیید می‌کند");
     func__Simple_TimeLoad();
     func__T_Check(func__Simple_NowSec() == uint32_t__sec && INT32_T__G__LogTzSec == -18000, "ساعت و منطقهٔ گوشی در فایل ساعت ذخیره و بازیابی می‌شوند");
+    func__T_Check(INT64_T__G__ChargeTimeOffsetSec==3600 && UINT32_T__G__TimeUserFixCount==1u &&
+                  UINT32_T__G__TimeUserFixLastSec==uint32_t__sec &&
+                  UINT8_T__G__TimeUserFixDateCount==1u && UINT32_T__G__TimeUserFixDates[0]==uint32_t__sec,
+                  "اختلاف ساعت و شمارنده و تاریخ اصلاح تاریخچه هم در فایل ساعت بازیابی می‌شوند");
     SIMPLE_WEB_SERVER_T__G__Server.simCall("/time", HTTP_POST, "ts=1793793600");
     func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simStatus() == 403, "عمومی‌شدن همگام‌سازی مسیر قدیمی مدیریت را باز نمی‌کند");
     (void)func__Simple_AuthLogin("admin", "admin");

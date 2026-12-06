@@ -123,6 +123,12 @@
 #define SIMPLE_TIME_SYNC_DELAY_MS       3000u
 #define SIMPLE_TIME_RESEND_MS           600000u
 #define SIMPLE_TIME_ADOPT_DIFF_SEC      300u
+/* Ignore sub-two-second browser/network jitter when counting clock corrections. */
+#define SIMPLE_TIME_USER_FIX_MIN_SEC    2u
+/* Keep the latest correction dates for the clock settings panel. */
+#define SIMPLE_TIME_USER_FIX_DATES_MAX  16u
+/* A browser request may first catch the clock up from a fresh board uptime. */
+#define SIMPLE_TIME_CATCHUP_MAX_MS      15000u
 /* A missing clock never expires into a trusted timestamp. */
 #define SIMPLE_TIME_WARN_MS             40000u
 #define SIMPLE_TIME_WARN_RETRY_MS       5000u

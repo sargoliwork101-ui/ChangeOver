@@ -567,7 +567,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <summary><svg class="glyph" aria-hidden="true"><use href="#i-wifi"/></svg><span>اتصال و ساعت</span><span class="summary-note">همگام‌سازی خودکار</span></summary>
 <div class="setting-body settings-grid">
 <section class="setting-block"><h3><svg class="glyph" aria-hidden="true"><use href="#i-wifi"/></svg>وای‌فای</h3><div class="setting-row"><span>نام شبکه</span><b id="wifiCurrentSsid" dir="auto">--</b></div><p class="setting-note">تغییر شبکه فقط با مدیر.</p></section>
-<section class="setting-block"><h3><svg class="glyph" aria-hidden="true"><use href="#i-clock"/></svg>ساعت</h3><div class="setting-row"><span>این دستگاه</span><b id="phoneTime">--</b></div><div class="setting-row"><span>پنل / برد</span><b id="boardTimeSet">--</b></div><p class="setting-note">همگام‌سازی خودکار؛ بدون ورود و دکمه.</p></section>
+<section class="setting-block"><h3><svg class="glyph" aria-hidden="true"><use href="#i-clock"/></svg>ساعت</h3><div class="setting-row"><span>این دستگاه</span><b id="phoneTime">--</b></div><div class="setting-row"><span>پنل / برد</span><b id="boardTimeSet">--</b></div><div class="setting-row"><span>اصلاح تاریخچه با این دستگاه</span><b id="clockFixInfo">--</b></div><p class="setting-note" id="clockFixDates"></p><p class="setting-note">همگام‌سازی خودکار؛ بدون ورود و دکمه.</p></section>
 </div></details>
 <details class="cd setting-panel" id="evtCard">
 <summary><svg class="glyph" aria-hidden="true"><use href="#i-memory"/></svg><span>حافظه و تاریخچه</span><span class="summary-note">فایل‌ها و رویدادها</span></summary><div class="setting-body">
@@ -1623,6 +1623,12 @@ tickDiagClocks();
 let panelTxt=(j.panelTime && j.panelTime>1000000000) ? fmtTime(j.panelTime) : 'نامعلوم';
 let boardTxt=(j.boardTime && j.boardTime>1000000000) ? fmtTime(j.boardTime) : 'نامعلوم';
 setTxt('boardTimeSet', 'پنل: '+panelTxt+' | برد: '+boardTxt);
+let fix=j.clockFix, fixTxt='هنوز اصلاحی ثبت نشده';
+if(fix && fix.count>0) fixTxt=faNum(fix.count)+' بار'+(fix.last>1000000000?' · آخرین: '+fmtJalaliFull(fix.last):'');
+setTxt('clockFixInfo', fixTxt);
+let fixDates=(fix&&Array.isArray(fix.dates))?fix.dates.filter(function(v){return Number(v)>1000000000;}):[];
+let fixDateTxt=fixDates.length?('تاریخ‌های اخیر: '+fixDates.slice(-8).map(function(v){return fmtJalali(v);}).join('، ')):'';
+setTxt('clockFixDates', fixDateTxt);
 let packPeriod=j.workPeriod;
 let ch1Count=packPeriod&&packPeriod.packValid?packPeriod.upper:'--';
 let ch2Count=packPeriod&&packPeriod.packValid?packPeriod.lower:'--';
