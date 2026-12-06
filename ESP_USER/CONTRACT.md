@@ -151,7 +151,7 @@ aggregate counters may still be saved. `/t` reports `timeOk=0, bt=0, boardTime=0
 `/diag` reports `timeOk=0, panelTime=0` while keeping the raw board response.
 Unconfirmed disk time is never sent to STM32 or advanced by periodic saves. The
 firmware-stamp writer preserves the committed disk timestamp while unconfirmed.
-No historical sample is synthesized to fill the gap. Existing change masks can
+A charge start edge actually observed while the clock is unavailable retains its monotonic age and is dated only after clock verification; this does not infer an unseen start. Existing change masks can
 coalesce while waiting and describe observed state on recovery, not every event
 in the missing interval. Hourly/500-mV triggers and shared summaries are unchanged.
 

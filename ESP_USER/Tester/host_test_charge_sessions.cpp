@@ -260,6 +260,30 @@ int main()
     check(!UINT8_T__G__ChargeHistoryCount,"unknown clock cannot create dated records");
     func__Simple_TimeSet(1793836800u,true);frame(1,0);frame(3,0);
     check(event(1).startSec==0,"clock recovery does not invent the missing start");
+    // A charge edge observed while the clock is still untrusted must survive
+    // clock acquisition; only panel-observed time is used to date its start.
+    for (unsigned clockMode=0; clockMode<2u; clockMode++) {
+        clean();
+        func__Simple_TimeSet(1793836800u,true);
+        const uint32_t base=func__Simple_NowSec();
+        if (clockMode==0u) BOOL__G__TimeValid=false;
+        else { BOOL__G__TimeFromDisk=true; BOOL__G__TimeBoardSeen=false; }
+        frame(0,0);                 // observed idle edge
+        frame(1,0);                 // observed charging edge without a trusted clock
+        const uint32_t expectedStart=base+2u;
+        run(1,0,30);
+        check(!UINT8_T__G__ChargeHistoryCount,"clock acquisition never publishes a pre-clock charge record early");
+        func__Simple_TimeSet(base+32u,true);
+        frame(1,0);                 // first frame after the clock becomes trusted
+        run(1,0,580);
+        check(UINT8_T__G__ChargeHistoryCount==1&&event(1).startSec==expectedStart,
+              "charge start observed before clock sync is recovered from monotonic age, not zero or a hard-gap reset");
+        frame(3,0);
+        check(event(1).status==1&&event(1).startSec==expectedStart&&event(1).durationSec>=600u&&event(1).durationSec<620u,
+              "the recovered start survives completion with observed duration and no invented interval");
+        func__Simple_ChargeHistorySave(); func__Simple_ChargeHistoryLoad();
+        check(event(1).startSec==expectedStart,"the recovered start is persisted in the real history snapshot");
+    }
     clean();frame(0,0);frame(1,0);run(1,0,601);frame(3,0);frame(0,1);run(0,1,601);
     func__Simple_ChargeHistorySave();check(!BOOL__G__ChargeHistDirty,"qualified snapshot persists normally");
     const uint32_t savedStart=event(1).startSec;
