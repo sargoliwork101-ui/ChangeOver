@@ -2031,6 +2031,37 @@ def sec_log_rollover():
        "midnight rollover regression test is missing")
     ok("WIFI_OFF" in test and "SIMPLE_LOG_MAX_ROWS_PER_DAY" in test,
        "rollover test does not cover battery/Wi-Fi-off with a full previous day")
+def sec_refresh_cache():
+    """[EN] A browser refresh must cost a header round trip, not 228 kB, and the
+       header lamp must not report a refresh queue as a disconnection.
+       [FA] رفرش مرورگر باید یک رفت‌وبرگشت هدر باشد نه ۲۲۸ کیلوبایت، و چراغ
+       سربرگ نباید صف رفرش را «قطع» جا بزند."""
+    http = read("ESP_USER/simple_http.h")
+    cfg = read("ESP_USER/simple_config.h")
+    sketch = read("ESP_USER/ESP_USER.ino")
+    panel = read("ESP_USER/simple_panel.h")
+    pack = read("ESP_USER/simple_pack_http.h")
+    ok("If-None-Match" in sketch and "func__Simple_AssetCacheHit" in http,
+       "page and scripts do not revalidate with If-None-Match")
+    ok(http.count("func__Simple_AssetNotModified(") >= 4 and
+       pack.count("func__Simple_AssetNotModified(") >= 1,
+       "not every cached asset can answer 304")
+    ok('"Cache-Control", "no-cache"' in http,
+       "assets are not revalidated with Cache-Control: no-cache")
+    ok("func__Simple_AssetEtag" in http and "SIMPLE_HTTP_ETAG_LEN" in cfg,
+       "asset ETag helper or its buffer bound is missing")
+    ok('"no-store"' in http and "func__Simple_HttpTelemetry" in http,
+       "live telemetry must stay uncached")
+    ok("queueReq" in panel and "g_pollMisses" in panel,
+       "panel lost its request queue or its two-miss lamp rule")
+    ok("در حال اتصال" in panel,
+       "the panel no longer shows a connecting state during a refresh")
+    causes = read("ESP_USER/Tester/host_test_refresh_causes.h")
+    ok("func__T_TestTelemetryWorstCase" in causes and "func__T_TestClientHoldWindow" in causes,
+       "refresh causes are not guarded by a host test")
+    m = re.search(r"#define\s+SIMPLE_WIFI_CLIENT_HOLD_MS\s+(\d+)u", cfg)
+    ok(m is not None and int(m.group(1)) >= 60000,
+       "client hold window is shorter than one slow refresh")
 def main():
     ids = sec_ids()
     sec_counts()
@@ -2057,6 +2088,7 @@ def main():
     sec_charge_csv()
     sec_docs_current()
     sec_log_rollover()
+    sec_refresh_cache()
     print("whole-program consistency audit")
     print("=" * 72)
     print(f"invariants checked : {CHECKS[0]}")

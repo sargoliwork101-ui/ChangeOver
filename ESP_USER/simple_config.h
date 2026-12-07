@@ -21,7 +21,7 @@
 #define SIMPLE_HELLO_INTERVAL_MS        2000u
 #define SIMPLE_HELLO_TIMEOUT_MS         6000u
 #define SIMPLE_ESP_ROLE_USER            1u
-#define SIMPLE_ESP_FW_VERSION           120u
+#define SIMPLE_ESP_FW_VERSION           121u
 #define SIMPLE_TLM_FLAG_LINK_OK         0x40u
 #define SIMPLE_MSG_TLM_LIVE             0x10u
 #define SIMPLE_MSG_TIME_SYNC            0x30u
@@ -34,7 +34,10 @@
 #define SIMPLE_WIFI_CYCLE_OFF_MS        120000u
 #define SIMPLE_WIFI_CYCLE_PERIOD_MS     180000u
 #define SIMPLE_WIFI_BAT_CUTOFF_PCT      20u
-#define SIMPLE_WIFI_CLIENT_HOLD_MS      10000u
+/* v1.121: 10 s was shorter than one slow refresh on a weak phone, so the ESP
+   told the board "no client" and the board could cut ESP power mid-use.
+   60 s still proves the client really left on the next report. */
+#define SIMPLE_WIFI_CLIENT_HOLD_MS      60000u
 #define SIMPLE_WIFI_CLIENT_REPORT_MS    30000u
 #define SIMPLE_WIFI_TX_MAX_DBM          20.5f
 #define SIMPLE_WIFI_TX_LOW_DBM          0.0f
@@ -91,7 +94,7 @@
 #define SIMPLE_WIFI_PASS_MAX            32u
 #define SIMPLE_HTTP_PORT                80
 #define SIMPLE_JSON_BUFFER_SIZE         1024u
-#define SIMPLE_PANEL_HTML_MAX_BYTES     175000u
+#define SIMPLE_PANEL_HTML_MAX_BYTES     188000u
 #define SIMPLE_CHART_HISTORY_SIZE       60u
 #define SIMPLE_CHART_1D_SIZE            288u
 #define SIMPLE_CHART_7D_SIZE            28u
@@ -154,6 +157,12 @@
 #define SIMPLE_LOG_DRAIN_RETRY_MS       30000u
 #define SIMPLE_HTTP_SEND_TIMEOUT_MS     1000u
 #define SIMPLE_HTTP_ROOT_MAX_MS         15000u
+#define SIMPLE_HTTP_ETAG_LEN            27u
+#define SIMPLE_HTTP_ASSET_PAGE          0u
+#define SIMPLE_HTTP_ASSET_PACK_JS       1u
+#define SIMPLE_HTTP_ASSET_CALENDAR_JS   2u
+#define SIMPLE_HTTP_ASSET_ABOUT_JS      3u
+#define SIMPLE_HTTP_ASSET_COUNT         4u
 #define SIMPLE_CHARGE_HISTORY_FILE      "/charge_hist.json"
 #define SIMPLE_DIAG_FILE                "/diag.json"
 /* Payload ceilings share one 64 KiB physical envelope, including metadata. */

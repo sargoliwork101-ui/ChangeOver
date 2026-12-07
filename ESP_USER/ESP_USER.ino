@@ -89,8 +89,8 @@ void setup(void)
     SIMPLE_WEB_SERVER_T__G__Server.on("/evt/file", HTTP_POST, func__Simple_HttpFileDelete);
     SIMPLE_WEB_SERVER_T__G__Server.on("/evt/fs", HTTP_GET, func__Simple_HttpEventFsStatus);
     {
-        static const char *char__ptr_headerKeys[] = {"Cookie", "X-Admin-Token"};
-        SIMPLE_WEB_SERVER_T__G__Server.collectHeaders(char__ptr_headerKeys, 2u);
+        static const char *char__ptr_headerKeys[] = {"Cookie", "X-Admin-Token", "If-None-Match"};
+        SIMPLE_WEB_SERVER_T__G__Server.collectHeaders(char__ptr_headerKeys, 3u);
     }
     SIMPLE_WEB_SERVER_T__G__Server.begin();
 }

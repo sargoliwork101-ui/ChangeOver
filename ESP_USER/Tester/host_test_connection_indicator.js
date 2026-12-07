@@ -86,8 +86,12 @@ function panel(fetchImpl){
    });
    const pending=w.poll();
    check(timers.length===1 && timers[0].ms===2500,'telemetry poll has a bounded connection deadline');
+   /* v1.121: one overdue answer is a refresh queue, not a disconnection;
+      the lamp only says "cut" after two misses in a row. */
    timers[0].fn();await pending;
-   check(!indicator(w).on && indicator(w).text==='قطع','a hung connection times out to disconnected instead of staying green');
+   check(!indicator(w).on && indicator(w).text==='در حال اتصال','a single hung request probes instead of claiming the link is dead');
+   const again=w.poll();timers[timers.length-1].fn();await again;
+   check(!indicator(w).on && indicator(w).text==='قطع','a second hung request does report the link as disconnected');
   }finally{dom.window.close();}
  }
  {

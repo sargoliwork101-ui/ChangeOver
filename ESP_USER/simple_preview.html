@@ -58,6 +58,8 @@ header .dot{width:8px;height:8px;border-radius:50%;background:var(--mu2);display
 header .dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid currentColor;opacity:0;animation:none}
 header .dot.on{background:var(--ok);color:var(--ok);box-shadow:0 0 12px var(--ok)}
 header .dot.on::after{opacity:.3;animation:pulse 2s infinite}
+header .dot.probe{background:var(--wa);color:var(--wa);box-shadow:0 0 10px var(--wa)}
+header .dot.probe::after{opacity:.25;animation:pulse 2s infinite}
 @keyframes pulse{0%{transform:scale(.8);opacity:.6}50%{transform:scale(1.2);opacity:0}100%{transform:scale(1.4);opacity:0}}
 /* Nav - pill with indicator */
 nav{display:flex;gap:6px;background:var(--cd);border:1px solid var(--ln);border-radius:16px;padding:5px;position:sticky;top:64px;z-index:70;margin-bottom:20px;box-shadow:var(--sh);backdrop-filter:blur(12px)}
@@ -1977,7 +1979,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۰</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۱</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -2765,11 +2767,14 @@ if(!el) return;
 if(el.className!==cls) el.className=cls;
 }
 let g_boardLinkShown=false;
+/* Three lamp states: connected, probing (a refresh or one late answer), cut.
+   A refresh is not a disconnection; only two misses in a row claim "cut". */
 function setHdrLink(on){
-let linked=(on===1||on===true),dot=document.getElementById('hdrDot');
-g_boardLinkShown=linked;
-setCls(dot,'dot'+(linked?' on':''));
-setTxt('hdrText',linked?'متصل':'قطع');
+let state=(on==='probe')?'probe':((on===1||on===true)?'on':'off');
+let dot=document.getElementById('hdrDot');
+g_boardLinkShown=(state==='on');
+setCls(dot,'dot'+(state==='on'?' on':(state==='probe'?' probe':'')));
+setTxt('hdrText',state==='on'?'متصل':(state==='probe'?'در حال اتصال':'قطع'));
 }
 function setShow(id, show){
 let el=document.getElementById(id); if(!el) return;
@@ -3026,15 +3031,24 @@ drawChargeHistory(j.chargeHistory, chartRanges.charge);
 renderChargeHistoryList(j.chargeHistory);
 }
 }
+/* One request at a time for the whole panel: the ESP serves one client at a
+   time, so parallel requests only queue against each other. Everything after a
+   refresh goes through this queue instead of opening 8 sockets at once. */
+let g_reqChain=Promise.resolve();
+function queueReq(fn){const next=g_reqChain.then(fn,fn);g_reqChain=next.catch(function(){});return next;}
+let g_pollMisses=0,g_firstTlmSeen=false;
 async function poll(){
 const serial=++g_linkPollSerial;
+/* Waiting for the first answer after a refresh is "connecting", not "cut". */
+if(!g_boardLinkShown) setHdrLink((g_pollMisses>=2)?false:'probe');
 if(g_linkPollAbort) g_linkPollAbort.abort();
 const controller=new AbortController();
 g_linkPollAbort=controller;
 const timer=setTimeout(function(){
  if(serial!==g_linkPollSerial) return;
  g_linkPollSerial++;g_linkPollAbort=null;
- setHdrLink(false);
+ g_pollMisses++;
+ setHdrLink((g_pollMisses>=2)?false:'probe');
  controller.abort();
 },2500);
 try{
@@ -3042,9 +3056,15 @@ try{
  if(!r.ok) throw Error('telemetry http');
  let j=await r.json();
  if(serial!==g_linkPollSerial) return;
+ g_pollMisses=0;
+ g_firstTlmSeen=true;
  render(j);
 }catch(e){
- if(serial===g_linkPollSerial) setHdrLink(false);
+ if(serial!==g_linkPollSerial) return;
+ /* A real transport error is a verdict at once; a slow queue is not. */
+ if(e && e.name==='AbortError') return;
+ g_pollMisses++;
+ setHdrLink(false);
 }finally{
  clearTimeout(timer);
  if(serial===g_linkPollSerial) g_linkPollAbort=null;
@@ -3350,7 +3370,10 @@ if(document.hidden||evtBusy)return;
 evtBusy=true;
 try{await evtDays();await evtFetch(0);}finally{evtBusy=false;}
 }
-evtClock().then(()=>evtDays()).then(()=>evtFetch(0));setInterval(evtClock,60000);
+/* The log card used to fire /clock before the first paint and steal the one
+   server socket from /t; it now starts only after the panel is up. */
+queueReq(function(){return evtClock();}).then(function(){return queueReq(function(){return evtDays();});}).then(function(){return queueReq(function(){return evtFetch(0);});});
+setInterval(function(){queueReq(evtClock);},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)evtClock();});
 addEventListener('focus',()=>evtClock());
 addEventListener('online',()=>evtClock());
@@ -3527,7 +3550,18 @@ window._rzT=setTimeout(redrawCharts,200);
 if(document.fonts && document.fonts.ready){
 document.fonts.ready.then(function(){ redrawCharts(); });
 }
-function init(){ poll(); pollCharts(); pollDiag(); loadWifi(); setInterval(poll,1000); setInterval(pollCharts,5000); setInterval(pollDiag,5000); setInterval(tickDiagClocks,1000); }
+/* Refresh boot: telemetry first, then the rest one request at a time. */
+function init(){
+if(g_firstTlmSeen) setHdrLink('probe');
+poll().then(function(){
+ return queueReq(function(){ if(document.hidden)return; return pollDiag(); });
+}).then(function(){
+ return queueReq(function(){ if(document.hidden)return; return loadWifi(); });
+}).then(function(){
+ return queueReq(function(){ if(document.hidden)return; return pollCharts(); });
+});
+setInterval(poll,1000); setInterval(function(){queueReq(pollCharts);},5000); setInterval(function(){queueReq(pollDiag);},5000); setInterval(tickDiagClocks,1000);
+}
 window.addEventListener('DOMContentLoaded', init);
 </script>
 </body>

@@ -3121,9 +3121,9 @@ static void func__T_TestHeaderSession(void)
     SIMPLE_WEB_SERVER_T__G__Server.simSetHeader("X-Admin-Token", "");
     func__T_ClearCookie();
     const std::string string__sketch = func__T_ReadEspUserSource("ESP_USER.ino");
-    func__T_Check(string__sketch.find("{\"Cookie\", \"X-Admin-Token\"}") != std::string::npos &&
-                  string__sketch.find("collectHeaders(char__ptr_headerKeys, 2u)") != std::string::npos,
-                  "وب‌سرور واقعی هر دو راه دریافت شناسهٔ نشست را جمع‌آوری می‌کند");
+    func__T_Check(string__sketch.find("{\"Cookie\", \"X-Admin-Token\", \"If-None-Match\"}") != std::string::npos &&
+                  string__sketch.find("collectHeaders(char__ptr_headerKeys, 3u)") != std::string::npos,
+                  "وب‌سرور واقعی هر دو راه نشست و تگ کش را جمع‌آوری می‌کند");
 }
 
 static void func__T_TestFileDeletion(void)
@@ -3333,6 +3333,8 @@ static void func__T_TestFormatClearsAllHistory(void)
 #include "host_test_battery_retention.h"
 #include "host_test_clock_gap.h"
 #include "host_test_chart_journal.h"
+#include "host_test_refresh_cache.h"
+#include "host_test_refresh_causes.h"
 
 #include "host_test_storage64.h"
 #include "host_test_log_policy.h"
@@ -3429,6 +3431,10 @@ int main(void)
     func__T_TestChartTriggersAndReplay();
     func__T_TestChartFailureRecovery();
     func__T_TestChartLongRanges();
+    func__T_TestRefreshCache();
+    func__T_TestTelemetryWorstCase();
+    func__T_TestClientHoldWindow();
+    func__T_TestRealWebServerTicksSerial();
     func__T_TestChartBatteryAndBounds();
     func__T_TestChartNinetyDayBudget();
     func__T_TestStorage64();

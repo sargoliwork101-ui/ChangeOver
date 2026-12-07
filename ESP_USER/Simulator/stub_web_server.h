@@ -109,6 +109,12 @@ public:
             }
         }
     }
+    bool hasHeader(const char *char__ptr_name) const
+    {
+        if (char__ptr_name == NULL) { return false; }
+        std::string string__key = func__Sim_LowerHeader(char__ptr_name);
+        return requestHeaders.find(string__key) != requestHeaders.end();
+    }
     String header(const char *char__ptr_name) const
     {
         if (char__ptr_name == NULL) { return String(); }

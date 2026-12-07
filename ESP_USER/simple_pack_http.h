@@ -8,7 +8,12 @@
 /** @brief Stream the shared maintenance UI from flash in bounded chunks. */
 static void func__Simple_HttpPackScript(void)
 {
-    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    if (func__Simple_AssetCacheHit(SIMPLE_HTTP_ASSET_PACK_JS) != false)
+    {
+        func__Simple_AssetNotModified(SIMPLE_HTTP_ASSET_PACK_JS);
+        return;
+    }
+    func__Simple_AssetHeaders(SIMPLE_HTTP_ASSET_PACK_JS);
     SIMPLE_WEB_SERVER_T__G__Server.setContentLength(sizeof(SIMPLE_PACK_REVIEW_JS) - 1u);
     SIMPLE_WEB_SERVER_T__G__Server.send(200, "application/javascript; charset=utf-8", "");
     for (size_t offset = 0u; offset < sizeof(SIMPLE_PACK_REVIEW_JS) - 1u; offset += 1024u)

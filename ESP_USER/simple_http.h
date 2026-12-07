@@ -3,6 +3,108 @@
 #include "about_content.h"
 #include "about_footer.h"
 #include "charge_calendar.h"
+#include "pack_review_panel.h"
+/* ==================== Asset cache (v1.121) ==================== */
+/*
+ * [EN] A browser refresh used to re-download the page and its three scripts
+ *      (~228 kB) over a server that answers one client at a time. The bytes are
+ *      compiled in and never change while the firmware runs, so one tag per
+ *      asset is enough: the first request sends the bytes plus the tag, every
+ *      later one sends 304 and nothing else. The tag is derived from the real
+ *      content once, so it cannot drift from what is served.
+ */
+static char CHAR__A__AssetEtag[SIMPLE_HTTP_ASSET_COUNT][SIMPLE_HTTP_ETAG_LEN] = {{0}};
+static bool BOOL__A__AssetEtagReady[SIMPLE_HTTP_ASSET_COUNT] = {false};
+static uint32_t func__Simple_AssetHash(uint32_t uint32_t__hash, uint8_t uint8_t__byte)
+{
+    uint32_t__hash ^= (uint32_t)uint8_t__byte;
+    uint32_t__hash *= 16777619u;
+    return uint32_t__hash;
+}
+static uint32_t func__Simple_AssetHashText(uint32_t uint32_t__hash, const char *char__ptr_text, size_t size_t__length)
+{
+    size_t size_t__index;
+    for (size_t__index = 0u; size_t__index < size_t__length; size_t__index++)
+    {
+        uint32_t__hash = func__Simple_AssetHash(uint32_t__hash, (uint8_t)char__ptr_text[size_t__index]);
+    }
+    return uint32_t__hash;
+}
+static uint32_t func__Simple_AssetHashContent(uint8_t uint8_t__asset)
+{
+    uint32_t uint32_t__hash = 2166136261u;
+    switch (uint8_t__asset)
+    {
+    case SIMPLE_HTTP_ASSET_PAGE:
+        return func__Simple_AssetHashText(uint32_t__hash, SIMPLE_PANEL_HTML, sizeof(SIMPLE_PANEL_HTML) - 1u);
+    case SIMPLE_HTTP_ASSET_PACK_JS:
+        return func__Simple_AssetHashText(uint32_t__hash, SIMPLE_PACK_REVIEW_JS, sizeof(SIMPLE_PACK_REVIEW_JS) - 1u);
+    case SIMPLE_HTTP_ASSET_CALENDAR_JS:
+        return func__Simple_AssetHashText(uint32_t__hash, SIMPLE_CHARGE_CALENDAR_JS, sizeof(SIMPLE_CHARGE_CALENDAR_JS) - 1u);
+    default:
+        return func__Simple_AssetHashText(uint32_t__hash, SIMPLE_ABOUT_FOOTER_JS, sizeof(SIMPLE_ABOUT_FOOTER_JS) - 1u);
+    }
+}
+/* ==================== Asset tag ==================== */
+/** @brief Return the stable ETag of one compiled asset, computing it on first use.
+ * @param uint8_t__asset Asset id (SIMPLE_HTTP_ASSET_*).
+ * @return Pointer to a NUL-terminated quoted tag owned by this module.
+ */
+static const char *func__Simple_AssetEtag(uint8_t uint8_t__asset)
+{
+    char char__tag[SIMPLE_HTTP_ETAG_LEN];
+    if (uint8_t__asset >= (uint8_t)SIMPLE_HTTP_ASSET_COUNT)
+    {
+        return "\"0\"";
+    }
+    if (BOOL__A__AssetEtagReady[uint8_t__asset] == false)
+    {
+        uint32_t uint32_t__hash = func__Simple_AssetHashContent(uint8_t__asset);
+        (void)snprintf(char__tag, sizeof(char__tag), "\"%u-%08lx\"",
+                       (unsigned int)SIMPLE_ESP_FW_VERSION, (unsigned long)uint32_t__hash);
+        (void)snprintf(CHAR__A__AssetEtag[uint8_t__asset], SIMPLE_HTTP_ETAG_LEN, "%s", char__tag);
+        BOOL__A__AssetEtagReady[uint8_t__asset] = true;
+    }
+    return CHAR__A__AssetEtag[uint8_t__asset];
+}
+/* ==================== Asset cache hit ==================== */
+/** @brief Decide whether the browser already holds this exact asset version.
+ * @param uint8_t__asset Asset id (SIMPLE_HTTP_ASSET_*).
+ * @return true when the request carries the current tag; the handler then sends 304.
+ */
+static bool func__Simple_AssetCacheHit(uint8_t uint8_t__asset)
+{
+    String string__tag;
+    if (SIMPLE_WEB_SERVER_T__G__Server.hasHeader("If-None-Match") == false)
+    {
+        return false;
+    }
+    string__tag = SIMPLE_WEB_SERVER_T__G__Server.header("If-None-Match");
+    return (strcmp(string__tag.c_str(), func__Simple_AssetEtag(uint8_t__asset)) == 0);
+}
+/* ==================== Asset headers ==================== */
+/** @brief Send the cache headers shared by the page and the three scripts.
+ * @param uint8_t__asset Asset id (SIMPLE_HTTP_ASSET_*).
+ */
+static void func__Simple_AssetHeaders(uint8_t uint8_t__asset)
+{
+    /* no-cache keeps the browser copy but always asks; the 304 is tiny. */
+    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-cache");
+    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("ETag", func__Simple_AssetEtag(uint8_t__asset));
+}
+/* ==================== Asset not modified ==================== */
+/** @brief Answer a revalidated refresh with 304 and no body.
+ * @param uint8_t__asset Asset id (SIMPLE_HTTP_ASSET_*).
+ */
+static void func__Simple_AssetNotModified(uint8_t uint8_t__asset)
+{
+    func__Simple_AssetHeaders(uint8_t__asset);
+#if defined(ESP8266)
+    SIMPLE_WEB_SERVER_T__G__Server.keepAlive(false);
+#endif
+    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Connection", "close");
+    SIMPLE_WEB_SERVER_T__G__Server.send(304, "text/plain", "");
+}
 static bool func__Simple_ParseInt(const char *char__ptr_text, int32_t *int32_t__ptr_value)
 {
     bool bool__negative = (char__ptr_text[0] == '-');
@@ -114,7 +216,12 @@ static void func__Simple_HttpAbout(void)
 /** @brief Stream the footer asset directly from flash without a large RAM allocation. */
 static void func__Simple_HttpAboutScript(void)
 {
-    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    if (func__Simple_AssetCacheHit(SIMPLE_HTTP_ASSET_ABOUT_JS) != false)
+    {
+        func__Simple_AssetNotModified(SIMPLE_HTTP_ASSET_ABOUT_JS);
+        return;
+    }
+    func__Simple_AssetHeaders(SIMPLE_HTTP_ASSET_ABOUT_JS);
     SIMPLE_WEB_SERVER_T__G__Server.setContentLength(sizeof(SIMPLE_ABOUT_FOOTER_JS) - 1u);
     SIMPLE_WEB_SERVER_T__G__Server.send(200, "application/javascript; charset=utf-8", "");
     for (size_t offset = 0u; offset < sizeof(SIMPLE_ABOUT_FOOTER_JS) - 1u; offset += 1024u)
@@ -129,7 +236,12 @@ static void func__Simple_HttpAboutScript(void)
 /** @brief Stream the shared browser asset from flash without a large RAM copy. */
 static void func__Simple_HttpCalendar(void)
 {
-    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    if (func__Simple_AssetCacheHit(SIMPLE_HTTP_ASSET_CALENDAR_JS) != false)
+    {
+        func__Simple_AssetNotModified(SIMPLE_HTTP_ASSET_CALENDAR_JS);
+        return;
+    }
+    func__Simple_AssetHeaders(SIMPLE_HTTP_ASSET_CALENDAR_JS);
     SIMPLE_WEB_SERVER_T__G__Server.setContentLength(sizeof(SIMPLE_CHARGE_CALENDAR_JS) - 1u);
     SIMPLE_WEB_SERVER_T__G__Server.send(200, "application/javascript; charset=utf-8", "");
     for (size_t offset = 0u; offset < sizeof(SIMPLE_CHARGE_CALENDAR_JS) - 1u; offset += 1024u)
@@ -146,12 +258,17 @@ static void func__Simple_HttpRoot(void)
     uint32_t uint32_t__startMs = (uint32_t)millis();
     BOOL__G__BrowserSeen = true;
     UINT32_T__G__LastBrowserPollMs = uint32_t__startMs;
+    if (func__Simple_AssetCacheHit(SIMPLE_HTTP_ASSET_PAGE) != false)
+    {
+        func__Simple_AssetNotModified(SIMPLE_HTTP_ASSET_PAGE);
+        return;
+    }
 #if defined(ESP8266)
     SIMPLE_WEB_SERVER_T__G__Server.keepAlive(false);
 #endif
     SIMPLE_WEB_SERVER_T__G__Server.client().setTimeout(SIMPLE_HTTP_SEND_TIMEOUT_MS);
     SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Connection", "close");
-    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    func__Simple_AssetHeaders(SIMPLE_HTTP_ASSET_PAGE);
     SIMPLE_WEB_SERVER_T__G__Server.setContentLength(CONTENT_LENGTH_UNKNOWN);
     SIMPLE_WEB_SERVER_T__G__Server.send(200, "text/html", "");
     static const size_t SIZE_T__CHUNK = 2048u;
@@ -306,6 +423,10 @@ static void func__Simple_SendChartArray(const char *char__ptr_head,
         {
             char__buf[size_t__used] = '\0';
             SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
+            /* v1.121: four numbers per send kept the board's UART unread for a
+               whole refresh; one number per send keeps the gaps tiny. */
+            func__Simple_DrainSerial();
+            yield();
             size_t__used = 0u;
         }
     }
@@ -313,6 +434,8 @@ static void func__Simple_SendChartArray(const char *char__ptr_head,
     {
         char__buf[size_t__used] = '\0';
         SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
+        func__Simple_DrainSerial();
+        yield();
     }
 }
 static void func__Simple_HttpCharts(void)
