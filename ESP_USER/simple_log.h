@@ -2512,6 +2512,12 @@ static size_t func__SimpleLog_TailRows(File &file__day, char *char__ptr_out,
         while (SimpleLogCodec::next(file__day, codec))
         {
             uint32_t__total++;
+            /* v1.122: a big day file is walked twice; give the system time so
+               the log card cannot hold the CPU for a watchdog window. */
+            if ((uint32_t__total % 200u) == 0u)
+            {
+                yield();
+            }
         }
         if (codec.ioError)
         {

@@ -28,6 +28,7 @@ typedef ESP8266WebServer esp_web_server_t;
 
 #include "../simple_config.h"
 #include "../simple_state.h"
+#include "../simple_boot.h"
 #include "../simple_panel.h"
 #include "../simple_link.h"
 #include "../simple_auth.h"
@@ -374,6 +375,19 @@ static std::string func__T_ReadEspUserSource(const char *char__ptr_fileName)
     if (!file__source) { return std::string(); }
     stream__source << file__source.rdbuf();
     return stream__source.str();
+}
+
+
+// Return just one function body from an ESP_USER source file (v122 guards).
+static std::string func__T_ReadEspUserFunction(const char *char__ptr_fileName, const char *char__ptr_function)
+{
+    std::string string__source = func__T_ReadEspUserSource(char__ptr_fileName);
+    std::string string__marker = std::string(char__ptr_function) + "(void)";
+    std::size_t size_t__start = string__source.find(string__marker);
+    if (size_t__start == std::string::npos) { return std::string(); }
+    std::size_t size_t__end = string__source.find("\n}", size_t__start);
+    if (size_t__end == std::string::npos) { return std::string(); }
+    return string__source.substr(size_t__start, size_t__end - size_t__start);
 }
 
 // Seed a pre-existing credential in the test fixture, never through production HTTP.
@@ -3335,6 +3349,7 @@ static void func__T_TestFormatClearsAllHistory(void)
 #include "host_test_chart_journal.h"
 #include "host_test_refresh_cache.h"
 #include "host_test_refresh_causes.h"
+#include "host_test_boot_cause.h"
 
 #include "host_test_storage64.h"
 #include "host_test_log_policy.h"
@@ -3435,6 +3450,9 @@ int main(void)
     func__T_TestTelemetryWorstCase();
     func__T_TestClientHoldWindow();
     func__T_TestRealWebServerTicksSerial();
+    func__T_TestBootReason();
+    func__T_TestBootReasonFiles();
+    func__T_TestHeavyPathsAreBounded();
     func__T_TestChartBatteryAndBounds();
     func__T_TestChartNinetyDayBudget();
     func__T_TestStorage64();

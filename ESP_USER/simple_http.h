@@ -519,6 +519,8 @@ static void func__Simple_HttpWorkReset(void)
 static void func__Simple_HttpDiag(void)
 {
     uint32_t uint32_t__now = (uint32_t)millis();
+    char char__buf[768];
+    uint8_t uint8_t__i;
     if ((uint32_t__now - UINT32_T__G__LastDiagReqMs) > 5000u)
     {
         func__Simple_SendDiagReq();
@@ -526,23 +528,28 @@ static void func__Simple_HttpDiag(void)
     SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
     SIMPLE_WEB_SERVER_T__G__Server.setContentLength(CONTENT_LENGTH_UNKNOWN);
     SIMPLE_WEB_SERVER_T__G__Server.send(200, "application/json", "");
-    String s; s.reserve(384);
-    s = "{\"valid\":"; s += BOOL__G__DiagValid ? "1" : "0";
-    s += ",\"totalChargeSec\":"; s += String(UINT32_T__G__TotalChargeSec);
-    s += ",\"workPeriod\":"; s += func__Simple_WorkPublic();
-    s += ",\"chargeCount\":"; s += String(UINT32_T__G__ChargeCount);
-    s += ",\"chargeCountCh1\":"; s += String(UINT32_T__G__ChargeCountCh1);
-    s += ",\"chargeCountCh2\":"; s += String(UINT32_T__G__ChargeCountCh2);
-    s += ",\"chargeSecCh1\":"; s += String(UINT32_T__G__ChargeSecCh1);
-    s += ",\"chargeSecCh2\":"; s += String(UINT32_T__G__ChargeSecCh2);
-    s += ",\"uptimeSec\":"; s += String(UINT32_T__G__UptimeSec);
-    s += ",\"resetCount\":"; s += String(UINT32_T__G__ResetCount);
-    s += ",\"boardTime\":"; s += String(UINT32_T__G__BoardTimeSec);
-    s += ",\"panelTime\":"; s += String(func__Simple_TimeBootReady() ? func__Simple_NowSec() : 0u);
-    s += ",\"timeOk\":"; s += String(func__Simple_TimeBootReady() ? 1u : 0u);
-    s += ",\"clockFix\":{\"count\":"; s += String(UINT32_T__G__TimeUserFixCount);
-    s += ",\"last\":"; s += String(UINT32_T__G__TimeUserFixLastSec);
-    s += ",\"dates\":[";
+    /* v1.122: fixed buffer + one send per field group; no heap String per
+       field, so a refresh burst cannot fragment the ESP heap. */
+    (void)snprintf(char__buf, sizeof(char__buf),
+        "{\"valid\":%u,\"totalChargeSec\":%lu,\"workPeriod\":%s,\"chargeCount\":%lu,"
+        "\"chargeCountCh1\":%lu,\"chargeCountCh2\":%lu,\"chargeSecCh1\":%lu,"
+        "\"chargeSecCh2\":%lu,\"uptimeSec\":%lu,\"resetCount\":%lu,"
+        "\"lastBoot\":\"%s\",\"bootNow\":\"%s\",\"boardTime\":%lu,\"panelTime\":%lu,"
+        "\"timeOk\":%u,",
+        (BOOL__G__DiagValid != false) ? 1u : 0u,
+        (unsigned long)UINT32_T__G__TotalChargeSec, func__Simple_WorkPublic().c_str(),
+        (unsigned long)UINT32_T__G__ChargeCount, (unsigned long)UINT32_T__G__ChargeCountCh1,
+        (unsigned long)UINT32_T__G__ChargeCountCh2, (unsigned long)UINT32_T__G__ChargeSecCh1,
+        (unsigned long)UINT32_T__G__ChargeSecCh2, (unsigned long)UINT32_T__G__UptimeSec,
+        (unsigned long)UINT32_T__G__BootCount, func__Simple_BootReasonName(UINT8_T__G__BootReasonPrev),
+        func__Simple_BootReasonName(UINT8_T__G__BootReasonNow), (unsigned long)UINT32_T__G__BoardTimeSec,
+        (unsigned long)(func__Simple_TimeBootReady() ? func__Simple_NowSec() : 0u),
+        (func__Simple_TimeBootReady() ? 1u : 0u));
+    SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
+    (void)snprintf(char__buf, sizeof(char__buf),
+        "\"clockFix\":{\"count\":%lu,\"last\":%lu,\"dates\":[",
+        (unsigned long)UINT32_T__G__TimeUserFixCount, (unsigned long)UINT32_T__G__TimeUserFixLastSec);
+    SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
     {
         uint8_t uint8_t__start = (UINT8_T__G__TimeUserFixDateCount < SIMPLE_TIME_USER_FIX_DATES_MAX)
             ? 0u : UINT8_T__G__TimeUserFixDateNext;
@@ -556,61 +563,93 @@ static void func__Simple_HttpDiag(void)
                 uint8_t__slot -= SIMPLE_TIME_USER_FIX_DATES_MAX;
             uint32_t__date = UINT32_T__G__TimeUserFixDates[uint8_t__slot];
             if (uint32_t__date < SIMPLE_TIME_VALID_MIN) continue;
-            if (!bool__first) s += ",";
-            s += String(uint32_t__date);
+            if (!bool__first) SIMPLE_WEB_SERVER_T__G__Server.sendContent(",");
+            (void)snprintf(char__buf, sizeof(char__buf), "%lu", (unsigned long)uint32_t__date);
+            SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
             bool__first = false;
         }
     }
-    s += "]}";
-    s += ",\"errCount\":"; s += String(UINT8_T__G__DiagErrorCount);
-    s += ",\"powerCount\":"; s += String(UINT8_T__G__PowerEventCount);
-    s += ",\"errors\":[";
-    SIMPLE_WEB_SERVER_T__G__Server.sendContent(s);
-    uint8_t uint8_t__i;
+    (void)snprintf(char__buf, sizeof(char__buf), "]},\"errCount\":%lu,\"powerCount\":%lu,\"errors\":[",
+                   (unsigned long)UINT8_T__G__DiagErrorCount, (unsigned long)UINT8_T__G__PowerEventCount);
+    SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
     for (uint8_t__i = 0u; uint8_t__i < UINT8_T__G__DiagErrorCount; uint8_t__i++)
     {
-        if (uint8_t__i != 0u) SIMPLE_WEB_SERVER_T__G__Server.sendContent(",");
-        String e; e.reserve(128);
-        e = "{\"ts\":"; e += String(SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].timestamp);
-        e += ",\"fault\":"; e += String(SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].faultMask);
-        e += ",\"vin\":"; e += String(SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].vIn);
-        e += ",\"vpack\":"; e += String(SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].vPack);
-        e += ",\"vlow\":"; e += String(SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].vLow);
-        e += ",\"vhigh\":"; e += String(SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].vHigh);
-        e += ",\"s1\":"; e += String(SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].state1);
-        e += ",\"s2\":"; e += String(SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].state2);
-        e += "}";
-        SIMPLE_WEB_SERVER_T__G__Server.sendContent(e);
+        (void)snprintf(char__buf, sizeof(char__buf),
+            "%s{\"ts\":%lu,\"fault\":%lu,\"vin\":%lu,\"vpack\":%lu,\"vlow\":%lu,"
+            "\"vhigh\":%lu,\"s1\":%lu,\"s2\":%lu}",
+            (uint8_t__i != 0u) ? "," : "",
+            (unsigned long)SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].timestamp,
+            (unsigned long)SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].faultMask,
+            (unsigned long)SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].vIn,
+            (unsigned long)SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].vPack,
+            (unsigned long)SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].vLow,
+            (unsigned long)SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].vHigh,
+            (unsigned long)SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].state1,
+            (unsigned long)SIMPLE_DIAG_ERROR_T__G__Errors[uint8_t__i].state2);
+        SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
+        func__Simple_DrainSerial();
+        yield();
     }
     SIMPLE_WEB_SERVER_T__G__Server.sendContent("],\"power\":[");
     for (uint8_t__i = 0u; uint8_t__i < UINT8_T__G__PowerEventCount; uint8_t__i++)
     {
-        if (uint8_t__i != 0u) SIMPLE_WEB_SERVER_T__G__Server.sendContent(",");
-        String p; p.reserve(64);
-        p = "{\"off\":"; p += String(SIMPLE_POWER_EVENT_T__G__PowerEvents[uint8_t__i].offTime);
-        p += ",\"on\":"; p += String(SIMPLE_POWER_EVENT_T__G__PowerEvents[uint8_t__i].onTime);
-        p += ",\"dur\":"; p += String(SIMPLE_POWER_EVENT_T__G__PowerEvents[uint8_t__i].durationSec);
-        p += "}";
-        SIMPLE_WEB_SERVER_T__G__Server.sendContent(p);
+        (void)snprintf(char__buf, sizeof(char__buf),
+            "%s{\"off\":%lu,\"on\":%lu,\"dur\":%lu}",
+            (uint8_t__i != 0u) ? "," : "",
+            (unsigned long)SIMPLE_POWER_EVENT_T__G__PowerEvents[uint8_t__i].offTime,
+            (unsigned long)SIMPLE_POWER_EVENT_T__G__PowerEvents[uint8_t__i].onTime,
+            (unsigned long)SIMPLE_POWER_EVENT_T__G__PowerEvents[uint8_t__i].durationSec);
+        SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
+        func__Simple_DrainSerial();
+        yield();
     }
     SIMPLE_WEB_SERVER_T__G__Server.sendContent("],\"chargeHistory\":[");
     for (uint8_t__i = 0u; uint8_t__i < UINT8_T__G__ChargeHistoryCount; uint8_t__i++)
     {
-        if (uint8_t__i != 0u) SIMPLE_WEB_SERVER_T__G__Server.sendContent(",");
-        String ch; ch.reserve(48);
-        ch = "{\"ts\":"; ch += String(func__Simple_ChargeDisplaySec(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].timestamp));
-        ch += ",\"ch\":"; ch += String(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].channel);
-        ch += ",\"dur\":"; ch += String(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].durationSec);
-        ch += ",\"start\":"; ch += String(func__Simple_ChargeDisplaySec(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].startSec));
-        uint8_t status = SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].status;
+        uint8_t uint8_t__status = SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].status;
         uint8_t uint8_t__channel = SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].channel;
-        if (status == 3u && BOOL__G__ChargeRecover[uint8_t__channel - 1u]) status = 0u;
-        ch += ",\"status\":\"";
-        ch += status == 1u ? "complete" : status == 2u ? "partial" : status == 3u ? "charging" : "unknown";
-        ch += "\"}";
-        SIMPLE_WEB_SERVER_T__G__Server.sendContent(ch);
+        const char *char__ptr_statusText;
+        if ((uint8_t__status == 3u) && (uint8_t__channel >= 1u) &&
+            (BOOL__G__ChargeRecover[uint8_t__channel - 1u] != false))
+        {
+            uint8_t__status = 0u;
+        }
+        char__ptr_statusText = (uint8_t__status == 1u) ? "complete"
+                             : (uint8_t__status == 2u) ? "partial"
+                             : (uint8_t__status == 3u) ? "charging" : "unknown";
+        (void)snprintf(char__buf, sizeof(char__buf),
+            "%s{\"ts\":%lu,\"ch\":%u,\"dur\":%lu,\"start\":%lu,\"status\":\"%s\"}",
+            (uint8_t__i != 0u) ? "," : "",
+            (unsigned long)func__Simple_ChargeDisplaySec(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].timestamp),
+            (unsigned)uint8_t__channel,
+            (unsigned long)SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].durationSec,
+            (unsigned long)func__Simple_ChargeDisplaySec(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].startSec),
+            char__ptr_statusText);
+        SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
+        func__Simple_DrainSerial();
+        yield();
     }
     SIMPLE_WEB_SERVER_T__G__Server.sendContent("]}");
+}
+/* ==================== Watchdog self-test ==================== */
+/**
+ * @brief Admin-only hook: force one real watchdog reset so the user can see
+ *        the whole chain (reset, new boot reason, lamp recovery) on hardware.
+ *        The response leaves first, then the CPU is held until the watchdog
+ *        fires; the one-shot guard lives in simple_boot.h.
+ */
+static void func__Simple_HttpWatchdogTest(void)
+{
+    if (!func__Simple_IsAdmin())
+    {
+        SIMPLE_WEB_SERVER_T__G__Server.send(403, "application/json", "{\"ok\":0,\"e\":\"admin\"}");
+        return;
+    }
+    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    SIMPLE_WEB_SERVER_T__G__Server.send(200, "application/json",
+        "{\"ok\":1,\"reboot\":1,\"cause\":\"watchdog\"}");
+    delay(60u);
+    (void)func__Simple_BootWatchdogSelfTest();
 }
 /* ==================== - JSON + query ==================== */
 /** @brief Apply authoritative browser time and expire history in the new user dates. */
@@ -1193,11 +1232,20 @@ static void func__Simple_HttpDownloadAllDays(void)
         int__kind = SimpleLogCodec::begin(file__day, codec);
         if (int__kind == 1)
         {
+            uint16_t uint16_t__rows = 0u;
             while (SimpleLogCodec::next(file__day, codec))
             {
                 if (SimpleLogCodec::text(codec, char__row, sizeof(char__row)) != 0u)
                 {
                     SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__row);
+                }
+                /* v1.122: a full day file must never hold the CPU for a whole
+                   watchdog window while the browser downloads the log. */
+                uint16_t__rows++;
+                if ((uint16_t__rows % 200u) == 0u)
+                {
+                    func__Simple_DrainSerial();
+                    yield();
                 }
             }
         }

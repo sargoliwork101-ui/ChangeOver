@@ -19,6 +19,7 @@
 #include <stdbool.h>
 #include "simple_config.h"
 #include "simple_state.h"
+#include "simple_boot.h"
 #include "simple_panel.h"
 #include "simple_link.h"
 #include "simple_auth.h"
@@ -37,6 +38,7 @@ void setup(void)
     BOOL__G__FsOk = LittleFS.begin(false);
 #endif
     BOOL__G__FsMountFailed = (BOOL__G__FsOk == false);
+    func__Simple_BootReasonBoot(func__Simple_BootReasonDetect());
     func__Simple_CryptoKeyInit();
     func__Simple_AuthLoad();
     func__Simple_ThemeLoad();
@@ -68,6 +70,7 @@ void setup(void)
     SIMPLE_WEB_SERVER_T__G__Server.on("/t", HTTP_GET, func__Simple_HttpTelemetry);
     SIMPLE_WEB_SERVER_T__G__Server.on("/charts", HTTP_GET, func__Simple_HttpCharts);
     SIMPLE_WEB_SERVER_T__G__Server.on("/diag", HTTP_GET, func__Simple_HttpDiag);
+    SIMPLE_WEB_SERVER_T__G__Server.on("/wdt/test", HTTP_POST, func__Simple_HttpWatchdogTest);
     SIMPLE_WEB_SERVER_T__G__Server.on("/work/reset", HTTP_POST, func__Simple_HttpWorkReset);
     SIMPLE_WEB_SERVER_T__G__Server.on("/time", HTTP_POST, func__Simple_HttpTimeSync);
     SIMPLE_WEB_SERVER_T__G__Server.on("/login", HTTP_POST, func__Simple_HttpLogin);

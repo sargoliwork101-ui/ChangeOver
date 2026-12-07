@@ -615,11 +615,24 @@ typedef SimWiFiUDP WiFiUDP;
 extern SimWiFi WiFi;
 /* ==================== ESP: ==================== */
 struct SimRestartRequest {};
+/* Reset causes as ESP8266 reports them (Esp.h REASON_*). */
+#define REASON_DEFAULT_RST      0u
+#define REASON_WDT_RST          1u
+#define REASON_EXCEPTION_RST    2u
+#define REASON_SOFT_WDT_RST     3u
+#define REASON_SOFT_RESTART     4u
+#define REASON_DEEP_SLEEP_AWAKE 5u
+#define REASON_EXT_SYS_RST      6u
+struct SimResetInfo { uint32_t reason; };
 class SimEsp
 {
 public:
     void restart(void) { throw SimRestartRequest(); }
     uint32_t getChipId(void) const { return 0x00A5C0DEu; }
+    SimResetInfo *getResetInfoPtr(void) { return &resetInfo; }
+    void simSetResetReason(uint32_t uint32_t__reason) { resetInfo.reason = uint32_t__reason; }
+private:
+    SimResetInfo resetInfo = { REASON_DEFAULT_RST };
 };
 extern SimEsp ESP;
 #endif /* SIM_STUB_ARDUINO_H */

@@ -1976,10 +1976,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="form-actions"><button class="btn action danger" type="button" title="پاک‌کردن دادهٔ انتخاب‌شده" aria-label="پاک‌کردن دادهٔ انتخاب‌شده"  onclick="uiAction(this,()=>admClear(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>پاک‌کردن</span></button><button class="btn action danger" type="button" title="فرمت حافظه و حذف همهٔ تاریخچه‌ها" aria-label="فرمت حافظه و حذف همهٔ تاریخچه‌ها" id="admFormat" onclick="uiAction(this,()=>evtfmt(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>فرمت</span></button></div></div><p class="setting-note">حذف برگشت‌پذیر نیست؛ «لاگ» همهٔ روزها را پاک می‌کند و «فرمت» همهٔ تاریخچه‌ها را. رمزها حفظ می‌شوند.</p></div></details>
 <details class="setting-panel admin-section danger-zone"><summary><svg class="glyph" aria-hidden="true"><use href="#i-reset"/></svg><span>بازگشت کارخانهٔ پنل</span></summary>
 <div class="setting-body"><p class="setting-note">همهٔ داده‌ها و رمزهای پنل پاک می‌شوند و هر دو زمان آمار کار دورهٔ تازه‌ای را شروع می‌کنند؛ وای‌فای قطع می‌شود. برد اصلی و کالیبراسیون دست‌نخورده می‌مانند. پیش از اجرا تأیید لازم است.</p><button class="btn action danger" type="button" id="admFactoryReset" title="خام‌کردن پنل" aria-label="خام‌کردن پنل" onclick="uiAction(this,()=>factoryResetPanel(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>خام‌کردن کامل پنل</span></button></div></details>
-<div class="gmsg" id="admCardMsg"></div></section>
+<div class="setting-body"><p class="setting-note" id="admBootNote">آخرین دلیل روشن‌شدن: —</p><button class="btn action" type="button" id="admWdtTest" title="آزمایش واچ‌داگ: دستگاه یک بار ریست می‌شود" aria-label="آزمایش واچ‌داگ" onclick="uiAction(this,()=>admWatchdogTest(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-save"/></svg><span>آزمایش واچ‌داگ</span></button></div><div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۱</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۲</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -2987,6 +2987,7 @@ setTxt('stChargeTime', fmtSecLive(g_diagBase.charge+Math.floor(g_diagChargeAccum
 }
 function renderDiag(j){
 if(!j) return;
+admBootNote(j);
 let period=j.workPeriod,periodOk=j.valid&&period&&period.valid;
 g_workReason=periodOk?0:period&&period.reason||1;
 const notices={1:'در انتظار اطلاعات تازهٔ برد',2:'حافظه در دسترس نیست؛ ذخیرهٔ آمار ممکن نیست.',3:'آمار قبلی خوانده نشد. مدیر می‌تواند از اطلاعات فنی، فقط آمار کار را دوباره شروع کند؛ خام‌کردن پنل لازم نیست.',4:'آمار ذخیره‌شده با وضعیت فعلی برد سازگار نیست؛ مدیر از اطلاعات فنی فقط آمار کار را دوباره شروع کند.',5:'زمان شارژ برد از مبنای ذخیره‌شده کمتر است؛ مدیر فقط آمار کار را دوباره شروع کند.',6:'زمان کارکرد برد از مبنای ذخیره‌شده کمتر است؛ مدیر فقط آمار کار را دوباره شروع کند.',7:'شروع آمار هنوز ذخیره نشده؛ تلاش دوباره خودکار است.'};
@@ -3507,6 +3508,18 @@ admCall('/clock',{}).then(function(x){
 if(x.status===200){ admUnlock('ادمین'); return; }
 admOpen();
 }).catch(function(){ admOpen(); });
+}
+function admWatchdogTest(){
+if(!admReady){admOpen();return Promise.resolve(null);}
+if(!confirm('دستگاه یک بار عمداً ریست می‌شود تا واچ‌داگ آزمایش شود. ادامه می‌دهید؟')) return Promise.resolve(null);
+return admPost('/wdt/test',{}, 'آزمایش واچ‌داگ شروع شد').catch(function(){});
+}
+function admBootNote(j){
+let el=document.getElementById('admBootNote');
+if(!el||!j) return;
+let names={first:'اولین روشن شدن',power:'قطع و وصل برق',watchdog:'واچ‌داگ (گیر کردن برنامه)',software:'ریست نرم‌افزاری',exception:'خطای سخت‌افزاری',deep_sleep:'خواب عمیق',unknown:'نامشخص'};
+let why=names[j.lastBoot]||'نامشخص';
+el.textContent='آخرین دلیل روشن‌شدن: '+why+' — شمارهٔ بوت: '+(j.resetCount||0);
 }
 function admWifi(){
 let ssid=document.getElementById('admSsid'), pass=document.getElementById('admWpass');

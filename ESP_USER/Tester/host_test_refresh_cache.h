@@ -81,7 +81,11 @@ static void func__T_TestRefreshCache(void)
         func__T_Check(strcmp(func__Simple_AssetEtag(SIMPLE_HTTP_ASSET_PAGE),
                              func__Simple_AssetEtag(SIMPLE_HTTP_ASSET_PACK_JS)) != 0,
                       "هر دارایی ETag مستقل خودش را دارد");
-        func__T_Check(strstr(func__Simple_AssetEtag(SIMPLE_HTTP_ASSET_PAGE), "121") != NULL,
-                      "ETag با نسخهٔ جاری فریم‌ور عوض می‌شود");
+        {
+            char char__version[8];
+            (void)snprintf(char__version, sizeof(char__version), "%u", (unsigned)SIMPLE_ESP_FW_VERSION);
+            func__T_Check(strstr(func__Simple_AssetEtag(SIMPLE_HTTP_ASSET_PAGE), char__version) != NULL,
+                          "ETag با نسخهٔ جاری فریم‌ور عوض می‌شود");
+        }
     }
 }
