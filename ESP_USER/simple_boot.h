@@ -95,8 +95,9 @@ static bool func__Simple_BootReasonReadFile(uint32_t *uint32_t__ptr_count, uint8
     char__ptr_name[0] = '\0';
     if (sscanf(char__ptr_line, "%u %15s", &unsigned_int__count, char__ptr_name) == 2)
     {
+        uint8_t uint8_t__stored = func__Simple_BootReasonCodeOfName(char__ptr_name);
         if (uint32_t__ptr_count != NULL) { *uint32_t__ptr_count = (uint32_t)unsigned_int__count; }
-        if (uint8_t__ptr_reason != NULL) { *uint8_t__ptr_reason = func__Simple_BootReasonCodeOfName(char__ptr_name); }
+        if (uint8_t__ptr_reason != NULL) { *uint8_t__ptr_reason = uint8_t__stored; }
         bool__got = true;
     }
     return bool__got;
@@ -127,9 +128,23 @@ static bool func__Simple_BootReasonWriteFile(void)
  */
 static void func__Simple_BootReasonRecord(uint8_t uint8_t__reason)
 {
+    /* Only the CURRENT boot is set here. The previous cause is read from the
+       file by func__Simple_BootReasonBoot and must survive ordinary boots;
+       v1.122 copied it into PREV and erased the real cause one boot later. */
     UINT8_T__G__BootReasonNow = uint8_t__reason;
-    UINT8_T__G__BootReasonPrev = uint8_t__reason;
     BOOL__G__BootReasonStored = false;
+}
+static void func__Simple_BootReasonRecordForced(uint8_t uint8_t__reason);
+/* ==================== BootReasonRecordForced ==================== */
+/**
+ * @brief Set BOTH the current and the reported cause, for the deliberate
+ *        tests that write the record immediately before a real reset.
+ * @param uint8_t__reason Code that the reset will be reported as.
+ */
+static void func__Simple_BootReasonRecordForced(uint8_t uint8_t__reason)
+{
+    func__Simple_BootReasonRecord(uint8_t__reason);
+    UINT8_T__G__BootReasonPrev = uint8_t__reason;
 }
 /* ==================== BootReasonDetect ==================== */
 /**
@@ -170,25 +185,49 @@ static void func__Simple_BootReasonBoot(uint8_t uint8_t__detected)
 {
     uint32_t uint32_t__previousCount = 0u;
     uint8_t uint8_t__previousReason = SIMPLE_BOOT_REASON_FIRST;
-    (void)func__Simple_BootReasonReadFile(&uint32_t__previousCount, &uint8_t__previousReason);
-    UINT8_T__G__BootReasonPrev = uint8_t__previousReason;
-    UINT32_T__G__BootCount = uint32_t__previousCount + 1u;
+    bool bool__havePrevious;
+    bool bool__worthWriting;
+    bool__havePrevious = func__Simple_BootReasonReadFile(&uint32_t__previousCount, &uint8_t__previousReason);
+    UINT8_T__G__BootReasonPrev = (bool__havePrevious != false) ? uint8_t__previousReason
+                                                               : SIMPLE_BOOT_REASON_FIRST;
+    UINT32_T__G__BootCount = uint32_t__previousCount;
     func__Simple_BootReasonRecord(uint8_t__detected);
-    BOOL__G__BootReasonStored = func__Simple_BootReasonWriteFile();
+    /*
+     * The file keeps the last FAULT, never a clean boot: a power-on must not
+     * overwrite a watchdog record, or the evidence the user is looking for
+     * disappears one boot later. Clean boots therefore cost no flash write at
+     * all, and a fault always reaches the file on its own boot.
+     */
+    bool__worthWriting = (uint8_t__detected == SIMPLE_BOOT_REASON_WATCHDOG) ||
+                         (uint8_t__detected == SIMPLE_BOOT_REASON_EXCEPTION) ||
+                         (uint8_t__detected == SIMPLE_BOOT_REASON_UNKNOWN);
+    UINT32_T__G__BootCount = uint32_t__previousCount;
+    if (bool__worthWriting != false)
+    {
+        UINT32_T__G__BootCount = uint32_t__previousCount + 1u;
+        BOOL__G__BootReasonStored = func__Simple_BootReasonWriteFile();
+    }
+    else
+    {
+        BOOL__G__BootReasonStored = true;
+    }
 }
 /* ==================== BootReasonLoadJson ==================== */
 /**
- * @brief Previous boot cause as a JSON object body for /diag.
+ * @brief Boot report for /diag.
+ * lastBoot      = why THIS boot happened (read from the chip, always right)
+ * faultCause    = the cause stored before this boot (what the file knew)
+ * faultCount    = how many times the stored record had to change
  * @return Small JSON fragment; never NULL.
  */
 static const char *func__Simple_BootReasonLoadJson(void)
 {
-    static char CHAR__G__BootJson[96];
+    static char CHAR__G__BootJson[128];
     (void)snprintf(CHAR__G__BootJson, sizeof(CHAR__G__BootJson),
-                   "\"lastBoot\":\"%s\",\"resetCount\":%lu,\"bootNow\":\"%s\"",
+                   "\"lastBoot\":\"%s\",\"faultCause\":\"%s\",\"faultCount\":%lu",
+                   func__Simple_BootReasonName(UINT8_T__G__BootReasonNow),
                    func__Simple_BootReasonName(UINT8_T__G__BootReasonPrev),
-                   (unsigned long)UINT32_T__G__BootCount,
-                   func__Simple_BootReasonName(UINT8_T__G__BootReasonNow));
+                   (unsigned long)UINT32_T__G__BootCount);
     return CHAR__G__BootJson;
 }
 /* ==================== BootWatchdogSelfTest ==================== */
@@ -204,11 +243,14 @@ static bool func__Simple_BootWatchdogSelfTest(void)
     if (BOOL__G__BootWatchdogHookUsed != false) { return false; }
     BOOL__G__BootWatchdogHookUsed = true;
 #if defined(ESP8266) || defined(ESP32)
-    func__Simple_BootReasonRecord(SIMPLE_BOOT_REASON_WATCHDOG);
+    func__Simple_BootReasonRecordForced(SIMPLE_BOOT_REASON_WATCHDOG);
     (void)func__Simple_BootReasonWriteFile();
+    /* No yield from here on. On the chip this loop wedges the CPU until the
+       hardware watchdog resets the board, which is exactly the event the test
+       wants to reproduce. */
     for (;;)
     {
-        /* No yield and no delay: the hardware watchdog must fire. */
+        (void)0;
     }
 #endif
     return true;

@@ -613,7 +613,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="setting-body"><p class="setting-note" id="admBootNote">آخرین دلیل روشن‌شدن: —</p><button class="btn action" type="button" id="admWdtTest" title="آزمایش واچ‌داگ: دستگاه یک بار ریست می‌شود" aria-label="آزمایش واچ‌داگ" onclick="uiAction(this,()=>admWatchdogTest(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-save"/></svg><span>آزمایش واچ‌داگ</span></button></div><div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۲</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۳</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -2153,7 +2153,10 @@ let el=document.getElementById('admBootNote');
 if(!el||!j) return;
 let names={first:'اولین روشن شدن',power:'قطع و وصل برق',watchdog:'واچ‌داگ (گیر کردن برنامه)',software:'ریست نرم‌افزاری',exception:'خطای سخت‌افزاری',deep_sleep:'خواب عمیق',unknown:'نامشخص'};
 let why=names[j.lastBoot]||'نامشخص';
-el.textContent='آخرین دلیل روشن‌شدن: '+why+' — شمارهٔ بوت: '+(j.resetCount||0);
+let txt='این بار چرا روشن شد: '+why;
+if(j.faultCause&&j.faultCause!=='first') txt+=' — آخرین خطای ثبت‌شده: '+(names[j.faultCause]||j.faultCause);
+if(j.faultCount) txt+=' (تعداد: '+j.faultCount+')';
+el.textContent=txt;
 }
 function admWifi(){
 let ssid=document.getElementById('admSsid'), pass=document.getElementById('admWpass');

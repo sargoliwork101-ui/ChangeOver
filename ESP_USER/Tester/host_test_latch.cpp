@@ -3451,6 +3451,7 @@ int main(void)
     func__T_TestClientHoldWindow();
     func__T_TestRealWebServerTicksSerial();
     func__T_TestBootReason();
+    func__T_TestBootCauseSurvivesManyBoots();
     func__T_TestBootReasonFiles();
     func__T_TestHeavyPathsAreBounded();
     func__T_TestChartBatteryAndBounds();

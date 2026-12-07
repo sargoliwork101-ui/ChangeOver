@@ -519,7 +519,10 @@ static void func__Simple_HttpWorkReset(void)
 static void func__Simple_HttpDiag(void)
 {
     uint32_t uint32_t__now = (uint32_t)millis();
-    char char__buf[768];
+    /* v1.123: a 768-byte local lived on a 4 KB stack; static keeps the
+       request path's stack flat, and the size still covers the longest row. */
+    static char CHAR__G__DiagBuf[SIMPLE_DIAG_ROW_MAX];
+    char *char__buf = CHAR__G__DiagBuf;
     uint8_t uint8_t__i;
     if ((uint32_t__now - UINT32_T__G__LastDiagReqMs) > 5000u)
     {
@@ -530,23 +533,23 @@ static void func__Simple_HttpDiag(void)
     SIMPLE_WEB_SERVER_T__G__Server.send(200, "application/json", "");
     /* v1.122: fixed buffer + one send per field group; no heap String per
        field, so a refresh burst cannot fragment the ESP heap. */
-    (void)snprintf(char__buf, sizeof(char__buf),
+    (void)snprintf(char__buf, sizeof(CHAR__G__DiagBuf),
         "{\"valid\":%u,\"totalChargeSec\":%lu,\"workPeriod\":%s,\"chargeCount\":%lu,"
         "\"chargeCountCh1\":%lu,\"chargeCountCh2\":%lu,\"chargeSecCh1\":%lu,"
-        "\"chargeSecCh2\":%lu,\"uptimeSec\":%lu,\"resetCount\":%lu,"
-        "\"lastBoot\":\"%s\",\"bootNow\":\"%s\",\"boardTime\":%lu,\"panelTime\":%lu,"
+        "\"chargeSecCh2\":%lu,\"uptimeSec\":%lu,\"faultCount\":%lu,"
+        "\"lastBoot\":\"%s\",\"faultCause\":\"%s\",\"boardTime\":%lu,\"panelTime\":%lu,"
         "\"timeOk\":%u,",
         (BOOL__G__DiagValid != false) ? 1u : 0u,
         (unsigned long)UINT32_T__G__TotalChargeSec, func__Simple_WorkPublic().c_str(),
         (unsigned long)UINT32_T__G__ChargeCount, (unsigned long)UINT32_T__G__ChargeCountCh1,
         (unsigned long)UINT32_T__G__ChargeCountCh2, (unsigned long)UINT32_T__G__ChargeSecCh1,
         (unsigned long)UINT32_T__G__ChargeSecCh2, (unsigned long)UINT32_T__G__UptimeSec,
-        (unsigned long)UINT32_T__G__BootCount, func__Simple_BootReasonName(UINT8_T__G__BootReasonPrev),
-        func__Simple_BootReasonName(UINT8_T__G__BootReasonNow), (unsigned long)UINT32_T__G__BoardTimeSec,
+        (unsigned long)UINT32_T__G__BootCount, func__Simple_BootReasonName(UINT8_T__G__BootReasonNow),
+        func__Simple_BootReasonName(UINT8_T__G__BootReasonPrev), (unsigned long)UINT32_T__G__BoardTimeSec,
         (unsigned long)(func__Simple_TimeBootReady() ? func__Simple_NowSec() : 0u),
         (func__Simple_TimeBootReady() ? 1u : 0u));
     SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
-    (void)snprintf(char__buf, sizeof(char__buf),
+    (void)snprintf(char__buf, sizeof(CHAR__G__DiagBuf),
         "\"clockFix\":{\"count\":%lu,\"last\":%lu,\"dates\":[",
         (unsigned long)UINT32_T__G__TimeUserFixCount, (unsigned long)UINT32_T__G__TimeUserFixLastSec);
     SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
@@ -564,17 +567,17 @@ static void func__Simple_HttpDiag(void)
             uint32_t__date = UINT32_T__G__TimeUserFixDates[uint8_t__slot];
             if (uint32_t__date < SIMPLE_TIME_VALID_MIN) continue;
             if (!bool__first) SIMPLE_WEB_SERVER_T__G__Server.sendContent(",");
-            (void)snprintf(char__buf, sizeof(char__buf), "%lu", (unsigned long)uint32_t__date);
+            (void)snprintf(char__buf, sizeof(CHAR__G__DiagBuf), "%lu", (unsigned long)uint32_t__date);
             SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
             bool__first = false;
         }
     }
-    (void)snprintf(char__buf, sizeof(char__buf), "]},\"errCount\":%lu,\"powerCount\":%lu,\"errors\":[",
+    (void)snprintf(char__buf, sizeof(CHAR__G__DiagBuf), "]},\"errCount\":%lu,\"powerCount\":%lu,\"errors\":[",
                    (unsigned long)UINT8_T__G__DiagErrorCount, (unsigned long)UINT8_T__G__PowerEventCount);
     SIMPLE_WEB_SERVER_T__G__Server.sendContent(char__buf);
     for (uint8_t__i = 0u; uint8_t__i < UINT8_T__G__DiagErrorCount; uint8_t__i++)
     {
-        (void)snprintf(char__buf, sizeof(char__buf),
+        (void)snprintf(char__buf, sizeof(CHAR__G__DiagBuf),
             "%s{\"ts\":%lu,\"fault\":%lu,\"vin\":%lu,\"vpack\":%lu,\"vlow\":%lu,"
             "\"vhigh\":%lu,\"s1\":%lu,\"s2\":%lu}",
             (uint8_t__i != 0u) ? "," : "",
@@ -593,7 +596,7 @@ static void func__Simple_HttpDiag(void)
     SIMPLE_WEB_SERVER_T__G__Server.sendContent("],\"power\":[");
     for (uint8_t__i = 0u; uint8_t__i < UINT8_T__G__PowerEventCount; uint8_t__i++)
     {
-        (void)snprintf(char__buf, sizeof(char__buf),
+        (void)snprintf(char__buf, sizeof(CHAR__G__DiagBuf),
             "%s{\"off\":%lu,\"on\":%lu,\"dur\":%lu}",
             (uint8_t__i != 0u) ? "," : "",
             (unsigned long)SIMPLE_POWER_EVENT_T__G__PowerEvents[uint8_t__i].offTime,
@@ -617,7 +620,7 @@ static void func__Simple_HttpDiag(void)
         char__ptr_statusText = (uint8_t__status == 1u) ? "complete"
                              : (uint8_t__status == 2u) ? "partial"
                              : (uint8_t__status == 3u) ? "charging" : "unknown";
-        (void)snprintf(char__buf, sizeof(char__buf),
+        (void)snprintf(char__buf, sizeof(CHAR__G__DiagBuf),
             "%s{\"ts\":%lu,\"ch\":%u,\"dur\":%lu,\"start\":%lu,\"status\":\"%s\"}",
             (uint8_t__i != 0u) ? "," : "",
             (unsigned long)func__Simple_ChargeDisplaySec(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].timestamp),

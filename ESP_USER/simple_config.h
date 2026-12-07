@@ -21,7 +21,7 @@
 #define SIMPLE_HELLO_INTERVAL_MS        2000u
 #define SIMPLE_HELLO_TIMEOUT_MS         6000u
 #define SIMPLE_ESP_ROLE_USER            1u
-#define SIMPLE_ESP_FW_VERSION           122u
+#define SIMPLE_ESP_FW_VERSION           123u
 #define SIMPLE_TLM_FLAG_LINK_OK         0x40u
 #define SIMPLE_MSG_TLM_LIVE             0x10u
 #define SIMPLE_MSG_TIME_SYNC            0x30u
@@ -109,6 +109,9 @@
 #define SIMPLE_CHART_JOURNAL_FILE       "/charts.jrn"
 #define SIMPLE_CHART_JOURNAL_MAX_BYTES  1024u
 #define SIMPLE_CHART_FILE_MAX_BYTES     9216u
+/* Longest single /diag row: 8 numeric fields, timestamp and labels.
+   Kept as a named constant so the buffer never rides on the 4 KB stack. */
+#define SIMPLE_DIAG_ROW_MAX             448u
 #define SIMPLE_DIAG_MAX_ERRORS          10u
 #define SIMPLE_DIAG_MAX_POWER_EVENTS    20u
 #define SIMPLE_USERS_MAX                1u

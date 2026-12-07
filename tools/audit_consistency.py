@@ -2062,6 +2062,15 @@ def sec_refresh_cache():
     m = re.search(r"#define\s+SIMPLE_WIFI_CLIENT_HOLD_MS\s+(\d+)u", cfg)
     ok(m is not None and int(m.group(1)) >= 60000,
        "client hold window is shorter than one slow refresh")
+    boot = read("ESP_USER/simple_boot.h")
+    ok("faultCause" in boot and "faultCount" in boot,
+       "boot reason file does not keep the last fault and its count")
+    ok("Only the CURRENT boot is set here" in boot,
+       "recording a boot also overwrites the stored fault (regression)")
+    ok("bool__worthWriting" in boot,
+       "the boot record is rewritten on every clean boot (flash wear)")
+    ok("SIMPLE_DIAG_ROW_MAX" in cfg and "CHAR__G__DiagBuf" in http,
+       "/diag row buffer is not a named static (4 KB stack risk)")
 def main():
     ids = sec_ids()
     sec_counts()
