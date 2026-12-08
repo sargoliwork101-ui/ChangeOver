@@ -21,7 +21,7 @@
 #define SIMPLE_HELLO_INTERVAL_MS        2000u
 #define SIMPLE_HELLO_TIMEOUT_MS         6000u
 #define SIMPLE_ESP_ROLE_USER            1u
-#define SIMPLE_ESP_FW_VERSION           122u
+#define SIMPLE_ESP_FW_VERSION           121u
 #define SIMPLE_TLM_FLAG_LINK_OK         0x40u
 #define SIMPLE_MSG_TLM_LIVE             0x10u
 #define SIMPLE_MSG_TIME_SYNC            0x30u
@@ -158,14 +158,7 @@
 #define SIMPLE_LOG_VSTEP_MV             500u
 #define SIMPLE_LOG_HEARTBEAT_MS         3600000u
 #define SIMPLE_LOG_DRAIN_RETRY_MS       30000u
-/*
- * [EN] 1000 ms was shorter than one write of a 2048-byte chunk on a weak Wi-Fi
- *      link (16 KB/s already needs 128 ms, and a retried frame much more), so a
- *      single hiccup aborted the write under the streaming loop and left the
- *      browser waiting for the rest of the page. 5000 ms is still far below the
- *      15 s whole-page ceiling, so a dead client cannot hold the loop.
- */
-#define SIMPLE_HTTP_SEND_TIMEOUT_MS     5000u
+#define SIMPLE_HTTP_SEND_TIMEOUT_MS     1000u
 #define SIMPLE_HTTP_ROOT_MAX_MS         15000u
 #define SIMPLE_CHARGE_HISTORY_FILE      "/charge_hist.json"
 #define SIMPLE_DIAG_FILE                "/diag.json"

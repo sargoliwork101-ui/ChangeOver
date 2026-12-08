@@ -176,20 +176,6 @@ static void func__Simple_HttpRoot(void)
 #endif
     }
 }
-/* ==================== Liveness probe ==================== */
-/**
- * @brief Answer a few bytes that prove the web server is alive.
- *        The first check when "the page does not refresh": /ping answering and
- *        / not answering means the board is up and the big page is the problem;
- *        /ping silent too means the board itself is not reachable.
- */
-static void func__Simple_HttpPing(void)
-{
-    BOOL__G__BrowserSeen = true;
-    UINT32_T__G__LastBrowserPollMs = (uint32_t)millis();
-    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
-    SIMPLE_WEB_SERVER_T__G__Server.send(200, "text/plain", "pong");
-}
 /* ==================== - boardTime ==================== */
 static void func__Simple_HttpTelemetry(void)
 {

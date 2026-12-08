@@ -2347,7 +2347,6 @@ static void func__T_TestSingleSessionPolicy(void)
     /* تست هاست setup() را صدا نمی‌زند؛ مسیرهای HTTP خود برنامه اینجا ثبت می‌شوند */
     SIMPLE_WEB_SERVER_T__G__Server.on("/login", HTTP_POST, func__Simple_HttpLogin);
     SIMPLE_WEB_SERVER_T__G__Server.on("/logout", HTTP_POST, func__Simple_HttpLogout);
-    SIMPLE_WEB_SERVER_T__G__Server.on("/ping", HTTP_GET, func__Simple_HttpPing);
     SIMPLE_WEB_SERVER_T__G__Server.on("/t", HTTP_GET, func__Simple_HttpTelemetry);
     BOOL__G__FsOk = LittleFS.begin();
     func__Simple_CryptoKeyInit();
