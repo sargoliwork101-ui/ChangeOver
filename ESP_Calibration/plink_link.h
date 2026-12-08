@@ -1380,9 +1380,11 @@ static void func__Esp_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
         return;
     }
     /*
-     * [EN] Keep the 30-second active-user report independent of our local
-     *      input estimate: the STM32 makes the battery decision and its view
-     *      may differ while telemetry is stale or still starting.
+     * [EN] Back to the bench-proven one-second renewal (2026-12-08): the STM32
+     *      hold was restored to 15 s, so a renewal every 30 s could not bridge
+     *      it. The renewal stays independent of our own input estimate: the
+     *      STM32 makes the battery decision, and a stale mains flag must never
+     *      stop it.
      */
     if ((UINT8_T__G__LutTxStage == 0u) &&
         ((bool__clientConnected != BOOL__G__WifiLastReportedConnected) ||

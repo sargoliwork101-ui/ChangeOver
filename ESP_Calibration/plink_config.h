@@ -74,7 +74,7 @@
 #define ESP_HELLO_INTERVAL_MS       2000u
 #define ESP_HELLO_TIMEOUT_MS        6000u
 #define ESP_ESP_ROLE_CALIBRATION    2u
-#define ESP_ESP_FW_VERSION          140u
+#define ESP_ESP_FW_VERSION          141u
 /*
  * [EN] Per-channel point cap, identical to CAL_LUT_POINTS_MAX on the board.
  */
@@ -93,7 +93,8 @@
 #define ESP_WIFI_CYCLE_ON_MS        60000u
 #define ESP_WIFI_CYCLE_OFF_MS       120000u
 #define ESP_WIFI_BAT_CUTOFF_PCT     20u
-#define ESP_WIFI_CLIENT_REPORT_MS   30000u
+/* [EN] Back to the bench-proven one-second report (2026-12-08). */
+#define ESP_WIFI_CLIENT_REPORT_MS   1000u
 /*
  * [EN] v1.112 (user order 2026-10-25: "you may lower the Wi-Fi power"): on
  * battery the antenna stays at maximum only while somebody is really

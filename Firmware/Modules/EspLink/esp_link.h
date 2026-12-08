@@ -147,6 +147,10 @@
  *        - Whenever mains input is present OR a user is connected (with
  *          battery >= cutoff): ESP stays continuously ON at maximum antenna
  *          TX power, and the 30-minute battery idle timer resets.
+ *        - The ESP repeats the 1-byte "client connected" report every second
+ *          while on battery (2026-12-08: the 30-second cadence was reverted to
+ *          the bench-proven one). One accepted report keeps ESP awake for
+ *          ESPLINK_WIFI_CLIENT_HOLD_MS, which covers several lost reports.
  */
 #define ESPLINK_MSG_WIFI_CLIENT_STATE       0x33u
 #define ESPLINK_WIFI_IDLE_LOW_POWER_MS      1800000u
@@ -162,7 +166,7 @@
 #define ESPLINK_WIFI_BAT_CUTOFF_PCT              20u
 #define ESPLINK_WIFI_BAT_CUTOFF_MIN_PCT           0u
 #define ESPLINK_WIFI_BAT_CUTOFF_MAX_PCT         100u
-#define ESPLINK_WIFI_CLIENT_HOLD_MS           180000u
+#define ESPLINK_WIFI_CLIENT_HOLD_MS            15000u
 /*
  * ==================== Handshake / (v1.111) ====================
  * [EN] User order 2026-10-25: "the board and the ESP must shake hands so I can

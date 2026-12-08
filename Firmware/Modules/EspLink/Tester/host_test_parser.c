@@ -106,8 +106,9 @@ const app_config_t APP_CONFIG =
  * [EN] Field symptom: the board is already in its battery OFF/ON cycle, a
  *      user joins during the one-minute ON window, and the panel stays open.
  *      A single valid 0x33 report must restart the 30-minute idle window, and
- *      regular 30-second reports must keep CH_PD on indefinitely. The
- *      exact byte string below is the frame the ESP transmits on the wire.
+ *      the regular one-second reports on battery must keep CH_PD on
+ *      indefinitely. The exact byte string below is the frame the ESP
+ *      transmits on the wire.
  */
 static void test_active_session_escapes_power_cycle(void)
 {
@@ -143,20 +144,20 @@ static void test_active_session_escapes_power_cycle(void)
     CHECK(func__EspLink_IsPowerOn() == true);
     CHECK(func__EspLink_GetBatteryIdleElapsedMs() < 1800000u);
 
-    /* The ESP reports on connection and then every 30 seconds. Run through
-       the original 30-minute boundary and the next OFF/ON period. */
+    /* The ESP reports on connection and then every second while on battery.
+       Run through the original 30-minute boundary and the next OFF/ON period. */
     func__EspLink_HostTest_Reset();
     func__EspLink_SetBatteryPercent(50u);
     for (second = 0u; second < 1980u; second++)
     {
-        if (((second % 30u) == 0u) && (second != 900u) && (second != 930u))
+        if ((second != 900u) && (second != 901u))
         {
             feed_frame((uint8_t)ESPLINK_MSG_WIFI_CLIENT_STATE,
                        &connected, 1u, false);
         }
-        /* Two consecutive reports are deliberately lost at 900/930 s. The
-           180-second hold must still consider the user active at 959 s. */
-        if (second == 959u)
+        /* Two consecutive reports are deliberately lost at 900/901 s. The
+           15-second hold must still consider the user active at 910 s. */
+        if (second == 910u)
         {
             CHECK(func__EspLink_IsWifiClientConnected() == true);
         }

@@ -21,7 +21,7 @@
 #define SIMPLE_HELLO_INTERVAL_MS        2000u
 #define SIMPLE_HELLO_TIMEOUT_MS         6000u
 #define SIMPLE_ESP_ROLE_USER            1u
-#define SIMPLE_ESP_FW_VERSION           120u
+#define SIMPLE_ESP_FW_VERSION           121u
 #define SIMPLE_TLM_FLAG_LINK_OK         0x40u
 #define SIMPLE_MSG_TLM_LIVE             0x10u
 #define SIMPLE_MSG_TIME_SYNC            0x30u
@@ -35,7 +35,13 @@
 #define SIMPLE_WIFI_CYCLE_PERIOD_MS     180000u
 #define SIMPLE_WIFI_BAT_CUTOFF_PCT      20u
 #define SIMPLE_WIFI_CLIENT_HOLD_MS      10000u
-#define SIMPLE_WIFI_CLIENT_REPORT_MS    30000u
+/*
+ * [EN] Back to the one-second keepalive proven on the bench (2026-12-08): with
+ *      the 30-second cadence a Wi-Fi drop could be reported late, so the field
+ *      panel lost its network window. The STM32 hold covers more than one
+ *      report, so the traffic stays bounded.
+ */
+#define SIMPLE_WIFI_CLIENT_REPORT_MS    1000u
 #define SIMPLE_WIFI_TX_MAX_DBM          20.5f
 #define SIMPLE_WIFI_TX_LOW_DBM          0.0f
 #define SIMPLE_WIFI_DNS_PORT            53u

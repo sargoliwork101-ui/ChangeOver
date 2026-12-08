@@ -127,7 +127,7 @@
       ]
     }
   },
-  "outside_directories": ["Calibration Data", "Documentation", "tools"],
+  "outside_directories": ["Calibration Data", "deliverables", "Documentation", "tools"],
   "outside_files": [
     ".gitignore",
     "AI_AGENT_RULES.md",

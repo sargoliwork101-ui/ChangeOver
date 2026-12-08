@@ -702,9 +702,11 @@ static void func__Simple_WifiPowerSaveTick(uint32_t uint32_t__nowMs)
     uint32_t uint32_t__cycleOffMs = func__Simple_BoardParam(SIMPLE_PARAM_WIFI_CYCLE_OFF_MS);
     BOOL__G__WifiClientConnected = bool__clientConnected;
     /*
-     * [EN] The STM32 owns the battery decision and may see a different input
-     *      state (telemetry can be stale). Once a user is active, keep the
-     *      30-second keepalive going regardless of our input estimate.
+     * [EN] Back to the bench-proven one-second renewal (2026-12-08): the STM32
+     *      hold was restored to 15 s, so a renewal every 30 s could not bridge
+     *      it. The renewal stays independent of our own input estimate: the
+     *      STM32 makes the battery decision, and a stale mains flag must never
+     *      stop it. Nine bytes per second is cheaper than a dropped panel.
      */
     if ((bool__clientConnected != BOOL__G__WifiLastReportedConnected) ||
         (bool__clientConnected &&

@@ -85,7 +85,7 @@ function panel(fetchImpl){
     options.signal.addEventListener('abort',()=>{const e=new Error('aborted');e.name='AbortError';reject(e);});
    });
    const pending=w.poll();
-   check(timers.length===1 && timers[0].ms===2500,'telemetry poll has a bounded connection deadline');
+   check(timers.length===1 && timers[0].ms===6000,'telemetry poll has a bounded connection deadline');
    timers[0].fn();await pending;
    check(!indicator(w).on && indicator(w).text==='قطع','a hung connection times out to disconnected instead of staying green');
   }finally{dom.window.close();}
@@ -95,7 +95,12 @@ function panel(fetchImpl){
   try{
    w.render(frame(true));
    const realNow=w.Date.now;
-   w.Date.now=()=>realNow()+3000;
+   /* A slow but healthy poll loop must keep the light on ... */
+   w.Date.now=()=>realNow()+5000;
+   w.tickDiagClocks();
+   check(indicator(w).on,'a slow but still running poll loop keeps the link light on');
+   /* ... only a polling loop that really stopped turns it off. */
+   w.Date.now=()=>realNow()+7000;
    w.tickDiagClocks();
    w.Date.now=realNow;
    check(!indicator(w).on,'freshness watchdog turns off a light if polling itself stops');

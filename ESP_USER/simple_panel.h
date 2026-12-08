@@ -611,7 +611,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۰</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۱</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -1266,9 +1266,11 @@ function pollChartsVolt(){
 const range=chartRanges.volt;
 if(chartRequest && chartRequestRange===range) return chartRequest;
 if(chartAbort) chartAbort.abort();
+/* A burst is dropped while another one is in flight, so a modest deadline
+ * keeps only a hung request from blocking the chart forever. */
 const id=++chartRequestId,epoch=historyEpoch,ac=new AbortController();
 chartAbort=ac;chartRequestRange=range;
-const timer=setTimeout(()=>ac.abort(),8000);
+const timer=setTimeout(()=>ac.abort(),20000);
 const request=(async()=>{
 try{
 const r=await fetch('/charts?range='+range,{cache:'no-store',signal:ac.signal});
@@ -1399,9 +1401,11 @@ if(!el) return;
 if(el.className!==cls) el.className=cls;
 }
 let g_boardLinkShown=false;
+let g_lastPollAt=0;
 function setHdrLink(on){
 let linked=(on===1||on===true),dot=document.getElementById('hdrDot');
 g_boardLinkShown=linked;
+if(!linked) g_lastPollAt=0;
 setCls(dot,'dot'+(linked?' on':''));
 setTxt('hdrText',linked?'متصل':'قطع');
 }
@@ -1602,7 +1606,12 @@ let g_tlmReceiveAt=0;
 let g_linkPollSerial=0,g_linkPollAbort=null;
 function tickDiagClocks(){
 let now=Date.now();
-if(g_boardLinkShown && ((now-g_tlmReceiveAt)>2500)) setHdrLink(false);
+/*
+ * The freshness watchdog exists to catch a polling loop that stopped, not a
+ * busy board: it only fires when no request was even started for 6 s.
+ */
+let lastSign=Math.max(g_lastPollAt,g_tlmReceiveAt);
+if(g_boardLinkShown && ((now-lastSign)>6000)) setHdrLink(false);
 if(!g_diagBase) return;
 if(document.hidden){ g_diagChargeTickAt=now; return; }
 let extra=Math.floor((now-g_diagBase.at)/1000);
@@ -1665,17 +1674,25 @@ const serial=++g_linkPollSerial;
 if(g_linkPollAbort) g_linkPollAbort.abort();
 const controller=new AbortController();
 g_linkPollAbort=controller;
+g_lastPollAt=Date.now();
+/*
+ * A slow reply is not a lost connection: only a real transport error, an HTTP
+ * error or a malformed body may turn the header to "قطع". The deadline exists
+ * only to stop a hung request from piling up; the reply that finally arrives
+ * is still accepted as long as it belongs to the newest request.
+ */
 const timer=setTimeout(function(){
  if(serial!==g_linkPollSerial) return;
  g_linkPollSerial++;g_linkPollAbort=null;
  setHdrLink(false);
  controller.abort();
-},2500);
+},6000);
 try{
  let r=await fetch('/t',{cache:'no-store',signal:controller.signal});
  if(!r.ok) throw Error('telemetry http');
  let j=await r.json();
  if(serial!==g_linkPollSerial) return;
+ g_lastPollAt=Date.now();
  render(j);
 }catch(e){
  if(serial===g_linkPollSerial) setHdrLink(false);

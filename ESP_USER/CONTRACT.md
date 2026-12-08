@@ -9,6 +9,9 @@
   "not_simultaneous_with": "ESP_Calibration",
   "http_routes": [
     "GET /",
+    "GET /about",
+    "GET /about.js",
+    "GET /calendar.js",
     "GET /charts",
     "GET /diag",
     "GET /evt",
@@ -16,6 +19,9 @@
     "GET /evt/dl",
     "GET /evt/fs",
     "GET /latch",
+    "GET /pack",
+    "GET /pack.js",
+    "GET /pack/settings",
     "GET /t",
     "GET /wifi",
     "POST /clear",
@@ -28,6 +34,8 @@
     "POST /latch/reset",
     "POST /login",
     "POST /logout",
+    "POST /pack/replace",
+    "POST /pack/settings",
     "POST /setwifi",
     "POST /time",
     "POST /wifi",
@@ -59,7 +67,7 @@
 | ESP_USER → STM32 | `GET_PARAMS` (`0x02`) | Output: empty request for current parameters |
 | ESP_USER → STM32 | `TIME_SYNC` (`0x30`) | Output: Unix time `u32 LE` |
 | ESP_USER → STM32 | `DIAG_REQ` (`0x31`) | Output: empty request, or one-byte clear request when clearing diagnostics |
-| ESP_USER → STM32 | `WIFI_CLIENT_STATE` (`0x33`) | Connected `1` immediately on connection and every 30 s while active; `0` on disconnect |
+| ESP_USER → STM32 | `WIFI_CLIENT_STATE` (`0x33`) | Connected `1` immediately on connection and every 1 s while active on battery; `0` on disconnect (2026-12-08: the 30 s cadence was reverted to the bench-proven 1 s one) |
 | Browser ↔ ESP_USER | HTTP routes below | Request arguments and response data below |
 
 UART frame: `AA 55`, version `2`, type, payload length `u16 LE`, payload, CRC-16/CCITT-FALSE `u16 LE`; maximum payload 512 bytes. `GET_PARAMS` reads parameter ids 0–170. `SET_PARAM` is used here only for reset-slot ids 200–204.
