@@ -69,6 +69,10 @@ async function waitForLink(w,wanted){
   await waitForLink(w,true);
   check(indicator(w).on&&indicator(w).text==='متصل','live native HTTP telemetry lights the header link');
 
+  /* Liveness probe: real sockets, real server, no mocks. */
+  const ping=await fetch(base+'/ping');
+  check(ping.status===200&&(await ping.text()).trim()==='pong','/ping answers pong so a dead page can be told apart from a dead board');
+
   await stop();
   await waitForLink(w,false);
   check(!indicator(w).on&&indicator(w).text==='قطع','actually stopping the server cuts the green link');

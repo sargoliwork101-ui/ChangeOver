@@ -74,7 +74,7 @@
 #define ESP_HELLO_INTERVAL_MS       2000u
 #define ESP_HELLO_TIMEOUT_MS        6000u
 #define ESP_ESP_ROLE_CALIBRATION    2u
-#define ESP_ESP_FW_VERSION          141u
+#define ESP_ESP_FW_VERSION          142u
 /*
  * [EN] Per-channel point cap, identical to CAL_LUT_POINTS_MAX on the board.
  */
@@ -369,7 +369,8 @@
  */
 #define ESP_LOG_CLOCK_SAVE_MIN_MS    60000u
 #define ESP_LOG_DRAIN_RETRY_MS       30000u
-#define ESP_HTTP_SEND_TIMEOUT_MS     1000u
+/* [EN] One 2048-byte chunk on a weak link may need more than a second. */
+#define ESP_HTTP_SEND_TIMEOUT_MS     5000u
 #define ESP_HTTP_ROOT_MAX_MS         15000u
 /*
  * [EN] v1.131 (owner decision 2026-11-05: "40 KB in total is set aside for

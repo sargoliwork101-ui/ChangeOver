@@ -9,6 +9,7 @@
   "not_simultaneous_with": "ESP_Calibration",
   "http_routes": [
     "GET /",
+    "GET /ping",
     "GET /about",
     "GET /about.js",
     "GET /calendar.js",
