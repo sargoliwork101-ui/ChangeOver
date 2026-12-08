@@ -259,6 +259,8 @@ static uint32_t UINT32_T__G__TimeUserFixDates[SIMPLE_TIME_USER_FIX_DATES_MAX] = 
 static uint8_t UINT8_T__G__TimeUserFixDateCount = 0u;
 static uint8_t UINT8_T__G__TimeUserFixDateNext = 0u;
 static bool BOOL__G__TimeUserFixDirty = false;
+/* Last user correction this file already holds; see func__Simple_TimeSave. */
+static uint32_t UINT32_T__G__TimeUserFixStoredSec = 0u;
 /* ==================== Running clock ==================== */
 /** @brief Return epoch seconds from the active ESP anchor, or zero if unknown. */
 static uint32_t func__Simple_NowSec(void)
@@ -464,6 +466,7 @@ static bool func__Simple_StorageWrite(const char *char__ptr_path, const String &
 static bool func__Simple_TimeStore(void)
 {
     char char__line[512];
+    bool bool__fixDirty = BOOL__G__TimeUserFixDirty;
     uint32_t uint32_t__nowSec = (BOOL__G__TimeFromDisk && !BOOL__G__TimeBoardSeen)
         ? UINT32_T__G__LastSavedTimeSec : func__Simple_NowSec();
     uint32_t uint32_t__offsetSign = (INT64_T__G__ChargeTimeOffsetSec < 0) ? 1u : 0u;
@@ -503,6 +506,13 @@ static bool func__Simple_TimeStore(void)
     INT32_T__G__LastSavedTzSec = INT32_T__G__LogTzSec;
     BOOL__G__TimePairSaveWanted = false;
     BOOL__G__TimeUserFixDirty = false;
+    /*
+     * A correction that this one write already persisted must not make the next
+     * TimeSave write the same file again: before v1.121 every accepted /clock
+     * wrote the clock file twice, and a correction every few seconds (a tab
+     * waking, a refresh) turned into a stream of flash writes that stall Wi-Fi.
+     */
+    if (bool__fixDirty) UINT32_T__G__TimeUserFixStoredSec = UINT32_T__G__TimeUserFixLastSec;
     return true;
 }
 /* ==================== Throttled clock save ==================== */
@@ -514,7 +524,9 @@ static void func__Simple_TimeSave(void)
     uint32_t uint32_t__diff = (uint32_t__nowSec >= UINT32_T__G__LastSavedTimeSec)
         ? uint32_t__nowSec - UINT32_T__G__LastSavedTimeSec
         : UINT32_T__G__LastSavedTimeSec - uint32_t__nowSec;
-    if (!BOOL__G__TimePairSaveWanted && !BOOL__G__TimeUserFixDirty &&
+    bool bool__fixPending = BOOL__G__TimeUserFixDirty &&
+        (UINT32_T__G__TimeUserFixLastSec != UINT32_T__G__TimeUserFixStoredSec);
+    if (!BOOL__G__TimePairSaveWanted && !bool__fixPending &&
         (UINT32_T__G__LastSavedTimeSec != 0u) &&
         (uint32_t__diff < SIMPLE_TIME_ADOPT_DIFF_SEC) &&
         (INT32_T__G__LogTzSec == INT32_T__G__LastSavedTzSec)) return;
@@ -642,6 +654,7 @@ static void func__Simple_TimeLoad(void)
     UINT8_T__G__TimeUserFixDateNext = 0u;
     memset(UINT32_T__G__TimeUserFixDates, 0, sizeof(UINT32_T__G__TimeUserFixDates));
     BOOL__G__TimeUserFixDirty = false;
+    UINT32_T__G__TimeUserFixStoredSec = 0u;
     if (!BOOL__G__FsOk) return;
     File file__clock = LittleFS.open(SIMPLE_TIME_FILE, "r");
     if (!file__clock) return;

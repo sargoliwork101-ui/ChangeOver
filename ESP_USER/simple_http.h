@@ -176,6 +176,23 @@ static void func__Simple_HttpRoot(void)
 #endif
     }
 }
+/* ==================== Heap probe ==================== */
+/**
+ * @brief Report free ESP heap so a slow leak can be told apart from a hang.
+ * @return None. Not part of the user panel; called directly when diagnosing.
+ */
+static void func__Simple_HttpHeap(void)
+{
+    char char__text[128];
+    (void)snprintf(char__text, sizeof(char__text), "{\"free\":%lu,\"writes\":%lu,\"fixDirty\":%u,\"fixStored\":%lu,\"fixLast\":%lu}",
+                   (unsigned long)(uint32_t)ESP.getFreeHeap(),
+                   (unsigned long)(uint32_t)ESP.getFsWriteCount(),
+                   BOOL__G__TimeUserFixDirty ? 1u : 0u,
+                   (unsigned long)UINT32_T__G__TimeUserFixStoredSec,
+                   (unsigned long)UINT32_T__G__TimeUserFixLastSec);
+    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    SIMPLE_WEB_SERVER_T__G__Server.send(200, "application/json", char__text);
+}
 /* ==================== - boardTime ==================== */
 static void func__Simple_HttpTelemetry(void)
 {

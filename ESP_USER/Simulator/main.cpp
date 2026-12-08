@@ -282,6 +282,17 @@ static void func__Sim_ApplyBootFlags(void)
     {
         SIM_BOARD_STATE_T__G__Board.linkUp = false;
     }
+    /*
+     * Flash bench: the board write takes tens to hundreds of milliseconds on a
+     * real ESP8266, and during that time nothing else in loop() runs. This flag
+     * makes the simulator pay the same price so the symptom can be reproduced
+     * on the PC instead of guessed at.
+     */
+    const char *char__ptr_writeMs = getenv("SIMPLE_SIM_WRITE_MS");
+    if (char__ptr_writeMs != NULL && char__ptr_writeMs[0] != '\0')
+    {
+        SIM_UINT32_T__G__WriteCostMs = (uint32_t)strtoul(char__ptr_writeMs, NULL, 10);
+    }
 }
 
 static void func__Sim_PrintBanner(void)
@@ -311,6 +322,10 @@ int main(int argc, char **argv)
     {
         try
         {
+            {
+                struct mallinfo2 struct_mallinfo__base = mallinfo2();
+                SIM_UINT32_T__G__HeapBase = (uint64_t)struct_mallinfo__base.uordblks;
+            }
             setup();   /* خود برنامه */
             SIMPLE_WEB_SERVER_T__G__Server.on("/sim", HTTP_ANY, func__Sim_HttpSim);
             SIMPLE_WEB_SERVER_T__G__Server.setResponseRewriter(func__Sim_InjectShim);

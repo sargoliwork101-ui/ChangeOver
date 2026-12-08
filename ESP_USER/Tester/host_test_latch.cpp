@@ -2714,6 +2714,59 @@ static void func__T_TestChartStorage(void)
 }
 
 /* ==================== ۱۱) ساعت پس از قطع برق ==================== */
+/** @brief Return the committed clock file text, or an empty string when absent. */
+static std::string func__T_ReadClockFile(void)
+{
+    std::string string__text;
+    if (!LittleFS.exists(SIMPLE_TIME_FILE)) return string__text;
+    File file__read = LittleFS.open(SIMPLE_TIME_FILE, "r");
+    if (!file__read) return string__text;
+    string__text = file__read.readString().c_str();
+    file__read.close();
+    return string__text;
+}
+/*
+ * A correction that is already on disk must not be written again by the next
+ * periodic save: before v1.121 every accepted /clock wrote the clock file twice,
+ * and a tab that wakes or refreshes often turned that into a stream of flash
+ * writes, which is what stalls Wi-Fi on the real board.
+ */
+static void func__T_TestClockSaveNotRepeated(void)
+{
+    (void)printf("\n== هر اصلاح ساعت فقط یک نوشتن روی فلش ==\n");
+    const uint32_t uint32_t__sec = 1793800000u;
+    func__Simple_TimeSet(uint32_t__sec, false);
+    BOOL__G__TimeUserFixDirty = false;
+    UINT32_T__G__TimeUserFixLastSec = 0u;
+    UINT32_T__G__TimeUserFixStoredSec = 0u;
+    const std::string string__before = func__T_ReadClockFile();
+    func__T_Check(func__Simple_TimeSetFromUser(uint32_t__sec + 600u) == true,
+                  "اصلاح واقعی ساعت پذیرفته می‌شود");
+    func__Simple_TimeSave();
+    const std::string string__saved = func__T_ReadClockFile();
+    func__T_Check(string__saved != string__before,
+                  "اصلاح ساعت روی فلش نوشته شد");
+    func__Simple_TimeSave();
+    func__T_Check(func__T_ReadClockFile() == string__saved,
+                  "ذخیرهٔ دوره‌ای بعدی همان اصلاح را دوباره روی فلش نمی‌نویسد");
+    func__T_Check(UINT32_T__G__TimeUserFixStoredSec == UINT32_T__G__TimeUserFixLastSec,
+                  "مهر اصلاح ذخیره‌شده با آخرین اصلاح هم‌خوان است");
+    func__T_Check(func__Simple_TimeSetFromUser(uint32_t__sec + 1800u) == true,
+                  "اصلاح واقعی بعدی هنوز پذیرفته می‌شود");
+    func__Simple_TimeSave();
+    func__T_Check(func__T_ReadClockFile() != string__saved,
+                  "اصلاح تازه در همان ذخیرهٔ بعدی روی فلش می‌نشیند");
+    /* Leave no correction state behind for the tests that follow. */
+    INT64_T__G__ChargeTimeOffsetSec = 0;
+    UINT32_T__G__TimeUserFixCount = 0u;
+    UINT32_T__G__TimeUserFixLastSec = 0u;
+    UINT8_T__G__TimeUserFixDateCount = 0u;
+    UINT8_T__G__TimeUserFixDateNext = 0u;
+    memset(UINT32_T__G__TimeUserFixDates, 0, sizeof(UINT32_T__G__TimeUserFixDates));
+    BOOL__G__TimeUserFixDirty = false;
+    UINT32_T__G__TimeUserFixStoredSec = 0u;
+    (void)LittleFS.remove(SIMPLE_TIME_FILE);
+}
 static void func__T_TestBootClock(void)
 {
     uint32_t uint32_t__before;
@@ -3409,6 +3462,7 @@ int main(void)
     func__T_TestLogMidnightRollover();
     func__T_TestLogCodec();
     func__T_TestChartStorage();
+    func__T_TestClockSaveNotRepeated();
     func__T_TestBootClock();
     func__T_TestDiagChunkFullLength();
     func__T_TestSpaceReclaim();

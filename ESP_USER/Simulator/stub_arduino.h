@@ -3,6 +3,8 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <ctime>
+#include <malloc.h>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
@@ -240,6 +242,19 @@ private:
 extern SimSerialLink Serial;
 /* ==================== File LittleFS: ==================== */
 static bool SIM_BOOL__G__RefuseWrites = false;
+static uint64_t SIM_UINT32_T__G__HeapBase = 0u;
+/* [EN] Count real file writes: on the board every one of them stalls Wi-Fi. */
+static uint32_t SIM_UINT32_T__G__FsWrites = 0u;
+/* [EN] Milliseconds one flash write costs on the board (bench flag). */
+static uint32_t SIM_UINT32_T__G__WriteCostMs = 0u;
+static void func__Stub_FlashWriteCost(void)
+{
+    if (SIM_UINT32_T__G__WriteCostMs == 0u) return;
+    struct timespec struct_timespec__req;
+    struct_timespec__req.tv_sec = (time_t)(SIM_UINT32_T__G__WriteCostMs / 1000u);
+    struct_timespec__req.tv_nsec = (long)((SIM_UINT32_T__G__WriteCostMs % 1000u) * 1000000L);
+    (void)nanosleep(&struct_timespec__req, NULL);
+}
 static bool SIM_BOOL__G__ShortPrint = false;
 static size_t SIM_SIZE_T__G__WriteLimit = (size_t)-1;
 class File
@@ -259,6 +274,8 @@ public:
         if ((handle == NULL) || (char__ptr_text == NULL)) { return 0u; }
         if (SIM_BOOL__G__RefuseWrites) { return 0u; }
         const size_t count = strlen(char__ptr_text);
+        SIM_UINT32_T__G__FsWrites++;
+        func__Stub_FlashWriteCost();
         return fwrite(char__ptr_text, 1u, SIM_BOOL__G__ShortPrint ? count / 2u : count, handle);
     }
     size_t print(const String &string__text) { return print(string__text.c_str()); }
@@ -342,6 +359,8 @@ public:
         /* [EN] A full flash refuses the write, exactly like the text path. */
         if (SIM_BOOL__G__RefuseWrites) { return 0u; }
         const size_t limit = (size_t__count < SIM_SIZE_T__G__WriteLimit) ? size_t__count : SIM_SIZE_T__G__WriteLimit;
+        SIM_UINT32_T__G__FsWrites++;
+        func__Stub_FlashWriteCost();
         return fwrite(uint8_t__ptr_bytes, 1u, limit, handle);
     }
     size_t readBytes(char *char__ptr_buffer, size_t size_t__length)
@@ -620,6 +639,17 @@ class SimEsp
 public:
     void restart(void) { throw SimRestartRequest(); }
     uint32_t getChipId(void) const { return 0x00A5C0DEu; }
+    /*
+     * Real ESP8266 heap figure the firmware would see. The host allocator is
+     * the same one the sketch uses in the simulator, so a leak that would
+     * drain the board shows up here as a falling number.
+     */
+    uint32_t getFreeHeap(void) const
+    {
+        struct mallinfo2 info = mallinfo2();
+        return (uint32_t)(SIM_UINT32_T__G__HeapBase - (uint64_t)info.uordblks);
+    }
+    uint32_t getFsWriteCount(void) const { return SIM_UINT32_T__G__FsWrites; }
 };
 extern SimEsp ESP;
 #endif /* SIM_STUB_ARDUINO_H */
