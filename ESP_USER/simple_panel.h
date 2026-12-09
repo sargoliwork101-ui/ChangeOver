@@ -1266,11 +1266,9 @@ function pollChartsVolt(){
 const range=chartRanges.volt;
 if(chartRequest && chartRequestRange===range) return chartRequest;
 if(chartAbort) chartAbort.abort();
-/* A burst is dropped while another one is in flight, so a modest deadline
- * keeps only a hung request from blocking the chart forever. */
 const id=++chartRequestId,epoch=historyEpoch,ac=new AbortController();
 chartAbort=ac;chartRequestRange=range;
-const timer=setTimeout(()=>ac.abort(),20000);
+const timer=setTimeout(()=>ac.abort(),8000);
 const request=(async()=>{
 try{
 const r=await fetch('/charts?range='+range,{cache:'no-store',signal:ac.signal});
@@ -1399,15 +1397,6 @@ if(el.innerHTML!==val) el.innerHTML=val;
 function setCls(el, cls){
 if(!el) return;
 if(el.className!==cls) el.className=cls;
-}
-let g_boardLinkShown=false;
-let g_lastPollAt=0;
-function setHdrLink(on){
-let linked=(on===1||on===true),dot=document.getElementById('hdrDot');
-g_boardLinkShown=linked;
-if(!linked) g_lastPollAt=0;
-setCls(dot,'dot'+(linked?' on':''));
-setTxt('hdrText',linked?'متصل':'قطع');
 }
 function setShow(id, show){
 let el=document.getElementById(id); if(!el) return;
@@ -1593,7 +1582,8 @@ else { if(heroFaultHtml) setHtml('heroFault', heroFaultTxt); else setTxt('heroFa
 }
 setTxt('linkState', 'Link: '+(data.on?'Connected':'Disconnected')+' | CRC errors: '+data.ce+' | Vin: '+(vIn/1000).toFixed(2)+' V');
 setTxt('seqInfo', 'Frames: '+data.n+' | Last update: '+data.age+' ms ago | Battery: '+pctPack+'% | Raw: '+rawPackDis+'%'+(isCharging?' | Charging range: '+getChargingBounds(pctPack).base+'-'+getChargingBounds(pctPack).top+'%':''));
-setHdrLink(data.on);
+setCls(document.getElementById('hdrDot'), 'dot '+(data.on?'on':''));
+setTxt('hdrText', data.on?'متصل':'قطع');
 document.body.style.overflow='';
 let pt=document.getElementById('phoneTime'); if(pt) pt.textContent=fmtJalaliFull(Math.floor(Date.now()/1000));
 }
@@ -1603,15 +1593,8 @@ let g_diagBase=null;
 let g_diagChargeAccumMs=0;
 let g_diagChargeTickAt=0;
 let g_tlmReceiveAt=0;
-let g_linkPollSerial=0,g_linkPollAbort=null;
 function tickDiagClocks(){
 let now=Date.now();
-/*
- * The freshness watchdog exists to catch a polling loop that stopped, not a
- * busy board: it only fires when no request was even started for 6 s.
- */
-let lastSign=Math.max(g_lastPollAt,g_tlmReceiveAt);
-if(g_boardLinkShown && ((now-lastSign)>6000)) setHdrLink(false);
 if(!g_diagBase) return;
 if(document.hidden){ g_diagChargeTickAt=now; return; }
 let extra=Math.floor((now-g_diagBase.at)/1000);
@@ -1669,38 +1652,7 @@ drawChargeHistory(j.chargeHistory, chartRanges.charge);
 renderChargeHistoryList(j.chargeHistory);
 }
 }
-async function poll(){
-const serial=++g_linkPollSerial;
-if(g_linkPollAbort) g_linkPollAbort.abort();
-const controller=new AbortController();
-g_linkPollAbort=controller;
-g_lastPollAt=Date.now();
-/*
- * A slow reply is not a lost connection: only a real transport error, an HTTP
- * error or a malformed body may turn the header to "قطع". The deadline exists
- * only to stop a hung request from piling up; the reply that finally arrives
- * is still accepted as long as it belongs to the newest request.
- */
-const timer=setTimeout(function(){
- if(serial!==g_linkPollSerial) return;
- g_linkPollSerial++;g_linkPollAbort=null;
- setHdrLink(false);
- controller.abort();
-},6000);
-try{
- let r=await fetch('/t',{cache:'no-store',signal:controller.signal});
- if(!r.ok) throw Error('telemetry http');
- let j=await r.json();
- if(serial!==g_linkPollSerial) return;
- g_lastPollAt=Date.now();
- render(j);
-}catch(e){
- if(serial===g_linkPollSerial) setHdrLink(false);
-}finally{
- clearTimeout(timer);
- if(serial===g_linkPollSerial) g_linkPollAbort=null;
-}
-}
+async function poll(){ try{ let r=await fetch('/t',{cache:'no-store'}); let j=await r.json(); render(j); }catch(e){} }
 async function pollDiag(){const work=g_workEpoch,epoch=historyEpoch;try{let r=await fetch('/diag',{cache:'no-store'});if(!r.ok)return;let j=await r.json();if(epoch===historyEpoch&&work===g_workEpoch)renderDiag(j);}catch(e){}}
 
 
