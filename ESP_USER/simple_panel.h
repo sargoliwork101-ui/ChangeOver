@@ -141,6 +141,8 @@ main{display:grid;gap:16px}
 .half-pct small{font-size:13px;opacity:.45;font-weight:700}
 .half-status{font-size:11px;font-weight:700;color:var(--mu);margin-top:4px;letter-spacing:.4px;display:inline-flex;align-items:center;gap:6px;background:var(--cd);border:1px solid var(--ln);border-radius:var(--r-full);padding:3px 10px}
 .half-status::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);display:inline-block}
+.offline-badge{display:none;margin-top:8px;border-style:dashed}
+.offline-badge.show{display:inline-flex}
 .half-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .half-stat{background:var(--cd);border:1px solid var(--ln);border-radius:12px;padding:10px 8px;position:relative;overflow:hidden;transition:.2s}
 .half-stat:hover{border-color:var(--ln2);background:var(--cd2)}
@@ -440,6 +442,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 </div>
 <div class="hero-info">
 <div class="hero-pct" id="batPct">75<small>%</small></div>
+<div class="bdg warn offline-badge" id="batMainOffline"><i></i>بدون ارتباط با برد</div>
 <div class="hero-title" id="statusTitle">آماده به کار</div>
 <div class="hero-sub" id="statusSub">برق شهر وصل</div>
 <div class="hero-badges">
@@ -481,6 +484,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 </svg>
 </div>
 <div class="half-pct" id="batHighPct">76<small>%</small></div>
+<div class="bdg warn offline-badge" id="batHighOffline"><i></i>بدون ارتباط با برد</div>
 <div class="half-status" id="batHighStatus">نرمال</div>
 <div class="half-stats" style="grid-template-columns:1fr">
 <div class="half-stat"><b id="batHighChargeCount">0</b><span>تعداد شارژ کامل</span></div>
@@ -509,6 +513,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 </svg>
 </div>
 <div class="half-pct" id="batLowPct">74<small>%</small></div>
+<div class="bdg warn offline-badge" id="batLowOffline"><i></i>بدون ارتباط با برد</div>
 <div class="half-status" id="batLowStatus">نرمال</div>
 <div class="half-stats" style="grid-template-columns:1fr">
 <div class="half-stat"><b id="batLowChargeCount">0</b><span>تعداد شارژ کامل</span></div>
@@ -1420,6 +1425,44 @@ let waveId=id==='batHighFill'?'batHighWave':id==='batLowFill'?'batLowWave':null;
 let waveEl=waveId?document.getElementById(waveId):null; if(waveEl){ setAttr(waveEl, 'transform', 'translate(0,'+y+')'); }
 }
 }
+/* The last frame that carried a measurement; kept on screen, with a stamp, when the board goes quiet. */
+let g_lastBattView=null;
+function usableTlm(data){
+if(!data || !data.on) return false;
+return ((data.t||[])[15]||0)>0;
+}
+function offlineBadges(off){
+for(let n of ['Main','High','Low']) setCls(document.getElementById('bat'+n+'Offline'),'bdg warn offline-badge'+(off?' show':''));
+}
+function renderBattView(v){
+/* Nothing was ever measured: say so instead of drawing a made-up number. */
+if(v.unknown){
+let none=['batPct','batHighPct','batLowPct'];
+for(let i=0;i<3;i++){ let n=['Main','High','Low'][i]; setBatFill('bat'+n+'Fill',0,getBatStatus(0),null); setTxt('bat'+n+'SvgPct',''); setShow(none[i],true); setHtml(none[i],'--'); }
+setTxt('batHighStatus','نامعلوم'); setTxt('batLowStatus','نامعلوم');
+offlineBadges(true);
+return;
+}
+let mainSt=getBatStatus(v.pack);
+setBatFill('batMainFill', v.pack, mainSt, v.cut?'url(#gMainL)':v.charging?'url(#gMainM)':null);
+let showPackPct=v.cut||!v.charging;
+setShow('batPct', showPackPct);
+if(showPackPct) setHtml('batPct', v.pack+'<small>%</small>');
+setTxt('batMainSvgPct', showPackPct?(v.pack+'%'):'');
+let highSt=getBatStatus(v.high), lowSt=getBatStatus(v.low);
+if(v.cut||!g_ch1Charging){ setBatFill('batHighFill', v.high, highSt, v.cut?'url(#gl)':null); }
+if(v.cut||!g_ch2Charging){ setBatFill('batLowFill', v.low, lowSt, v.cut?'url(#gl)':null); }
+let showHighPct=v.cut||!v.ch1, showLowPct=v.cut||!v.ch2;
+setTxt('batHighSvgPct', showHighPct?(v.high+'%'):'');
+setTxt('batLowSvgPct', showLowPct?(v.low+'%'):'');
+setShow('batHighPct', showHighPct);
+if(showHighPct) setHtml('batHighPct', v.high+'<small>%</small>');
+setShow('batLowPct', showLowPct);
+if(showLowPct) setHtml('batLowPct', v.low+'<small>%</small>');
+setTxt('batHighStatus', v.cut?'خالی':v.highTxt+(v.ch1?' - در حال شارژ ↯':'' ));
+setTxt('batLowStatus', v.cut?'خالی':v.lowTxt+(v.ch2?' - در حال شارژ ↯':'' ));
+offlineBadges(!!v.kept);
+}
 function render(data){
 lastData=data;
 g_tlmReceiveAt=Date.now();
@@ -1487,30 +1530,17 @@ data.fl=fl; data.fl2=fl2; data.fullActive=fullActive;
 data.inputPresentStable=inputPresent; data.inputPresent=data.inputPresent; data.inputPresentGpio=data.inputPresent;
 data.inputOV=inputOV; data.vPackCal=vPack; data.vLowCal=vLow; data.vHighCal=vHigh; data.vInCal=vIn;
 data.rawPackDis=rawPackDis; data.rawPackChg=rawPackChg; data.fillPct=fillPct;
-let mainSt=getBatStatus(pctPack);
-/* پر شدن پک ۲۴ ولتی، بدون پمپ و بدون چشمک - فقط مقدار پایدار خودش */
-setBatFill('batMainFill', fillPct, mainSt, isBatteryCut?'url(#gMainL)':isCharging?'url(#gMainM)':null);
-/* The no-input safety display does not alter the real charger state. */
-let showPackPct=isBatteryCut||!isCharging;
-setShow('batPct', showPackPct);
-if(showPackPct) setHtml('batPct', fillPct+'<small>%</small>');
-setTxt('batMainSvgPct', showPackPct?(fillPct+'%'):'');
+let battView={pack:fillPct, low:pctLow, high:pctHigh, ch1:ch1Charging, ch2:ch2Charging,
+ cut:isBatteryCut, charging:isCharging, kept:false,
+ highTxt:getBatStatus(pctHigh).txt, lowTxt:getBatStatus(pctLow).txt};
+if(usableTlm(data)) g_lastBattView=battView;
+else if(g_lastBattView){ battView=Object.assign({},g_lastBattView); battView.kept=true; }
+else { battView.unknown=true; battView.kept=true; }
+renderBattView(battView);
 let boardTs = data.boardTime || data.bt || 0;
 /* Only remind until the clock is initialized. */
 if(boardTs && boardTs>1000000000){ setTxt('boardTime', 'ساعت پنل: '+fmtTime(boardTs)); }
 else { setTxt('boardTime', 'در حال همگام‌سازی خودکار ساعت'); }
-let highSt=getBatStatus(pctHigh), lowSt=getBatStatus(pctLow);
-if(isBatteryCut||!g_ch1Charging){ setBatFill('batHighFill', pctHigh, highSt, isBatteryCut?'url(#gl)':null); }
-if(isBatteryCut||!g_ch2Charging){ setBatFill('batLowFill', pctLow, lowSt, isBatteryCut?'url(#gl)':null); }
-let showHighPct=isBatteryCut||!ch1Charging, showLowPct=isBatteryCut||!ch2Charging;
-setTxt('batHighSvgPct', showHighPct?(pctHigh+'%'):'');
-setTxt('batLowSvgPct', showLowPct?(pctLow+'%'):'');
-setShow('batHighPct', showHighPct);
-if(showHighPct) setHtml('batHighPct', pctHigh+'<small>%</small>');
-setShow('batLowPct', showLowPct);
-if(showLowPct) setHtml('batLowPct', pctLow+'<small>%</small>');
-setTxt('batHighStatus', isBatteryCut?'خالی':highSt.txt+(ch1Charging?' - در حال شارژ ↯':'' ));
-setTxt('batLowStatus', isBatteryCut?'خالی':lowSt.txt+(ch2Charging?' - در حال شارژ ↯':'' ));
 let bIn=document.getElementById('bdgInput');
 if(bIn){
 if(inputOV){ setHtml('bdgInput','<i></i>برق ورودی: اضافه ولتاژ ('+(vIn/1000).toFixed(1)+'V)'); setCls(bIn,'bdg err'); }

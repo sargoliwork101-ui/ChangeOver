@@ -112,6 +112,43 @@ for(const [args,title] of [[{on:0},'ارتباط با برد قطع است'],[{f
   check(s.w.document.getElementById('batLowPct').textContent==='0%'&&s.w.document.getElementById('batHighPct').textContent==='5%','unequal half batteries are capped independently and zero is never raised to five');
  }finally{s.dom.window.close();}
 }
+/*
+ * A lost board link must not blank the batteries and must not invent a number:
+ * the last measured values stay, and each battery carries the offline stamp.
+ */
+const OFF_OFF='bdg warn offline-badge', OFF_ON='bdg warn offline-badge show';
+{
+ const s=session();try{
+  const doc=s.w.document;
+  /* A float (state 3) frame shows all three numbers: charging hides them. */
+  s.render({input:true,state:3});
+  const stamps=['batMainOffline','batHighOffline','batLowOffline'].map(id=>doc.getElementById(id).className);
+  check(stamps.every(cls=>cls===OFF_OFF),'no offline stamp is shown while telemetry is fresh');
+  const live={pack:doc.getElementById('batPct').textContent,hi:doc.getElementById('batHighPct').textContent,lo:doc.getElementById('batLowPct').textContent};
+  s.render({on:0});
+  check(doc.getElementById('batPct').textContent===live.pack&&doc.getElementById('batHighPct').textContent===live.hi&&doc.getElementById('batLowPct').textContent===live.lo,
+    'a lost link keeps the last measured pack and battery percentages instead of blanking or defaulting them');
+  check(['batMainOffline','batHighOffline','batLowOffline'].every(id=>doc.getElementById(id).className===OFF_ON),
+    'a lost link stamps all three batteries as offline');
+  const heights=[...['batMainFill','batHighFill','batLowFill'].map(id=>+doc.getElementById(id).getAttribute('height'))];
+  check(heights.every(h=>h>0),'a lost link never empties the battery fills it last measured');
+  s.render({input:true,state:1,on:1});
+  check(['batMainOffline','batHighOffline','batLowOffline'].every(id=>doc.getElementById(id).className===OFF_OFF),
+    'fresh telemetry removes the offline stamp again');
+ }finally{s.dom.window.close();}
+}
+{
+ const s=session();try{
+  const doc=s.w.document;
+  s.render({on:0});
+  check(['batPct','batHighPct','batLowPct'].every(id=>doc.getElementById(id).textContent==='--'),
+    'a panel that never received a measurement shows dashes, not a percentage');
+  check(['batMainOffline','batHighOffline','batLowOffline'].every(id=>doc.getElementById(id).className===OFF_ON),
+    'a panel that never received a measurement still says the link is offline');
+  s.render({input:false,v:27000});
+  check(doc.getElementById('batPct').textContent!=='--','the first real measurement replaces the dashes');
+ }finally{s.dom.window.close();}
+}
 // The generated preview must not tie its charge sliders to discharge sliders.
 (async()=>{
  const preview=fs.readFileSync(path.join(__dirname,'../simple_preview.html'),'utf8');
