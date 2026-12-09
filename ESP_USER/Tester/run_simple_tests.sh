@@ -44,6 +44,15 @@ g++ \
     -I "${DIRECTORY}/../Simulator" \
     -o "${BINARY}" \
     "${DIRECTORY}/host_test_latch.cpp"
+# [EN] Board code path: the same sketch, but with ESP_USER_HEAP_EXTRA off, the
+#      way the Arduino IDE sees it. On 2026-12-09 simple_http.h called a
+#      getFsWriteCount() that only existed in the simulator stub: every host test
+#      was green while the real Arduino build failed. Compile-only, -Werror.
+echo "      کامپایل مسیر برد (بدون ESP_USER_HEAP_EXTRA، مثل آردوینو)"
+g++ -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable \
+    -fsyntax-only \
+    -I "${DIRECTORY}/../Simulator/stubinc" -I "${DIRECTORY}/../Simulator" \
+    "${DIRECTORY}/host_test_board_compile.cpp"
 echo "      کامپایل آزمون ساعت با setup/loop واقعی"
 g++ -std=gnu++17 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable \
     -fsanitize=address,undefined -fno-omit-frame-pointer -g \

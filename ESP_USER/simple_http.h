@@ -177,13 +177,17 @@ static void func__Simple_HttpRoot(void)
     }
 }
 /* ==================== Heap probe ==================== */
-/**
- * @brief Report free ESP heap so a slow leak can be told apart from a hang.
+/*
+ * [EN] Report free ESP heap so a slow leak can be told apart from a hang.
+ *      The write counters exist only in the host simulator: EspClass on the
+ *      real board has no such member, and an unconditional call broke the
+ *      Arduino build. Everything below the guard is dev-harness only.
  * @return None. Not part of the user panel; called directly when diagnosing.
  */
 static void func__Simple_HttpHeap(void)
 {
 #ifdef ESP_USER_HEAP_EXTRA
+    char char__text[768];
     char char__files[512];
     size_t size_t__used = 0u;
     char__files[0] = '\0';
@@ -196,20 +200,15 @@ static void func__Simple_HttpHeap(void)
         if ((int__written <= 0) || ((size_t)int__written >= sizeof(char__files) - size_t__used)) break;
         size_t__used += (size_t)int__written;
     }
-    const char *char__ptr_extra = char__files;
-    /* Only the dev harness asks for the long list; the board keeps its small frame. */
-    char char__text[768];
-#else
-    const char *char__ptr_extra = "";
-    char char__text[128];
-#endif
-    (void)snprintf(char__text, sizeof(char__text), "{\"free\":%lu,\"writes\":%lu,\"fixDirty\":%u,\"fixStored\":%lu,\"fixLast\":%lu%s}",
+    (void)snprintf(char__text, sizeof(char__text), "{\"free\":%lu,\"writes\":%lu%s}",
                    (unsigned long)(uint32_t)ESP.getFreeHeap(),
-                   (unsigned long)(uint32_t)ESP.getFsWriteCount(),
-                   BOOL__G__TimeUserFixDirty ? 1u : 0u,
-                   (unsigned long)UINT32_T__G__TimeUserFixStoredSec,
-                   (unsigned long)UINT32_T__G__TimeUserFixLastSec,
-                   char__ptr_extra);
+                   (unsigned long)(uint32_t)SIM_UINT32_T__G__FsWrites, char__files);
+#else
+    /* The board answers with the one figure it really has. */
+    char char__text[96];
+    (void)snprintf(char__text, sizeof(char__text), "{\"free\":%lu}",
+                   (unsigned long)(uint32_t)ESP.getFreeHeap());
+#endif
     SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
     SIMPLE_WEB_SERVER_T__G__Server.send(200, "application/json", char__text);
 }

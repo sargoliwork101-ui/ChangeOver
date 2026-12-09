@@ -656,7 +656,12 @@ public:
         struct mallinfo2 info = mallinfo2();
         return (uint32_t)(SIM_UINT32_T__G__HeapBase - (uint64_t)info.uordblks);
     }
-    uint32_t getFsWriteCount(void) const { return SIM_UINT32_T__G__FsWrites; }
+    /*
+     * Deliberately NOT mirrored here: fake members on this class are invisible
+     * to the host build and then break the Arduino build (2026-12-09: the
+     * sketch called a getFsWriteCount() that only ever existed in this stub).
+     * The write counter is read as SIM_UINT32_T__G__FsWrites instead.
+     */
 };
 extern SimEsp ESP;
 #endif /* SIM_STUB_ARDUINO_H */
