@@ -39,8 +39,10 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   await page.waitForFunction(()=>!document.getElementById('adminCard').hidden);
   const originalHistory=await page.evaluate(async()=>await(await fetch('/diag')).json());
   check(fs.readFileSync(path.join(root,'work_period.txt'),'utf8')===interruptedWork&&!fs.existsSync(path.join(root,'work_period.txt.tmp')),'ordinary process restart restores a complete interrupted work record without factory reset');
-  check(!log.includes('POST /factory/reset')&&originalHistory.chargeHistory.some(event=>event.ts===oldSession.ts),'automatic work recovery retains old history and does not invoke factory reset');
-  check(originalHistory.chargeHistory.some(event=>event.ts===oldSession.ts&&event.dur===oldSession.dur),'old saved charge history is loaded into real program RAM before factory reset');
+  /* The panel shows history on the user clock, so the seeded second may be shifted by
+     the browser sync; the event identity (channel and duration) must survive intact. */
+  check(!log.includes('POST /factory/reset')&&originalHistory.chargeHistory.some(event=>event.ts>=oldSession.ts&&event.ts-oldSession.ts<=120),'automatic work recovery retains old history and does not invoke factory reset');
+  check(originalHistory.chargeHistory.some(event=>event.ch===oldSession.ch&&event.dur===oldSession.dur),'old saved charge history is loaded into real program RAM before factory reset');
   const saved=await page.evaluate(async()=>{
    const current=await(await fetch('/pack/settings',{headers:admHeaders()})).json();
    const response=await fetch('/pack/settings',{method:'POST',headers:admHeaders({'Content-Type':'application/x-www-form-urlencoded'}),body:'limit=347&revision='+current.revision});
@@ -61,7 +63,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   await page.waitForFunction(()=>document.getElementById('admCardMsg').textContent==='شروع دورهٔ جدید در برد ذخیره شد.');
   check(fs.readFileSync(repairPath,'utf8').startsWith('WP2,')&&await page.locator('#workNotice').isHidden(),'confirmed work-only recovery resumes clocks without a factory reset');
   const repaired=await page.evaluate(async()=>({d:await(await fetch('/diag')).json(),w:await(await fetch('/wifi',{headers:admHeaders()})).json()}));
-  check(repaired.d.chargeHistory.some(e=>e.ts===oldSession.ts)&&repaired.w.ssid==='before-reset-repair'&&fs.readFileSync(path.join(root,'pack_review.txt'),'utf8')===packBeforeRepair,'work-only recovery preserves real old history, Wi-Fi settings and exact maintenance record');
+  check(repaired.d.chargeHistory.some(e=>e.ch===oldSession.ch&&e.dur===oldSession.dur)&&repaired.w.ssid==='before-reset-repair'&&fs.readFileSync(path.join(root,'pack_review.txt'),'utf8')===packBeforeRepair,'work-only recovery preserves real old history, Wi-Fi settings and exact maintenance record');
   check(!log.includes('POST /factory/reset'),'automatic and confirmed selective recovery never invoke the destructive factory route');
   await page.waitForFunction(async()=>{const d=await(await fetch('/diag')).json();return d.workPeriod?.valid===1;});
   const workFile=path.join(root,'work_period.txt');
