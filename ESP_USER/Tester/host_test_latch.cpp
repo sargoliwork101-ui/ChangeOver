@@ -2769,6 +2769,36 @@ static void func__T_TestClockSaveNotRepeated(void)
     func__Simple_TimeSave();
     func__T_Check(UINT32_T__G__TimeUserFixStoredSec == UINT32_T__G__TimeUserFixLastSec,
                   "اصلاح ذخیره‌شده دوباره در هر ذخیرهٔ دوره‌ای تلاش نمی‌شود");
+    /*
+     * A refused clock write is retried once per retry window, not on every panel
+     * pulse: each retry costs a slow flash write and the loop stops answering.
+     */
+    BOOL__G__TimeSaveFailed = true;
+    UINT32_T__G__TimeSaveRetryAtMs = (uint32_t)millis() + SIMPLE_TIME_SAVE_RETRY_MS;
+    UINT32_T__G__TimeUserFixStoredSec = 0u;
+    func__Simple_TimeSave();
+    func__T_Check(UINT32_T__G__TimeUserFixStoredSec == 0u,
+                  "پس از شکست نوشتن ساعت، تلاش دوبارهٔ فوری انجام نمی‌شود");
+    /*
+     * Inside the window a *new* correction is not the failed save: holding it
+     * back would throw the new clock away, so it must be written at once.
+     */
+    BOOL__G__TimeUserFixDirty = true;
+    UINT32_T__G__TimeUserFixLastSec = func__Simple_NowSec() + 120u;
+    func__Simple_TimeSave();
+    func__T_Check(UINT32_T__G__TimeUserFixStoredSec == UINT32_T__G__TimeUserFixLastSec,
+                  "اصلاح تازه حتی داخل پنجرهٔ انتظار همان لحظه ذخیره می‌شود");
+    /* Once the window has passed, the same refused save is retried. */
+    BOOL__G__TimeSaveFailed = true;
+    UINT32_T__G__TimeSaveRetryAtMs = (uint32_t)millis() + SIMPLE_TIME_SAVE_RETRY_MS;
+    UINT32_T__G__TimeUserFixStoredSec = 0u;
+    BOOL__G__TimeUserFixDirty = true;
+    UNSIGNED_LONG__G__MillisStart -= (SIMPLE_TIME_SAVE_RETRY_MS + 1000u);
+    func__Simple_TimeSave();
+    UNSIGNED_LONG__G__MillisStart += (SIMPLE_TIME_SAVE_RETRY_MS + 1000u);
+    func__T_Check(UINT32_T__G__TimeUserFixStoredSec == UINT32_T__G__TimeUserFixLastSec,
+                  "پس از پایان پنجرهٔ انتظار، همان اصلاح دوباره ذخیره می‌شود");
+    BOOL__G__TimeSaveFailed = false;
     /* Leave no correction state behind for the tests that follow. */
     INT64_T__G__ChargeTimeOffsetSec = 0;
     UINT32_T__G__TimeUserFixCount = 0u;

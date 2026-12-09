@@ -126,6 +126,10 @@ static void func__T_TestBatteryClockRetention(void)
                       "مسیر ذخیره نسخه نیز هنگام خطای فلش فایل ساعت را خراب نمی‌کند");
         *fault = false;
     }
+    /* The retry after a refused write waits one save window; on the board that
+       window is the ten seconds in SIMPLE_TIME_SAVE_RETRY_MS, so the test moves
+       the simulated millis forward the same way the loop would. */
+    UNSIGNED_LONG__G__MillisStart -= (SIMPLE_TIME_SAVE_RETRY_MS + 1000u);
     func__Simple_TimeSave();saved = func__T_ReadCredentialFile(SIMPLE_TIME_FILE);
     func__T_Check(func__Simple_TimeField(saved.c_str(), "\"fw\":") == 119u && saved.find("\"bu\":0,") == std::string::npos,
                   "تلاش مجدد ساعت، مهر نسخه و لنگر برد را با هم ذخیره می‌کند");

@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <map>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -245,6 +246,9 @@ static bool SIM_BOOL__G__RefuseWrites = false;
 static uint64_t SIM_UINT32_T__G__HeapBase = 0u;
 /* [EN] Count real file writes: on the board every one of them stalls Wi-Fi. */
 static uint32_t SIM_UINT32_T__G__FsWrites = 0u;
+/* [EN] Which file each flash write went to; the stall tester reads this. */
+static std::map<std::string, uint32_t> SIM_MAP_T__G__FsWriteFiles;
+static std::string SIM_STRING_T__G__FsLastPath;
 /* [EN] Milliseconds one flash write costs on the board (bench flag). */
 static uint32_t SIM_UINT32_T__G__WriteCostMs = 0u;
 static void func__Stub_FlashWriteCost(void)
@@ -264,6 +268,7 @@ public:
     File(const std::string &string__path, const char *char__ptr_mode) : path(string__path)
     {
         handle = fopen(path.c_str(), char__ptr_mode);
+        SIM_STRING_T__G__FsLastPath = string__path;
     }
     File(const File &) = delete;
     File &operator=(const File &) = delete;
@@ -275,6 +280,7 @@ public:
         if (SIM_BOOL__G__RefuseWrites) { return 0u; }
         const size_t count = strlen(char__ptr_text);
         SIM_UINT32_T__G__FsWrites++;
+        SIM_MAP_T__G__FsWriteFiles[path]++;
         func__Stub_FlashWriteCost();
         return fwrite(char__ptr_text, 1u, SIM_BOOL__G__ShortPrint ? count / 2u : count, handle);
     }
@@ -360,6 +366,7 @@ public:
         if (SIM_BOOL__G__RefuseWrites) { return 0u; }
         const size_t limit = (size_t__count < SIM_SIZE_T__G__WriteLimit) ? size_t__count : SIM_SIZE_T__G__WriteLimit;
         SIM_UINT32_T__G__FsWrites++;
+        SIM_MAP_T__G__FsWriteFiles[path]++;
         func__Stub_FlashWriteCost();
         return fwrite(uint8_t__ptr_bytes, 1u, limit, handle);
     }

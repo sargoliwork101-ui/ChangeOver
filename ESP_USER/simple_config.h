@@ -21,7 +21,7 @@
 #define SIMPLE_HELLO_INTERVAL_MS        2000u
 #define SIMPLE_HELLO_TIMEOUT_MS         6000u
 #define SIMPLE_ESP_ROLE_USER            1u
-#define SIMPLE_ESP_FW_VERSION           123u
+#define SIMPLE_ESP_FW_VERSION           124u
 #define SIMPLE_TLM_FLAG_LINK_OK         0x40u
 #define SIMPLE_MSG_TLM_LIVE             0x10u
 #define SIMPLE_MSG_TIME_SYNC            0x30u
@@ -129,6 +129,13 @@
 #define SIMPLE_TIME_SYNC_DELAY_MS       3000u
 #define SIMPLE_TIME_RESEND_MS           600000u
 #define SIMPLE_TIME_ADOPT_DIFF_SEC      300u
+/*
+ * [EN] After a refused clock write, wait ten seconds before trying again. On the
+ *      board a failed flash write blocks the loop for tens of milliseconds; one
+ *      retry per panel pulse (once a second) was enough to make the page stop
+ *      answering. Ten seconds keeps the data while it stops the pile-up.
+ */
+#define SIMPLE_TIME_SAVE_RETRY_MS       10000u
 /* Ignore sub-two-second browser/network jitter when counting clock corrections. */
 #define SIMPLE_TIME_USER_FIX_MIN_SEC    2u
 /* Keep the latest correction dates for the clock settings panel. */

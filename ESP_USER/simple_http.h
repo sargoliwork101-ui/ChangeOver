@@ -183,13 +183,33 @@ static void func__Simple_HttpRoot(void)
  */
 static void func__Simple_HttpHeap(void)
 {
+#ifdef ESP_USER_HEAP_EXTRA
+    char char__files[512];
+    size_t size_t__used = 0u;
+    char__files[0] = '\0';
+    for (std::map<std::string, uint32_t>::const_iterator iterator__write = SIM_MAP_T__G__FsWriteFiles.begin();
+         iterator__write != SIM_MAP_T__G__FsWriteFiles.end(); ++iterator__write)
+    {
+        int int__written = snprintf(char__files + size_t__used, sizeof(char__files) - size_t__used,
+                                    ",\"%s\":%lu", iterator__write->first.c_str(),
+                                    (unsigned long)iterator__write->second);
+        if ((int__written <= 0) || ((size_t)int__written >= sizeof(char__files) - size_t__used)) break;
+        size_t__used += (size_t)int__written;
+    }
+    const char *char__ptr_extra = char__files;
+    /* Only the dev harness asks for the long list; the board keeps its small frame. */
+    char char__text[768];
+#else
+    const char *char__ptr_extra = "";
     char char__text[128];
-    (void)snprintf(char__text, sizeof(char__text), "{\"free\":%lu,\"writes\":%lu,\"fixDirty\":%u,\"fixStored\":%lu,\"fixLast\":%lu}",
+#endif
+    (void)snprintf(char__text, sizeof(char__text), "{\"free\":%lu,\"writes\":%lu,\"fixDirty\":%u,\"fixStored\":%lu,\"fixLast\":%lu%s}",
                    (unsigned long)(uint32_t)ESP.getFreeHeap(),
                    (unsigned long)(uint32_t)ESP.getFsWriteCount(),
                    BOOL__G__TimeUserFixDirty ? 1u : 0u,
                    (unsigned long)UINT32_T__G__TimeUserFixStoredSec,
-                   (unsigned long)UINT32_T__G__TimeUserFixLastSec);
+                   (unsigned long)UINT32_T__G__TimeUserFixLastSec,
+                   char__ptr_extra);
     SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
     SIMPLE_WEB_SERVER_T__G__Server.send(200, "application/json", char__text);
 }

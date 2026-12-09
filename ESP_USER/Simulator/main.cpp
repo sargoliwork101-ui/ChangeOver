@@ -16,6 +16,9 @@
 
    اجرا:  ESP_USER/Simulator/run_sim.sh
 */
+/* [EN] Let the heap route report the per-file write counters; the dev harness
+   owns those maps, the real board never sees this define. */
+#define ESP_USER_HEAP_EXTRA 1
 #include "stub_arduino.h"
 #include "stub_web_server.h"
 

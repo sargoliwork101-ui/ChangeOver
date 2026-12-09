@@ -261,6 +261,19 @@ static uint8_t UINT8_T__G__TimeUserFixDateNext = 0u;
 static bool BOOL__G__TimeUserFixDirty = false;
 /* Last user correction this file already holds; see func__Simple_TimeSave. */
 static uint32_t UINT32_T__G__TimeUserFixStoredSec = 0u;
+/*
+ * [EN] A clock file that refused a write is not retried on every panel pulse:
+ *      each retry costs a slow flash write on the board and the loop stops
+ *      answering the panel behind it. Only the *same* save is held back; as
+ *      soon as the clock, the zone or the board pair changes, the new data is
+ *      written at once, because holding it back would lose it.
+ */
+static bool BOOL__G__TimeSaveFailed = false;
+static uint32_t UINT32_T__G__TimeSaveRetryAtMs = 0u;
+static uint32_t UINT32_T__G__TimeSaveFailFixSec = 0u;
+static int32_t INT32_T__G__TimeSaveFailTzSec = 0;
+static bool BOOL__G__TimeSaveFailPair = false;
+static uint32_t UINT32_T__G__TimeSaveFailBucket = 0u;
 /* ==================== Running clock ==================== */
 /** @brief Return epoch seconds from the active ESP anchor, or zero if unknown. */
 static uint32_t func__Simple_NowSec(void)
@@ -526,11 +539,31 @@ static void func__Simple_TimeSave(void)
         : UINT32_T__G__LastSavedTimeSec - uint32_t__nowSec;
     bool bool__fixPending = BOOL__G__TimeUserFixDirty &&
         (UINT32_T__G__TimeUserFixLastSec != UINT32_T__G__TimeUserFixStoredSec);
+    uint32_t uint32_t__bucket = uint32_t__nowSec / SIMPLE_TIME_ADOPT_DIFF_SEC;
+    if (BOOL__G__TimeSaveFailed &&
+        (UINT32_T__G__TimeSaveFailFixSec == UINT32_T__G__TimeUserFixLastSec) &&
+        (INT32_T__G__TimeSaveFailTzSec == INT32_T__G__LogTzSec) &&
+        (BOOL__G__TimeSaveFailPair == BOOL__G__TimePairSaveWanted) &&
+        (UINT32_T__G__TimeSaveFailBucket == uint32_t__bucket) &&
+        ((int32_t)((uint32_t)millis() - UINT32_T__G__TimeSaveRetryAtMs) < 0))
+    {
+        return;
+    }
     if (!BOOL__G__TimePairSaveWanted && !bool__fixPending &&
         (UINT32_T__G__LastSavedTimeSec != 0u) &&
         (uint32_t__diff < SIMPLE_TIME_ADOPT_DIFF_SEC) &&
         (INT32_T__G__LogTzSec == INT32_T__G__LastSavedTzSec)) return;
-    (void)func__Simple_TimeStore();
+    if (func__Simple_TimeStore())
+    {
+        BOOL__G__TimeSaveFailed = false;
+        return;
+    }
+    BOOL__G__TimeSaveFailed = true;
+    UINT32_T__G__TimeSaveRetryAtMs = (uint32_t)millis() + SIMPLE_TIME_SAVE_RETRY_MS;
+    UINT32_T__G__TimeSaveFailFixSec = UINT32_T__G__TimeUserFixLastSec;
+    INT32_T__G__TimeSaveFailTzSec = INT32_T__G__LogTzSec;
+    BOOL__G__TimeSaveFailPair = BOOL__G__TimePairSaveWanted;
+    UINT32_T__G__TimeSaveFailBucket = uint32_t__bucket;
 }
 /* ==================== Recover battery sleep time ==================== */
 /**
