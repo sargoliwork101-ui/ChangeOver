@@ -2756,6 +2756,19 @@ static void func__T_TestClockSaveNotRepeated(void)
     func__Simple_TimeSave();
     func__T_Check(func__T_ReadClockFile() != string__saved,
                   "اصلاح تازه در همان ذخیرهٔ بعدی روی فلش می‌نشیند");
+    /*
+     * A clock file that refuses the write must be retried once per save window,
+     * not once per poll: every retry blocks the loop, and a blocked loop is what
+     * the user sees as "the page stopped refreshing".
+     */
+    BOOL__G__TimeUserFixDirty = true;
+    UINT32_T__G__TimeUserFixLastSec = 1793810000u;
+    UINT32_T__G__TimeUserFixStoredSec = 1793800000u;
+    for (uint8_t uint8_t__i = 0u; uint8_t__i < 3u; uint8_t__i++) func__Simple_TimeSave();
+    BOOL__G__TimeUserFixDirty = false;
+    func__Simple_TimeSave();
+    func__T_Check(UINT32_T__G__TimeUserFixStoredSec == UINT32_T__G__TimeUserFixLastSec,
+                  "اصلاح ذخیره‌شده دوباره در هر ذخیرهٔ دوره‌ای تلاش نمی‌شود");
     /* Leave no correction state behind for the tests that follow. */
     INT64_T__G__ChargeTimeOffsetSec = 0;
     UINT32_T__G__TimeUserFixCount = 0u;
