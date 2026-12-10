@@ -9,9 +9,6 @@
   "not_simultaneous_with": "ESP_Calibration",
   "http_routes": [
     "GET /",
-    "GET /about",
-    "GET /about.js",
-    "GET /calendar.js",
     "GET /charts",
     "GET /diag",
     "GET /evt",
@@ -19,9 +16,6 @@
     "GET /evt/dl",
     "GET /evt/fs",
     "GET /latch",
-    "GET /pack",
-    "GET /pack.js",
-    "GET /pack/settings",
     "GET /t",
     "GET /wifi",
     "POST /clear",
@@ -34,8 +28,6 @@
     "POST /latch/reset",
     "POST /login",
     "POST /logout",
-    "POST /pack/replace",
-    "POST /pack/settings",
     "POST /setwifi",
     "POST /time",
     "POST /wifi",
@@ -67,7 +59,7 @@
 | ESP_USER → STM32 | `GET_PARAMS` (`0x02`) | Output: empty request for current parameters |
 | ESP_USER → STM32 | `TIME_SYNC` (`0x30`) | Output: Unix time `u32 LE` |
 | ESP_USER → STM32 | `DIAG_REQ` (`0x31`) | Output: empty request, or one-byte clear request when clearing diagnostics |
-| ESP_USER → STM32 | `WIFI_CLIENT_STATE` (`0x33`) | Connected `1` immediately on connection and every 30 s while active; `0` on disconnect |
+| ESP_USER → STM32 | `WIFI_CLIENT_STATE` (`0x33`) | Output: connected `1` / disconnected `0` |
 | Browser ↔ ESP_USER | HTTP routes below | Request arguments and response data below |
 
 UART frame: `AA 55`, version `2`, type, payload length `u16 LE`, payload, CRC-16/CCITT-FALSE `u16 LE`; maximum payload 512 bytes. `GET_PARAMS` reads parameter ids 0–170. `SET_PARAM` is used here only for reset-slot ids 200–204.
@@ -99,8 +91,7 @@ UART frame: `AA 55`, version `2`, type, payload length `u16 LE`, payload, CRC-16
 | `/evt/file` | POST | Admin session; exact absolute root `name` | JSON `ok`; 400 invalid path, 403 unauthorized, 404 missing, 500 remove failed, 503 unmounted |
 
 Admin requests accept either the session cookie or the same 64-character token in
-`X-Admin-Token`; a stale copy of one credential cannot mask the other valid one.
-The panel retains that token only in this tab's `sessionStorage`;
+`X-Admin-Token`. The panel retains that token only in this tab's `sessionStorage`;
 it never stores the password. Authorized admin requests renew the 30-minute idle
 deadline. A valid owner can reauthenticate without rotating the active token;
 a second client without that token/cookie still receives 409. Public telemetry
@@ -160,26 +151,9 @@ aggregate counters may still be saved. `/t` reports `timeOk=0, bt=0, boardTime=0
 `/diag` reports `timeOk=0, panelTime=0` while keeping the raw board response.
 Unconfirmed disk time is never sent to STM32 or advanced by periodic saves. The
 firmware-stamp writer preserves the committed disk timestamp while unconfirmed.
-A charge start edge actually observed while the clock is unavailable retains its monotonic age and is dated only after clock verification; this does not infer an unseen start. Existing change masks can
+No historical sample is synthesized to fill the gap. Existing change masks can
 coalesce while waiting and describe observed state on recovery, not every event
 in the missing interval. Hourly/500-mV triggers and shared summaries are unchanged.
-
-Charge history is stored on a continuous internal clock that keeps running even
-when the public/panel clock loses trust. Authoritative browser sync computes a
-signed user-minus-internal offset (`co` sign, `cm` magnitude in `/time.json`)
-and applies it to every retained `ts`/`start` value when `/diag` serializes
-history; raw records are not rewritten and duration is unchanged.
-The same offset drives the existing today-plus-29-day retention, so expired rows
-are removed using the user's dates. A user correction therefore does not look
-like a telemetry gap and does not break a live charge session. `uc` counts
-corrections of at least two seconds, `ut` records the latest correction's
-user epoch, and `fn`/`fp` plus `f0...f15` keep the latest sixteen correction
-epochs in order. The clock settings section displays the count and dates. A
-browser request first catches the clock up from a recently observed board
-uptime when possible, so ESP-off time is not mistaken for clock error. If both
-boards were off, the missing interval still cannot be inferred without the user
-or another source. The user-clock basis is saved before a retention pass deletes
-expired charge rows.
 
 At 40,000 boot milliseconds without a trusted clock, retain one unresolved incident
 in `/clock_gap.json` (`note=8, reason=clock_unavailable`). The fixed small record is

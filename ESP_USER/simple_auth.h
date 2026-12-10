@@ -615,15 +615,14 @@ static void func__Simple_SessionTokenMake(char *char__ptr_out)
 }
 static bool func__Simple_SessionCookieRead(char *char__ptr_out, size_t size_t__cap)
 {
-    /* [EN] Same-origin bearer fallback for browsers blocking preview cookies.
-       A stale header from another tab must not hide a valid cookie. */
+    /* [EN] Same-origin bearer fallback for browsers blocking preview cookies. */
     String string__header = SIMPLE_WEB_SERVER_T__G__Server.header("X-Admin-Token");
-    if ((string__header.length() == SIMPLE_SESSION_TOKEN_LEN) &&
-        (size_t__cap > SIMPLE_SESSION_TOKEN_LEN))
+    if (string__header.length() != 0u)
     {
+        if ((string__header.length() != SIMPLE_SESSION_TOKEN_LEN) || (size_t__cap <= SIMPLE_SESSION_TOKEN_LEN)) return false;
         (void)strncpy(char__ptr_out, string__header.c_str(), SIMPLE_SESSION_TOKEN_LEN);
         char__ptr_out[SIMPLE_SESSION_TOKEN_LEN] = '\0';
-        if (strcmp(char__ptr_out, CHAR__G__SessionToken) == 0) return true;
+        return true;
     }
     String string__cookie = SIMPLE_WEB_SERVER_T__G__Server.header("Cookie");
     String string__key = String(SIMPLE_SESSION_COOKIE);

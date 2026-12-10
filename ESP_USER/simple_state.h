@@ -221,6 +221,7 @@ static void func__Simple_StoreBoardParam(uint8_t uint8_t__id, uint32_t uint32_t_
 static uint32_t UINT32_T__G__TimeAnchorSec = 0u;
 static uint32_t UINT32_T__G__TimeAnchorMs = 0u;
 static bool BOOL__G__TimeValid = false;
+static bool BOOL__G__TimeInitial = false;
 static bool BOOL__G__TimePushed = false;
 static bool BOOL__G__BrowserTimePending = false;
 static uint32_t UINT32_T__G__TimePushMs = 0u;
@@ -247,18 +248,6 @@ static uint32_t UINT32_T__G__LastSavedTimeSec = 0u;
 static int32_t INT32_T__G__LogTzSec = 0;
 static int32_t INT32_T__G__LastSavedTzSec = 0;
 static uint32_t UINT32_T__G__LastChartSaveSec = 0u;
-/* Charge events use a continuous internal clock, independent of clock trust. */
-static uint32_t UINT32_T__G__TimeInternalAnchorSec = 0u;
-static uint32_t UINT32_T__G__TimeInternalAnchorMs = 0u;
-static bool BOOL__G__TimeInternalValid = false;
-/* Signed user-minus-internal offset for displayed charge history. */
-static int64_t INT64_T__G__ChargeTimeOffsetSec = 0;
-static uint32_t UINT32_T__G__TimeUserFixCount = 0u;
-static uint32_t UINT32_T__G__TimeUserFixLastSec = 0u;
-static uint32_t UINT32_T__G__TimeUserFixDates[SIMPLE_TIME_USER_FIX_DATES_MAX] = {0u};
-static uint8_t UINT8_T__G__TimeUserFixDateCount = 0u;
-static uint8_t UINT8_T__G__TimeUserFixDateNext = 0u;
-static bool BOOL__G__TimeUserFixDirty = false;
 /* ==================== Running clock ==================== */
 /** @brief Return epoch seconds from the active ESP anchor, or zero if unknown. */
 static uint32_t func__Simple_NowSec(void)
@@ -268,68 +257,12 @@ static uint32_t func__Simple_NowSec(void)
     uint32_t__elapsedSec = ((uint32_t)millis() - UINT32_T__G__TimeAnchorMs) / 1000u;
     return UINT32_T__G__TimeAnchorSec + uint32_t__elapsedSec;
 }
-/* ==================== Continuous internal clock ==================== */
-/** @brief Return the charge-history clock even while the public clock is untrusted. */
-static uint32_t func__Simple_TimeInternalNowSec(void)
-{
-    uint32_t uint32_t__elapsedSec;
-    if (!BOOL__G__TimeInternalValid) return 0u;
-    uint32_t__elapsedSec = ((uint32_t)millis() - UINT32_T__G__TimeInternalAnchorMs) / 1000u;
-    return UINT32_T__G__TimeInternalAnchorSec + uint32_t__elapsedSec;
-}
-/** @brief Start the internal clock on a valid epoch; zero disables it. */
-static void func__Simple_TimeInternalSet(uint32_t uint32_t__epochSec)
-{
-    if (uint32_t__epochSec < SIMPLE_TIME_VALID_MIN)
-    {
-        BOOL__G__TimeInternalValid = false;
-        UINT32_T__G__TimeInternalAnchorSec = 0u;
-        UINT32_T__G__TimeInternalAnchorMs = 0u;
-        return;
-    }
-    UINT32_T__G__TimeInternalAnchorSec = uint32_t__epochSec;
-    UINT32_T__G__TimeInternalAnchorMs = (uint32_t)millis();
-    BOOL__G__TimeInternalValid = true;
-}
-/** @brief Place the internal anchor on the current user-minus-offset basis. */
-static void func__Simple_TimeInternalAdoptUser(uint32_t uint32_t__userSec)
-{
-    int64_t int64_t__internalSec = (int64_t)uint32_t__userSec - INT64_T__G__ChargeTimeOffsetSec;
-    if ((int64_t__internalSec < SIMPLE_TIME_VALID_MIN) || (int64_t__internalSec > UINT32_MAX))
-    {
-        BOOL__G__TimeInternalValid = false;
-        return;
-    }
-    func__Simple_TimeInternalSet((uint32_t)int64_t__internalSec);
-}
-/**
- * @brief Follow a recovered wall-clock interval without changing the history
- *        basis. Backward/default clock replacement never rewinds internal time.
- */
-static void func__Simple_TimeInternalFollowUser(uint32_t uint32_t__oldUserSec,
-                                                uint32_t uint32_t__newUserSec)
-{
-    uint32_t uint32_t__elapsedSec;
-    if (uint32_t__newUserSec < SIMPLE_TIME_VALID_MIN) return;
-    if (!BOOL__G__TimeInternalValid)
-    {
-        func__Simple_TimeInternalAdoptUser(uint32_t__newUserSec);
-        return;
-    }
-    if ((uint32_t__oldUserSec < SIMPLE_TIME_VALID_MIN) ||
-        (uint32_t__newUserSec <= uint32_t__oldUserSec)) return;
-    uint32_t__elapsedSec = uint32_t__newUserSec - uint32_t__oldUserSec;
-    if (UINT32_MAX - UINT32_T__G__TimeInternalAnchorSec < uint32_t__elapsedSec)
-        UINT32_T__G__TimeInternalAnchorSec = UINT32_MAX;
-    else UINT32_T__G__TimeInternalAnchorSec += uint32_t__elapsedSec;
-}
 /* ==================== Set clock ==================== */
 /**
- * @brief Set the public wall clock and bind only to an observed board uptime.
- *        Internal time is untouched here; callers choose its recovery policy.
+ * @brief Set wall time and bind only to an observed board uptime.
  * @param uint32_t__epochSec Unix seconds; bool__pushToBoard Request a board sync.
  */
-static void func__Simple_TimeSetAnchor(uint32_t uint32_t__epochSec, bool bool__pushToBoard)
+static void func__Simple_TimeSet(uint32_t uint32_t__epochSec, bool bool__pushToBoard)
 {
     if (uint32_t__epochSec < SIMPLE_TIME_VALID_MIN) return;
     if (BOOL__G__TimeBoardLive)
@@ -350,71 +283,14 @@ static void func__Simple_TimeSetAnchor(uint32_t uint32_t__epochSec, bool bool__p
     UINT32_T__G__TimeAnchorSec = uint32_t__epochSec;
     UINT32_T__G__TimeAnchorMs = (uint32_t)millis();
     BOOL__G__TimeValid = true;
+    BOOL__G__TimeInitial = false;
     if (bool__pushToBoard)
     {
         BOOL__G__TimePushed = false;
+        BOOL__G__TimeInitial = false;
         BOOL__G__TimeFromDisk = false;
         BOOL__G__TimeBoardEpochBlocked = false;
     }
-}
-/* ==================== New observation timeline ==================== */
-/** @brief Set both clocks on the current user-minus-offset basis. */
-static void func__Simple_TimeSet(uint32_t uint32_t__epochSec, bool bool__pushToBoard)
-{
-    func__Simple_TimeSetAnchor(uint32_t__epochSec, bool__pushToBoard);
-    func__Simple_TimeInternalAdoptUser(uint32_t__epochSec);
-}
-/* ==================== Authoritative browser clock ==================== */
-/** @brief Append one applied correction epoch to the bounded date ring. */
-static void func__Simple_TimeUserFixLog(uint32_t uint32_t__epochSec)
-{
-    UINT32_T__G__TimeUserFixDates[UINT8_T__G__TimeUserFixDateNext] = uint32_t__epochSec;
-    UINT8_T__G__TimeUserFixDateNext++;
-    if (UINT8_T__G__TimeUserFixDateNext >= SIMPLE_TIME_USER_FIX_DATES_MAX)
-        UINT8_T__G__TimeUserFixDateNext = 0u;
-    if (UINT8_T__G__TimeUserFixDateCount < SIMPLE_TIME_USER_FIX_DATES_MAX)
-        UINT8_T__G__TimeUserFixDateCount++;
-}
-/**
- * @brief Adopt browser time without moving the internal charge-history clock.
- *        The signed user-minus-internal offset is applied when history is shown.
- * @param uint32_t__epochSec Browser Unix seconds.
- * @return True when the correction is large enough to count as a history update.
- */
-static bool func__Simple_TimeSetFromUser(uint32_t uint32_t__epochSec)
-{
-    uint32_t uint32_t__oldUserSec;
-    uint32_t uint32_t__oldInternalSec;
-    if (uint32_t__epochSec < SIMPLE_TIME_VALID_MIN) return false;
-    uint32_t__oldUserSec = func__Simple_NowSec();
-    uint32_t__oldInternalSec = func__Simple_TimeInternalNowSec();
-    bool bool__internalValid = uint32_t__oldInternalSec >= SIMPLE_TIME_VALID_MIN;
-    int64_t int64_t__oldShownSec = bool__internalValid
-        ? (int64_t)uint32_t__oldInternalSec + INT64_T__G__ChargeTimeOffsetSec
-        : (int64_t)uint32_t__oldUserSec;
-    int64_t int64_t__delta = (int64_t)uint32_t__epochSec - int64_t__oldShownSec;
-    uint64_t uint64_t__magnitude = (int64_t__delta < 0)
-        ? (uint64_t)(-int64_t__delta) : (uint64_t)int64_t__delta;
-    bool bool__corrected = false;
-    func__Simple_TimeSetAnchor(uint32_t__epochSec, true);
-    if (bool__internalValid)
-    {
-        INT64_T__G__ChargeTimeOffsetSec = (int64_t)uint32_t__epochSec - uint32_t__oldInternalSec;
-        if (uint64_t__magnitude >= SIMPLE_TIME_USER_FIX_MIN_SEC)
-        {
-            if (UINT32_T__G__TimeUserFixCount < UINT32_MAX) UINT32_T__G__TimeUserFixCount++;
-            UINT32_T__G__TimeUserFixLastSec = uint32_t__epochSec;
-            func__Simple_TimeUserFixLog(uint32_t__epochSec);
-            BOOL__G__TimeUserFixDirty = true;
-            bool__corrected = true;
-        }
-    }
-    else
-    {
-        INT64_T__G__ChargeTimeOffsetSec = 0;
-        func__Simple_TimeInternalSet(uint32_t__epochSec);
-    }
-    return bool__corrected;
 }
 /* ==================== Boot clock gate ==================== */
 /** @brief Only a live clock or a verified board recovery permits dated records. */
@@ -430,9 +306,8 @@ static bool func__Simple_TimeBootReady(void)
  */
 static bool func__Simple_TimeAdoptFromBoard(uint32_t uint32_t__epochSec)
 {
-    uint32_t uint32_t__oldUserSec = func__Simple_NowSec();
     if (uint32_t__epochSec < SIMPLE_TIME_VALID_MIN || BOOL__G__TimeBoardEpochBlocked) return false;
-    if (func__Simple_TimeBootReady())
+    if (func__Simple_TimeBootReady() && !BOOL__G__TimeInitial)
     {
         uint32_t uint32_t__panelSec = func__Simple_NowSec();
         if (BOOL__G__BrowserTimePending)
@@ -448,9 +323,9 @@ static bool func__Simple_TimeAdoptFromBoard(uint32_t uint32_t__epochSec)
         }
     }
     BOOL__G__TimeFromDisk = false;
+    BOOL__G__TimeInitial = false;
     BOOL__G__TimeBoardSeen = true;
-    func__Simple_TimeSetAnchor(uint32_t__epochSec, false);
-    func__Simple_TimeInternalFollowUser(uint32_t__oldUserSec, uint32_t__epochSec);
+    func__Simple_TimeSet(uint32_t__epochSec, false);
     return true;
 }
 /* ==================== Shared storage admission ==================== */
@@ -463,46 +338,23 @@ static bool func__Simple_StorageWrite(const char *char__ptr_path, const String &
 /** @brief Verify a staged clock file before replacing the committed file. @return Success. */
 static bool func__Simple_TimeStore(void)
 {
-    char char__line[512];
+    char char__line[224];
     uint32_t uint32_t__nowSec = (BOOL__G__TimeFromDisk && !BOOL__G__TimeBoardSeen)
         ? UINT32_T__G__LastSavedTimeSec : func__Simple_NowSec();
-    uint32_t uint32_t__offsetSign = (INT64_T__G__ChargeTimeOffsetSec < 0) ? 1u : 0u;
-    int64_t int64_t__offset = (INT64_T__G__ChargeTimeOffsetSec < 0)
-        ? -INT64_T__G__ChargeTimeOffsetSec : INT64_T__G__ChargeTimeOffsetSec;
-    uint32_t uint32_t__offsetMagnitude = (int64_t__offset > (int64_t)UINT32_MAX)
-        ? UINT32_MAX : (uint32_t)int64_t__offset;
-    uint8_t uint8_t__i;
     if (!BOOL__G__FsOk) return false;
     int int__length = snprintf(char__line, sizeof(char__line),
-        "{\"ts\":%lu,\"tz\":%ld,\"bu\":%lu,\"bw\":%lu,\"fw\":%lu,\"beat\":%lu,\"rk\":%u,\"rc\":%lu,\"co\":%u,\"cm\":%lu,\"uc\":%lu,\"ut\":%lu,\"fn\":%u,\"fp\":%u",
+        "{\"ts\":%lu,\"tz\":%ld,\"bu\":%lu,\"bw\":%lu,\"fw\":%lu,\"beat\":%lu,\"rk\":%u,\"rc\":%lu,\"initial\":%u}",
         (unsigned long)uint32_t__nowSec, (long)INT32_T__G__LogTzSec,
         (unsigned long)(BOOL__G__TimePairValid ? UINT32_T__G__TimePairUptimeSec : 0u),
         (unsigned long)(BOOL__G__TimePairValid ? UINT32_T__G__TimePairWallSec : 0u),
         (unsigned long)UINT32_T__G__TimeFwVersion, (unsigned long)UINT32_T__G__LogLastBeatSec,
         BOOL__G__TimePairResetKnown ? 1u : 0u, (unsigned long)UINT32_T__G__TimePairResetCount,
-        (unsigned int)uint32_t__offsetSign, (unsigned long)uint32_t__offsetMagnitude,
-        (unsigned long)UINT32_T__G__TimeUserFixCount,
-        (unsigned long)UINT32_T__G__TimeUserFixLastSec,
-        (unsigned int)UINT8_T__G__TimeUserFixDateCount,
-        (unsigned int)UINT8_T__G__TimeUserFixDateNext);
+        BOOL__G__TimeInitial ? 1u : 0u);
     if ((int__length <= 0) || ((size_t)int__length >= sizeof(char__line))) return false;
-    for (uint8_t__i = 0u; uint8_t__i < UINT8_T__G__TimeUserFixDateCount; uint8_t__i++)
-    {
-        int int__written = snprintf(char__line + int__length, sizeof(char__line) - (size_t)int__length,
-            ",\"f%u\":%lu", (unsigned int)uint8_t__i,
-            (unsigned long)UINT32_T__G__TimeUserFixDates[uint8_t__i]);
-        if ((int__written <= 0) || ((size_t)int__written >= sizeof(char__line) - (size_t)int__length))
-            return false;
-        int__length += int__written;
-    }
-    if ((size_t)int__length + 1u >= sizeof(char__line)) return false;
-    char__line[int__length++] = '}';
-    char__line[int__length] = '\0';
     if (!func__Simple_StorageWrite(SIMPLE_TIME_FILE, String(char__line))) return false;
     UINT32_T__G__LastSavedTimeSec = uint32_t__nowSec;
     INT32_T__G__LastSavedTzSec = INT32_T__G__LogTzSec;
     BOOL__G__TimePairSaveWanted = false;
-    BOOL__G__TimeUserFixDirty = false;
     return true;
 }
 /* ==================== Throttled clock save ==================== */
@@ -510,12 +362,11 @@ static bool func__Simple_TimeStore(void)
 static void func__Simple_TimeSave(void)
 {
     uint32_t uint32_t__nowSec = func__Simple_NowSec();
-    if (!func__Simple_TimeBootReady() || (uint32_t__nowSec < SIMPLE_TIME_VALID_MIN)) return;
+    if (BOOL__G__TimeInitial || !func__Simple_TimeBootReady() || (uint32_t__nowSec < SIMPLE_TIME_VALID_MIN)) return;
     uint32_t uint32_t__diff = (uint32_t__nowSec >= UINT32_T__G__LastSavedTimeSec)
         ? uint32_t__nowSec - UINT32_T__G__LastSavedTimeSec
         : UINT32_T__G__LastSavedTimeSec - uint32_t__nowSec;
-    if (!BOOL__G__TimePairSaveWanted && !BOOL__G__TimeUserFixDirty &&
-        (UINT32_T__G__LastSavedTimeSec != 0u) &&
+    if (!BOOL__G__TimePairSaveWanted && (UINT32_T__G__LastSavedTimeSec != 0u) &&
         (uint32_t__diff < SIMPLE_TIME_ADOPT_DIFF_SEC) &&
         (INT32_T__G__LogTzSec == INT32_T__G__LastSavedTzSec)) return;
     (void)func__Simple_TimeStore();
@@ -529,8 +380,7 @@ static void func__Simple_TimeSave(void)
 static void func__Simple_TimeNoteBoard(uint32_t uint32_t__uptimeSec,
                                       bool bool__resetKnown = false, uint32_t uint32_t__resetCount = 0u)
 {
-    uint32_t uint32_t__oldUserSec = func__Simple_NowSec();
-    uint32_t uint32_t__nowSec = uint32_t__oldUserSec;
+    uint32_t uint32_t__nowSec = func__Simple_NowSec();
     bool bool__waiting = BOOL__G__TimeFromDisk && !BOOL__G__TimeBoardSeen;
     bool bool__newPair = !BOOL__G__TimePairValid ||
         (bool__resetKnown && !BOOL__G__TimePairResetKnown);
@@ -566,31 +416,12 @@ static void func__Simple_TimeNoteBoard(uint32_t uint32_t__uptimeSec,
     }
     else if (bool__restarted) BOOL__G__TimeBoardResetKnown = false;
     if (!BOOL__G__TimeValid) return;
-    func__Simple_TimeSetAnchor(uint32_t__nowSec, false);
-    func__Simple_TimeInternalFollowUser(uint32_t__oldUserSec, uint32_t__nowSec);
+    bool bool__initial = BOOL__G__TimeInitial;
+    func__Simple_TimeSet(uint32_t__nowSec, false);
+    BOOL__G__TimeInitial = bool__initial;
     BOOL__G__TimeBoardSeen = true;
     if (bool__newPair || bool__restarted) BOOL__G__TimePairSaveWanted = true;
     func__Simple_TimeSave();
-}
-/* ==================== Fresh board catch-up ==================== */
-/**
- * @brief Advance a recovered clock from a recently observed board uptime before
- *        a browser sync, so ESP-off time is not mistaken for clock error.
- */
-static void func__Simple_TimeCatchUpFromBoard(void)
-{
-    uint32_t uint32_t__nowMs = (uint32_t)millis();
-    uint32_t uint32_t__ageMs;
-    uint32_t uint32_t__elapsedSec;
-    uint32_t uint32_t__uptimeSec;
-    if (!BOOL__G__TimeBoardLive) return;
-    uint32_t__ageMs = uint32_t__nowMs - UINT32_T__G__TimeBoardRxMs;
-    if (uint32_t__ageMs > SIMPLE_TIME_CATCHUP_MAX_MS) return;
-    uint32_t__elapsedSec = uint32_t__ageMs / 1000u;
-    uint32_t__uptimeSec = (UINT32_MAX - UINT32_T__G__TimeBoardNowSec < uint32_t__elapsedSec)
-        ? UINT32_MAX : UINT32_T__G__TimeBoardNowSec + uint32_t__elapsedSec;
-    func__Simple_TimeNoteBoard(uint32_t__uptimeSec, BOOL__G__TimeBoardResetKnown,
-                               UINT32_T__G__TimeBoardResetCount);
 }
 /* ==================== Clock JSON number ==================== */
 /**
@@ -617,8 +448,12 @@ static uint32_t func__Simple_TimeField(const String &string__content, const char
     }
     return 0u;
 }
+/* ==================== Initial clock ==================== */
+/* 1405-01-01 00:00:00 Iran time; placeholder until a real clock is received. */
+#define SIMPLE_TIME_INITIAL_SEC 1774038600u
+#define SIMPLE_TIME_INITIAL_TZ_SEC 12600
 /* ==================== Restore clock ==================== */
-/** @brief Load an unconfirmed disk anchor; never infer wall time from boot duration. */
+/** @brief Prefer the saved clock; otherwise run the fixed initial clock without syncing it to the board. */
 static void func__Simple_TimeLoad(void)
 {
     UINT32_T__G__TimeBootMs = (uint32_t)millis();
@@ -632,16 +467,9 @@ static void func__Simple_TimeLoad(void)
     BOOL__G__TimePairResetKnown = false;
     BOOL__G__BrowserTimePending = false;
     UINT32_T__G__LastSavedTimeSec = 0u;
-    BOOL__G__TimeInternalValid = false;
-    UINT32_T__G__TimeInternalAnchorSec = 0u;
-    UINT32_T__G__TimeInternalAnchorMs = 0u;
-    INT64_T__G__ChargeTimeOffsetSec = 0;
-    UINT32_T__G__TimeUserFixCount = 0u;
-    UINT32_T__G__TimeUserFixLastSec = 0u;
-    UINT8_T__G__TimeUserFixDateCount = 0u;
-    UINT8_T__G__TimeUserFixDateNext = 0u;
-    memset(UINT32_T__G__TimeUserFixDates, 0, sizeof(UINT32_T__G__TimeUserFixDates));
-    BOOL__G__TimeUserFixDirty = false;
+    INT32_T__G__LogTzSec = SIMPLE_TIME_INITIAL_TZ_SEC;
+    func__Simple_TimeSet(SIMPLE_TIME_INITIAL_SEC, false);
+    BOOL__G__TimeInitial = true;
     if (!BOOL__G__FsOk) return;
     File file__clock = LittleFS.open(SIMPLE_TIME_FILE, "r");
     if (!file__clock) return;
@@ -650,6 +478,9 @@ static void func__Simple_TimeLoad(void)
     UINT32_T__G__TimeFwVersion = func__Simple_TimeField(string__content, "\"fw\":");
     UINT32_T__G__LogLastBeatSec = func__Simple_TimeField(string__content, "\"beat\":");
     uint32_t uint32_t__savedSec = func__Simple_TimeField(string__content, "\"ts\":");
+    if (uint32_t__savedSec < SIMPLE_TIME_VALID_MIN) return;
+    BOOL__G__TimeInitial = false;
+    INT32_T__G__LogTzSec = 0;
     int32_t int32_t__tzPos = string__content.indexOf("\"tz\":");
     if (int32_t__tzPos >= 0)
     {
@@ -658,35 +489,6 @@ static void func__Simple_TimeLoad(void)
     }
     INT32_T__G__LastSavedTzSec = INT32_T__G__LogTzSec;
     UINT32_T__G__LastSavedTimeSec = uint32_t__savedSec;
-    {
-        uint32_t uint32_t__offsetSign = func__Simple_TimeField(string__content, "\"co\":");
-        uint32_t uint32_t__offsetMagnitude = func__Simple_TimeField(string__content, "\"cm\":");
-        if (uint32_t__offsetSign > 1u) uint32_t__offsetMagnitude = 0u;
-        INT64_T__G__ChargeTimeOffsetSec = (uint32_t__offsetSign == 1u)
-            ? -(int64_t)uint32_t__offsetMagnitude : (int64_t)uint32_t__offsetMagnitude;
-    }
-    UINT32_T__G__TimeUserFixCount = func__Simple_TimeField(string__content, "\"uc\":");
-    UINT32_T__G__TimeUserFixLastSec = func__Simple_TimeField(string__content, "\"ut\":");
-    {
-        uint32_t uint32_t__dateCount = func__Simple_TimeField(string__content, "\"fn\":");
-        uint32_t uint32_t__dateNext = func__Simple_TimeField(string__content, "\"fp\":");
-        uint8_t uint8_t__i;
-        if ((uint32_t__dateCount > SIMPLE_TIME_USER_FIX_DATES_MAX) ||
-            (uint32_t__dateNext >= SIMPLE_TIME_USER_FIX_DATES_MAX))
-        {
-            uint32_t__dateCount = 0u;
-            uint32_t__dateNext = 0u;
-        }
-        if (uint32_t__dateCount == 0u) uint32_t__dateNext = 0u;
-        UINT8_T__G__TimeUserFixDateCount = (uint8_t)uint32_t__dateCount;
-        UINT8_T__G__TimeUserFixDateNext = (uint8_t)uint32_t__dateNext;
-        for (uint8_t__i = 0u; uint8_t__i < UINT8_T__G__TimeUserFixDateCount; uint8_t__i++)
-        {
-            char char__key[8];
-            (void)snprintf(char__key, sizeof(char__key), "\"f%u\":", (unsigned int)uint8_t__i);
-            UINT32_T__G__TimeUserFixDates[uint8_t__i] = func__Simple_TimeField(string__content, char__key);
-        }
-    }
     BOOL__G__TimeBoardLive = false;
     BOOL__G__TimePairValid = false;
     func__Simple_TimeSet(uint32_t__savedSec, false);
@@ -697,7 +499,8 @@ static void func__Simple_TimeLoad(void)
     BOOL__G__TimePairResetKnown = func__Simple_TimeField(string__content, "\"rk\":") == 1u;
     UINT32_T__G__TimePairResetCount = func__Simple_TimeField(string__content, "\"rc\":");
     BOOL__G__TimePairSaveWanted = false;
-    BOOL__G__TimeFromDisk = (uint32_t__savedSec >= SIMPLE_TIME_VALID_MIN);
+    BOOL__G__TimeInitial = func__Simple_TimeField(string__content, "\"initial\":") == 1u;
+    BOOL__G__TimeFromDisk = !BOOL__G__TimeInitial && (uint32_t__savedSec >= SIMPLE_TIME_VALID_MIN);
     BOOL__G__TimeBoardSeen = false;
     UINT32_T__G__TimeBootMs = (uint32_t)millis();
 }

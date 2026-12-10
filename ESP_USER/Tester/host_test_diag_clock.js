@@ -76,12 +76,6 @@ setTimeout(() => {
         win.eval('renderDiag({valid:1,totalChargeSec:9999,uptimeSec:99999,boardTime:1793836800})');
         check(chargeText()==='--'&&uptimeText()==='--'&&win.document.getElementById('boardInfo').textContent.startsWith('زمان کل شارژ: --کارکرد: --'),'نبود مبنای دوره در هیچ نمایی به عدد مادام‌عمر برنمی‌گردد');
         check(win.document.getElementById('boardInfo').textContent.endsWith('ساعت برد: '+win.fmtTime(1793836800)),'ساعت واقعی برد با آمار کار اشتباه گرفته و صفر نمی‌شود');
-        win.eval('renderDiag({valid:1,boardTime:1793836800,clockFix:{count:3,last:1793836800,dates:[1793700000,1793836800]}})');
-        check(win.document.getElementById('clockFixInfo').textContent===win.faNum(3)+' بار · آخرین: '+win.fmtJalaliFull(1793836800),'تعداد و تاریخ آخرین اصلاح ساعت کاربر در پنل دیده می‌شود');
-        check(win.document.getElementById('clockFixDates').textContent.includes(win.fmtJalali(1793700000))&&
-              win.document.getElementById('clockFixDates').textContent.includes(win.fmtJalali(1793836800)),'تاریخ‌های اصلاح‌های قبلی هم در پنل دیده می‌شوند');
-        win.eval('renderDiag({valid:1,boardTime:1793836800,clockFix:{count:0,last:0}})');
-        check(win.document.getElementById('clockFixInfo').textContent==='هنوز اصلاحی ثبت نشده','نبود اصلاح قبلی با عدد صفرِ ساختگی نمایش داده نمی‌شود');
         win.eval('renderDiag({valid:0})');
         check(chargeText() === '--', 'بدون دیاگ معتبر، زمان شارژ خط تیره می‌شود');
         check(uptimeText() === '--', 'بدون دیاگ معتبر، کارکرد برد خط تیره می‌شود');

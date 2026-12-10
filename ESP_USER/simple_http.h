@@ -417,28 +417,6 @@ static void func__Simple_HttpDiag(void)
     s += ",\"boardTime\":"; s += String(UINT32_T__G__BoardTimeSec);
     s += ",\"panelTime\":"; s += String(func__Simple_TimeBootReady() ? func__Simple_NowSec() : 0u);
     s += ",\"timeOk\":"; s += String(func__Simple_TimeBootReady() ? 1u : 0u);
-    s += ",\"clockFix\":{\"count\":"; s += String(UINT32_T__G__TimeUserFixCount);
-    s += ",\"last\":"; s += String(UINT32_T__G__TimeUserFixLastSec);
-    s += ",\"dates\":[";
-    {
-        uint8_t uint8_t__start = (UINT8_T__G__TimeUserFixDateCount < SIMPLE_TIME_USER_FIX_DATES_MAX)
-            ? 0u : UINT8_T__G__TimeUserFixDateNext;
-        uint8_t uint8_t__j;
-        bool bool__first = true;
-        for (uint8_t__j = 0u; uint8_t__j < UINT8_T__G__TimeUserFixDateCount; uint8_t__j++)
-        {
-            uint8_t uint8_t__slot = uint8_t__start + uint8_t__j;
-            uint32_t uint32_t__date;
-            if (uint8_t__slot >= SIMPLE_TIME_USER_FIX_DATES_MAX)
-                uint8_t__slot -= SIMPLE_TIME_USER_FIX_DATES_MAX;
-            uint32_t__date = UINT32_T__G__TimeUserFixDates[uint8_t__slot];
-            if (uint32_t__date < SIMPLE_TIME_VALID_MIN) continue;
-            if (!bool__first) s += ",";
-            s += String(uint32_t__date);
-            bool__first = false;
-        }
-    }
-    s += "]}";
     s += ",\"errCount\":"; s += String(UINT8_T__G__DiagErrorCount);
     s += ",\"powerCount\":"; s += String(UINT8_T__G__PowerEventCount);
     s += ",\"errors\":[";
@@ -475,10 +453,10 @@ static void func__Simple_HttpDiag(void)
     {
         if (uint8_t__i != 0u) SIMPLE_WEB_SERVER_T__G__Server.sendContent(",");
         String ch; ch.reserve(48);
-        ch = "{\"ts\":"; ch += String(func__Simple_ChargeDisplaySec(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].timestamp));
+        ch = "{\"ts\":"; ch += String(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].timestamp);
         ch += ",\"ch\":"; ch += String(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].channel);
         ch += ",\"dur\":"; ch += String(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].durationSec);
-        ch += ",\"start\":"; ch += String(func__Simple_ChargeDisplaySec(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].startSec));
+        ch += ",\"start\":"; ch += String(SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].startSec);
         uint8_t status = SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].status;
         uint8_t uint8_t__channel = SIMPLE_CHARGE_EVENT_T__G__ChargeHistory[uint8_t__i].channel;
         if (status == 3u && BOOL__G__ChargeRecover[uint8_t__channel - 1u]) status = 0u;
@@ -490,17 +468,6 @@ static void func__Simple_HttpDiag(void)
     SIMPLE_WEB_SERVER_T__G__Server.sendContent("]}");
 }
 /* ==================== - JSON + query ==================== */
-/** @brief Apply authoritative browser time and expire history in the new user dates. */
-static void func__Simple_HttpAdoptUserTime(uint32_t uint32_t__epochSec)
-{
-    uint8_t uint8_t__before = UINT8_T__G__ChargeHistoryCount;
-    func__Simple_TimeCatchUpFromBoard();
-    (void)func__Simple_TimeSetFromUser(uint32_t__epochSec);
-    /* Persist the new user basis before committing a destructive retention pass. */
-    func__Simple_TimeSave();
-    func__Simple_ChargePrune(uint32_t__epochSec);
-    if (UINT8_T__G__ChargeHistoryCount != uint8_t__before) func__Simple_ChargeHistorySave();
-}
 static void func__Simple_HttpTimeSync(void)
 {
     if (!func__Simple_IsAdmin())
@@ -530,7 +497,7 @@ static void func__Simple_HttpTimeSync(void)
             INT32_T__G__LogTzSec = int32_t__tz;
         }
     }
-    func__Simple_HttpAdoptUserTime((uint32_t)int32_t__ts);
+    func__Simple_TimeSet((uint32_t)int32_t__ts, true);
     func__Simple_TimeSave();
     func__Simple_SendTimeSync(func__Simple_NowSec());
     UINT32_T__G__BoardTimeSec = func__Simple_NowSec();
@@ -801,7 +768,7 @@ static void func__Simple_HttpClockSet(void)
     INT32_T__G__LogTzSec = int32_t__tz;
     if (bool__hasSec)
     {
-        func__Simple_HttpAdoptUserTime((uint32_t)int32_t__sec);
+        func__Simple_TimeSet((uint32_t)int32_t__sec, true);
         BOOL__G__BrowserTimePending = true;
         BOOL__G__TimeFromDisk = false;
         UINT32_T__G__TimePushMs = (uint32_t)millis();

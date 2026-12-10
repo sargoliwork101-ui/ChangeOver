@@ -55,9 +55,8 @@ header .brand-text b{display:block;font-size:14px}
 header .brand-text span{display:block;font-size:10.5px;color:var(--mu);font-weight:600;letter-spacing:.6px;margin-top:1px}
 header .hdr{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--mu);background:var(--cd);border:1px solid var(--ln);border-radius:var(--r-full);padding:6px 14px 6px 8px;box-shadow:var(--sh2)}
 header .dot{width:8px;height:8px;border-radius:50%;background:var(--mu2);display:inline-block;position:relative;transition:.3s}
-header .dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid currentColor;opacity:0;animation:none}
+header .dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid currentColor;opacity:.3;animation:pulse 2s infinite}
 header .dot.on{background:var(--ok);color:var(--ok);box-shadow:0 0 12px var(--ok)}
-header .dot.on::after{opacity:.3;animation:pulse 2s infinite}
 @keyframes pulse{0%{transform:scale(.8);opacity:.6}50%{transform:scale(1.2);opacity:0}100%{transform:scale(1.4);opacity:0}}
 /* Nav - pill with indicator */
 nav{display:flex;gap:6px;background:var(--cd);border:1px solid var(--ln);border-radius:16px;padding:5px;position:sticky;top:64px;z-index:70;margin-bottom:20px;box-shadow:var(--sh);backdrop-filter:blur(12px)}
@@ -1934,7 +1933,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <summary><svg class="glyph" aria-hidden="true"><use href="#i-wifi"/></svg><span>اتصال و ساعت</span><span class="summary-note">همگام‌سازی خودکار</span></summary>
 <div class="setting-body settings-grid">
 <section class="setting-block"><h3><svg class="glyph" aria-hidden="true"><use href="#i-wifi"/></svg>وای‌فای</h3><div class="setting-row"><span>نام شبکه</span><b id="wifiCurrentSsid" dir="auto">--</b></div><p class="setting-note">تغییر شبکه فقط با مدیر.</p></section>
-<section class="setting-block"><h3><svg class="glyph" aria-hidden="true"><use href="#i-clock"/></svg>ساعت</h3><div class="setting-row"><span>این دستگاه</span><b id="phoneTime">--</b></div><div class="setting-row"><span>پنل / برد</span><b id="boardTimeSet">--</b></div><div class="setting-row"><span>اصلاح تاریخچه با این دستگاه</span><b id="clockFixInfo">--</b></div><p class="setting-note" id="clockFixDates"></p><p class="setting-note">همگام‌سازی خودکار؛ بدون ورود و دکمه.</p></section>
+<section class="setting-block"><h3><svg class="glyph" aria-hidden="true"><use href="#i-clock"/></svg>ساعت</h3><div class="setting-row"><span>این دستگاه</span><b id="phoneTime">--</b></div><div class="setting-row"><span>پنل / برد</span><b id="boardTimeSet">--</b></div><p class="setting-note">همگام‌سازی خودکار؛ بدون ورود و دکمه.</p></section>
 </div></details>
 <details class="cd setting-panel" id="evtCard">
 <summary><svg class="glyph" aria-hidden="true"><use href="#i-memory"/></svg><span>حافظه و تاریخچه</span><span class="summary-note">فایل‌ها و رویدادها</span></summary><div class="setting-body">
@@ -1958,11 +1957,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <label class="field" for="admWpass"><span>رمز شبکه</span><input id="admWpass" type="password" autocomplete="new-password" placeholder="حداقل ۸ کاراکتر"></label>
 <div class="form-actions"><button class="btn action" type="button" title="ذخیره تنظیمات وای‌فای" aria-label="ذخیره تنظیمات وای‌فای" id="admWifiBtn" onclick="uiAction(this,()=>admWifi(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-save"/></svg><span>ذخیره</span></button></div></div></div></details>
 <details class="setting-panel admin-section"><summary><svg class="glyph" aria-hidden="true"><use href="#i-reset"/></svg><span>بازیابی خطا</span></summary>
-<div class="setting-body"><p id="resetHelp" class="setting-note">فقط وقتی بزنید که علت را بررسی کرده‌اید. این سه گزینه قفل را باز می‌کنند، نه اینکه خرابی را تعمیر کنند: ریست قفل خطا، ریست خرابی باتری و ریست ضعف باتری.</p>
-<p class="setting-note"><b>قفل خطا:</b> یعنی دستگاه برای جلوگیری از آسیب قفل کرده. <b>با کلیک:</b> قفل و شمارش خطاهای اختلاف باتری پاک می‌شود؛ اگر مشکل بماند، دوباره قفل می‌کند.</p>
-<p class="setting-note"><b>باتری خراب:</b> یعنی باتری مدت زیادی شارژ شده، اما شارژش کامل نشده و دستگاه آن را خراب فرض کرده. <b>با کلیک:</b> قفل و زمان‌شمار آن باتری پاک می‌شود و بررسی از اول شروع می‌شود؛ باتری خراب با این کار سالم نمی‌شود.</p>
-<p class="setting-note"><b>باتری ضعیف:</b> یعنی ولتاژ خیلی پایین آمده و مسیر باتری بسته شده. <b>با کلیک:</b> قفل باز می‌شود؛ اگر ولتاژ هنوز پایین باشد، دوباره بسته می‌شود.</p>
-<div class="action-row"><button class="btn action" type="button" title="بازکردن قفل خطا" aria-label="بازکردن قفل خطا"  onclick="uiAction(this,()=>admConfirm('/latch/reset',{n:5},'قفل خطا ریست شد','قفل خطا باز شود؟ اگر مشکل هنوز باشد، دوباره قفل می‌کند.'),true)"><svg class="glyph" aria-hidden="true"><use href="#i-reset"/></svg><span>ریست قفل</span></button><button class="btn action" type="button" title="پاک‌کردن تشخیص باتری خراب" aria-label="پاک‌کردن تشخیص باتری خراب"  onclick="uiAction(this,()=>admConfirm('/latch/reset',{n:6},'تشخیص باتری خراب پاک شد','تشخیص باتری خراب پاک شود و بررسی شارژ از اول شروع شود؟'),true)"><svg class="glyph" aria-hidden="true"><use href="#i-reset"/></svg><span>ریست خرابی</span></button><button class="btn action" type="button" title="بازکردن قفل باتری ضعیف" aria-label="بازکردن قفل باتری ضعیف"  onclick="uiAction(this,()=>admConfirm('/latch/reset',{n:8},'ریست ضعیف انجام شد','قفل باتری ضعیف باز شود؟ اگر ولتاژ هنوز پایین باشد، دوباره بسته می‌شود.'),true)"><svg class="glyph" aria-hidden="true"><use href="#i-reset"/></svg><span>ریست ضعف</span></button></div></div></details>
+<div class="setting-body"><p id="resetHelp" class="mu">گزینه‌های مجاز: ریست قفل خطا، ریست خرابی باتری و ریست ضعف باتری.</p></div>
+<div class="setting-body action-row"><button class="btn action" type="button" title="ریست قفل خطا" aria-label="ریست قفل خطا"  onclick="uiAction(this,()=>admConfirm('/latch/reset',{n:5},'قفل خطا ریست شد','ریست قفل بازنشانی شود؟'),true)"><svg class="glyph" aria-hidden="true"><use href="#i-reset"/></svg><span>ریست قفل</span></button><button class="btn action" type="button" title="پاک‌کردن ماسک باتری مرده" aria-label="پاک‌کردن ماسک باتری مرده"  onclick="uiAction(this,()=>admConfirm('/latch/reset',{n:6},'ماسک باتری مرده پاک شد','ماسک باتری مرده پاک شود؟'),true)"><svg class="glyph" aria-hidden="true"><use href="#i-reset"/></svg><span>ریست خرابی</span></button><button class="btn action" type="button" title="ریست قفل باتری ضعیف" aria-label="ریست قفل باتری ضعیف"  onclick="uiAction(this,()=>admConfirm('/latch/reset',{n:8},'ریست ضعیف انجام شد','قفل باتری ضعیف بازنشانی شود؟'),true)"><svg class="glyph" aria-hidden="true"><use href="#i-reset"/></svg><span>ریست ضعف</span></button></div></details>
 <details class="setting-panel admin-section"><summary><svg class="glyph" aria-hidden="true"><use href="#i-file"/></svg><span>ثبت و دانلود</span></summary>
 <div class="setting-body action-row"><button class="btn action" type="button" title="ثبت لحظه" aria-label="ثبت لحظه"  onclick="uiAction(this,()=>admPost('/evt/snap',{},'عکس لحظه ثبت شد'),true)"><svg class="glyph" aria-hidden="true"><use href="#i-camera"/></svg><span>ثبت لحظه</span></button><button class="btn action" type="button" title="دانلود روز" aria-label="دانلود روز"  onclick="uiAction(this,()=>admDl())"><svg class="glyph" aria-hidden="true"><use href="#i-download"/></svg><span>دانلود روز</span></button></div></details>
 <details class="setting-panel admin-section" id="technicalInfo"><summary><svg class="glyph" aria-hidden="true"><use href="#i-activity"/></svg><span>اطلاعات فنی</span><span class="summary-note">برد و ارتباط</span></summary><div class="setting-body settings-grid">
@@ -1970,14 +1966,14 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="setting-block"><h3><svg class="glyph" aria-hidden="true"><use href="#i-activity"/></svg>ارتباط زنده</h3><div lang="en" dir="ltr" style="text-align:left;font-size:11px;line-height:1.9;overflow-wrap:anywhere"><div id="linkState">Link: --</div><div id="seqInfo">Frames: -- | Last update: -- ms ago</div></div></div>
 </div></details>
 <details class="setting-panel admin-section danger-zone"><summary><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>پاک‌سازی</span></summary>
-<div class="setting-body"><div class="settings-form"><label class="field" for="admClearType"><span>دادهٔ قابل پاک‌کردن</span><select id="admClearType"><option value="all">همهٔ تاریخچه‌ها</option><option value="charge">شارژ</option><option value="charts">نمودارها</option><option value="diag">دیاگ</option><option value="log">لاگ</option></select></label>
-<div class="form-actions"><button class="btn action danger" type="button" title="پاک‌کردن دادهٔ انتخاب‌شده" aria-label="پاک‌کردن دادهٔ انتخاب‌شده"  onclick="uiAction(this,()=>admClear(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>پاک‌کردن</span></button><button class="btn action danger" type="button" title="فرمت حافظه و حذف همهٔ تاریخچه‌ها" aria-label="فرمت حافظه و حذف همهٔ تاریخچه‌ها" id="admFormat" onclick="uiAction(this,()=>evtfmt(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>فرمت</span></button></div></div><p class="setting-note">حذف برگشت‌پذیر نیست؛ «لاگ» همهٔ روزها را پاک می‌کند و «فرمت» همهٔ تاریخچه‌ها را. رمزها حفظ می‌شوند.</p></div></details>
+<div class="setting-body"><div class="settings-form"><label class="field" for="admClearType"><span>نوع تاریخچه</span><select id="admClearType"><option value="all">همه</option><option value="charge">شارژ</option><option value="charts">نمودارها</option><option value="diag">دیاگ</option></select></label>
+<div class="form-actions"><button class="btn action danger" type="button" title="پاک‌کردن تاریخچهٔ انتخاب‌شده" aria-label="پاک‌کردن تاریخچهٔ انتخاب‌شده"  onclick="uiAction(this,()=>admClear(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>پاک‌کردن</span></button><button class="btn action danger" type="button" title="حذف لاگ" aria-label="حذف لاگ"  onclick="uiAction(this,()=>admConfirm('/evt/clr',{},'همهٔ لاگ‌ها پاک شد','همهٔ روزهای لاگ حذف شوند؟'),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>حذف لاگ</span></button><button class="btn action danger" type="button" title="فرمت حافظه و حذف همهٔ تاریخچه‌ها" aria-label="فرمت حافظه و حذف همهٔ تاریخچه‌ها" id="admFormat" onclick="uiAction(this,()=>evtfmt(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>فرمت</span></button></div></div><p class="setting-note">حذف تاریخچه برگشت‌پذیر نیست؛ فرمت همهٔ تاریخچه‌ها را پاک می‌کند. رمزها حفظ می‌شوند.</p></div></details>
 <details class="setting-panel admin-section danger-zone"><summary><svg class="glyph" aria-hidden="true"><use href="#i-reset"/></svg><span>بازگشت کارخانهٔ پنل</span></summary>
 <div class="setting-body"><p class="setting-note">همهٔ داده‌ها و رمزهای پنل پاک می‌شوند و هر دو زمان آمار کار دورهٔ تازه‌ای را شروع می‌کنند؛ وای‌فای قطع می‌شود. برد اصلی و کالیبراسیون دست‌نخورده می‌مانند. پیش از اجرا تأیید لازم است.</p><button class="btn action danger" type="button" id="admFactoryReset" title="خام‌کردن پنل" aria-label="خام‌کردن پنل" onclick="uiAction(this,()=>factoryResetPanel(),true)"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span>خام‌کردن کامل پنل</span></button></div></details>
 <div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۰</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۱۸</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -2764,13 +2760,6 @@ function setCls(el, cls){
 if(!el) return;
 if(el.className!==cls) el.className=cls;
 }
-let g_boardLinkShown=false;
-function setHdrLink(on){
-let linked=(on===1||on===true),dot=document.getElementById('hdrDot');
-g_boardLinkShown=linked;
-setCls(dot,'dot'+(linked?' on':''));
-setTxt('hdrText',linked?'متصل':'قطع');
-}
 function setShow(id, show){
 let el=document.getElementById(id); if(!el) return;
 let val=show?'':'none';
@@ -2817,29 +2806,26 @@ g_batteryCutDisplay=isBatteryCut;
 // Each map saturates independently; charge bounds never clip discharge voltage.
 let rawPackDis=vToPctPack(vPackRaw), rawLowDis=vToPctHalf(vLow), rawHighDis=vToPctHalf(vHigh);
 let rawPackChg=vToPctPackChg(vPackRaw), rawLowChg=vToPctHalfChg(vLow), rawHighChg=vToPctHalfChg(vHigh);
-let stablePack, stableLow, stableHigh, chgStablePack, chgStableLow, chgStableHigh;
+let ch1Charging=(s1==1||s1==2), ch2Charging=(s2==1||s2==2);
+let isCharging=ch1Charging||ch2Charging;
+/* Select each voltage map from its own pumping state, not input presence alone. */
+let packChargeMap=inputPresent&&isCharging;
+let lowChargeMap=inputPresent&&ch2Charging, highChargeMap=inputPresent&&ch1Charging;
+let chgStablePack=chgPackState.stable;
 if(inputPresent){
 chgStablePack=updChgStable(rawPackChg, chgPackState);
-chgStableLow=updChgStable(rawLowChg, chgLowState);
-chgStableHigh=updChgStable(rawHighChg, chgHighState);
 updFull(rawPackChg);
-stablePack=chgStablePack; stableLow=chgStableLow; stableHigh=chgStableHigh;
-} else {
-stablePack=updRunStable(rawPackDis, runPackState);
-stableLow=updRunStable(rawLowDis, runLowState);
-stableHigh=updRunStable(rawHighDis, runHighState);
-chgStablePack=chgPackState.stable;
 }
+let stablePack=packChargeMap?chgStablePack:updRunStable(rawPackDis, runPackState);
+let stableLow=lowChargeMap?updChgStable(rawLowChg, chgLowState):updRunStable(rawLowDis, runLowState);
+let stableHigh=highChargeMap?updChgStable(rawHighChg, chgHighState):updRunStable(rawHighDis, runHighState);
 /* Keep the voltage stabilizers intact so clearing PATH_CUT restores them immediately. */
 let pctPack=isBatteryCut?Math.min(stablePack,5):stablePack;
 let pctLow=isBatteryCut?Math.min(stableLow,5):stableLow;
 let pctHigh=isBatteryCut?Math.min(stableHigh,5):stableHigh;
 /* Use stable voltage percentage, never blink timing. */
 let fillPct=pctPack;
-let isCharging=(s1==1||s1==2||s2==1||s2==2);
 let isThermalRest=(s1==10||s2==10);
-let ch1Charging=(s1==1||s1==2);
-let ch2Charging=(s2==1||s2==2);
 let ch1Enabled=((fl&0x18)===0)?true:((fl&0x08)!==0);
 let ch2Enabled=((fl&0x18)===0)?true:((fl&0x10)!==0);
 let isFloatComplete=(ch1Enabled||ch2Enabled)&&(!ch1Enabled||s1==3)&&(!ch2Enabled||s2==3);
@@ -2955,7 +2941,8 @@ else { if(heroFaultHtml) setHtml('heroFault', heroFaultTxt); else setTxt('heroFa
 }
 setTxt('linkState', 'Link: '+(data.on?'Connected':'Disconnected')+' | CRC errors: '+data.ce+' | Vin: '+(vIn/1000).toFixed(2)+' V');
 setTxt('seqInfo', 'Frames: '+data.n+' | Last update: '+data.age+' ms ago | Battery: '+pctPack+'% | Raw: '+rawPackDis+'%'+(isCharging?' | Charging range: '+getChargingBounds(pctPack).base+'-'+getChargingBounds(pctPack).top+'%':''));
-setHdrLink(data.on);
+setCls(document.getElementById('hdrDot'), 'dot '+(data.on?'on':''));
+setTxt('hdrText', data.on?'متصل':'قطع');
 document.body.style.overflow='';
 let pt=document.getElementById('phoneTime'); if(pt) pt.textContent=fmtJalaliFull(Math.floor(Date.now()/1000));
 }
@@ -2965,11 +2952,9 @@ let g_diagBase=null;
 let g_diagChargeAccumMs=0;
 let g_diagChargeTickAt=0;
 let g_tlmReceiveAt=0;
-let g_linkPollSerial=0,g_linkPollAbort=null;
 function tickDiagClocks(){
-let now=Date.now();
-if(g_boardLinkShown && ((now-g_tlmReceiveAt)>2500)) setHdrLink(false);
 if(!g_diagBase) return;
+let now=Date.now();
 if(document.hidden){ g_diagChargeTickAt=now; return; }
 let extra=Math.floor((now-g_diagBase.at)/1000);
 setTxt('stUptime', fmtSecLive(g_diagBase.uptime+extra));
@@ -3001,12 +2986,6 @@ tickDiagClocks();
 let panelTxt=(j.panelTime && j.panelTime>1000000000) ? fmtTime(j.panelTime) : 'نامعلوم';
 let boardTxt=(j.boardTime && j.boardTime>1000000000) ? fmtTime(j.boardTime) : 'نامعلوم';
 setTxt('boardTimeSet', 'پنل: '+panelTxt+' | برد: '+boardTxt);
-let fix=j.clockFix, fixTxt='هنوز اصلاحی ثبت نشده';
-if(fix && fix.count>0) fixTxt=faNum(fix.count)+' بار'+(fix.last>1000000000?' · آخرین: '+fmtJalaliFull(fix.last):'');
-setTxt('clockFixInfo', fixTxt);
-let fixDates=(fix&&Array.isArray(fix.dates))?fix.dates.filter(function(v){return Number(v)>1000000000;}):[];
-let fixDateTxt=fixDates.length?('تاریخ‌های اخیر: '+fixDates.slice(-8).map(function(v){return fmtJalali(v);}).join('، ')):'';
-setTxt('clockFixDates', fixDateTxt);
 let packPeriod=j.workPeriod;
 let ch1Count=packPeriod&&packPeriod.packValid?packPeriod.upper:'--';
 let ch2Count=packPeriod&&packPeriod.packValid?packPeriod.lower:'--';
@@ -3026,30 +3005,7 @@ drawChargeHistory(j.chargeHistory, chartRanges.charge);
 renderChargeHistoryList(j.chargeHistory);
 }
 }
-async function poll(){
-const serial=++g_linkPollSerial;
-if(g_linkPollAbort) g_linkPollAbort.abort();
-const controller=new AbortController();
-g_linkPollAbort=controller;
-const timer=setTimeout(function(){
- if(serial!==g_linkPollSerial) return;
- g_linkPollSerial++;g_linkPollAbort=null;
- setHdrLink(false);
- controller.abort();
-},2500);
-try{
- let r=await fetch('/t',{cache:'no-store',signal:controller.signal});
- if(!r.ok) throw Error('telemetry http');
- let j=await r.json();
- if(serial!==g_linkPollSerial) return;
- render(j);
-}catch(e){
- if(serial===g_linkPollSerial) setHdrLink(false);
-}finally{
- clearTimeout(timer);
- if(serial===g_linkPollSerial) g_linkPollAbort=null;
-}
-}
+async function poll(){ try{ let r=await fetch('/t',{cache:'no-store'}); let j=await r.json(); render(j); }catch(e){} }
 async function pollDiag(){const work=g_workEpoch,epoch=historyEpoch;try{let r=await fetch('/diag',{cache:'no-store'});if(!r.ok)return;let j=await r.json();if(epoch===historyEpoch&&work===g_workEpoch)renderDiag(j);}catch(e){}}
 
 
@@ -3504,7 +3460,6 @@ return confirm(question)?admPost(path,obj,msg):Promise.resolve(null);
 function admClear(){
 let sel=document.getElementById('admClearType');
 let t=sel?sel.value:'all';
-if(t==='log') return admConfirm('/evt/clr',{},'همهٔ لاگ‌ها پاک شد','همهٔ روزهای لاگ حذف شوند؟');
 return admConfirm('/clear',{type:t},'تاریخچه پاک شد','تاریخچهٔ «'+sel.options[sel.selectedIndex].text+'» پاک شود؟');
 }
 function redrawCharts(){

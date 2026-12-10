@@ -28,26 +28,6 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   await page.waitForFunction(()=>!document.getElementById('adminCard').hidden);
   check(log.includes('POST /login -> 200'),'login after a failed telemetry read reaches the actual ESP program');
   const oldSession={ts:Math.floor(Date.now()/1000)-1234,start:Math.floor(Date.now()/1000)-4712,ch:1,dur:3478};
-  // Stored history uses internal time; /diag applies the persisted user-clock offset.
-  const historyPath=path.join(root,'charge_hist.json');
-  const matchesStored=record=>Array.isArray(record)&&record.length===5&&
-   record[0]===oldSession.ts&&record[1]===oldSession.ch&&record[2]===oldSession.dur&&
-   record[3]===oldSession.start&&record[4]===1;
-  function hasStoredSession(){
-   if(!fs.existsSync(historyPath))return false;
-   const record=JSON.parse(fs.readFileSync(historyPath,'utf8'));
-   assert.equal(record.v,2,'history format must remain valid');
-   return record.hist.some(matchesStored);
-  }
-  function hasShownSession(diag){
-   const clock=JSON.parse(fs.readFileSync(path.join(root,'time.json'),'utf8'));
-   assert.ok(clock.co===0||clock.co===1,'clock offset sign must be valid');
-   assert.ok(Number.isInteger(clock.cm)&&clock.cm>=0,'clock offset magnitude must be valid');
-   const offset=(clock.co?-1:1)*clock.cm;
-   return diag.chargeHistory.some(event=>event.ts===oldSession.ts+offset&&
-    event.start===oldSession.start+offset&&event.ch===oldSession.ch&&
-    event.dur===oldSession.dur&&event.status==='complete');
-  }
   fs.writeFileSync(path.join(root,'charge_hist.json'),JSON.stringify({v:2,hist:[[oldSession.ts,1,3478,oldSession.start,1]]}));
   await page.waitForFunction(async()=>{const d=await(await fetch('/diag')).json();return d.workPeriod?.valid===1;});
   const interruptedWork=fs.readFileSync(path.join(root,'work_period.txt'),'utf8');
@@ -59,8 +39,8 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   await page.waitForFunction(()=>!document.getElementById('adminCard').hidden);
   const originalHistory=await page.evaluate(async()=>await(await fetch('/diag')).json());
   check(fs.readFileSync(path.join(root,'work_period.txt'),'utf8')===interruptedWork&&!fs.existsSync(path.join(root,'work_period.txt.tmp')),'ordinary process restart restores a complete interrupted work record without factory reset');
-  check(!log.includes('POST /factory/reset')&&hasStoredSession(),'automatic work recovery retains the exact raw history and does not invoke factory reset');
-  check(hasShownSession(originalHistory),'restored history applies the saved clock offset to both timestamps and preserves duration, channel and status');
+  check(!log.includes('POST /factory/reset')&&originalHistory.chargeHistory.some(event=>event.ts===oldSession.ts),'automatic work recovery retains old history and does not invoke factory reset');
+  check(originalHistory.chargeHistory.some(event=>event.ts===oldSession.ts&&event.dur===oldSession.dur),'old saved charge history is loaded into real program RAM before factory reset');
   const saved=await page.evaluate(async()=>{
    const current=await(await fetch('/pack/settings',{headers:admHeaders()})).json();
    const response=await fetch('/pack/settings',{method:'POST',headers:admHeaders({'Content-Type':'application/x-www-form-urlencoded'}),body:'limit=347&revision='+current.revision});
@@ -81,7 +61,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   await page.waitForFunction(()=>document.getElementById('admCardMsg').textContent==='شروع دورهٔ جدید در برد ذخیره شد.');
   check(fs.readFileSync(repairPath,'utf8').startsWith('WP2,')&&await page.locator('#workNotice').isHidden(),'confirmed work-only recovery resumes clocks without a factory reset');
   const repaired=await page.evaluate(async()=>({d:await(await fetch('/diag')).json(),w:await(await fetch('/wifi',{headers:admHeaders()})).json()}));
-  check(hasStoredSession()&&hasShownSession(repaired.d)&&repaired.w.ssid==='before-reset-repair'&&fs.readFileSync(path.join(root,'pack_review.txt'),'utf8')===packBeforeRepair,'work-only recovery preserves real old history, Wi-Fi settings and exact maintenance record');
+  check(repaired.d.chargeHistory.some(e=>e.ts===oldSession.ts)&&repaired.w.ssid==='before-reset-repair'&&fs.readFileSync(path.join(root,'pack_review.txt'),'utf8')===packBeforeRepair,'work-only recovery preserves real old history, Wi-Fi settings and exact maintenance record');
   check(!log.includes('POST /factory/reset'),'automatic and confirmed selective recovery never invoke the destructive factory route');
   await page.waitForFunction(async()=>{const d=await(await fetch('/diag')).json();return d.workPeriod?.valid===1;});
   const workFile=path.join(root,'work_period.txt');
@@ -145,7 +125,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
    check(await page.evaluate(d=>{renderDiag(d);return document.getElementById('boardInfo').textContent==='زمان کل شارژ: '+fmtSecLive(d.workPeriod.charge)+'کارکرد: '+fmtSecLive(d.workPeriod.uptime)+'ساعت برد: '+fmtTime(d.boardTime);},fresh.history),'refresh '+refresh+' keeps board details on the persisted new period, never the lifetime total');
    const pack=await page.evaluate(async()=>await(await fetch('/pack')).json());
    check(pack.valid===1&&pack.count===0&&pack.progress===0&&fresh.history.workPeriod.upper===0&&fresh.history.workPeriod.lower===0,'refresh '+refresh+' never resurrects lifetime pack or per-battery work');
-   check(!hasStoredSession()&&!fresh.history.chargeHistory.some(event=>event.ch===oldSession.ch&&event.dur===oldSession.dur),'refresh '+refresh+' never resurrects the erased ESP history record');
+   check(!fresh.history.chargeHistory.some(event=>event.ts===oldSession.ts&&event.dur===oldSession.dur),'refresh '+refresh+' never resurrects the erased ESP history record');
    check(fresh.storage.fs===1&&fresh.storage.used>0,'refresh '+refresh+' accepts a mounted nonempty filesystem containing newly generated files');
    check(userBytes.equals(fs.readFileSync(path.join(root,'users.json')))&&fs.readFileSync(path.join(root,logName)).subarray(0,logPrefix.length).equals(logPrefix),'refresh '+refresh+' preserves the new account and log instead of repeatedly wiping them');
   }
