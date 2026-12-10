@@ -607,7 +607,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۱۸</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۰</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -1887,24 +1887,65 @@ if(x.status!==200||x.body.ok!==1){admSay('admCardMsg',x.body.e==='data'?'داد�
 ++g_workEpoch;await pollDiag();admSay('admCardMsg','شروع دورهٔ جدید در برد ذخیره شد.',true);
 }catch(e){admSay('admCardMsg','پاسخ نرسید؛ نتیجه نامشخص است. پیش از تلاش دوباره آمار را تازه کن.',false);}
 }
+let g_factoryWaiting=false;
+// Probe read-only telemetry after the reboot grace period; never repeat an erase.
+function factoryWaitForPanel(){
+if(location.protocol==='file:'){g_factoryWaiting=false;return;}
+let attempts=0;
+async function probe(){
+try{
+const r=await evtHttp('/t','GET',3000),data=await r.json();
+if(r.ok&&Array.isArray(data.t)&&data.t.length===31){location.reload();return;}
+}catch(e){}
+if(++attempts<60){setTimeout(probe,2000);return;}
+g_factoryWaiting=false;
+alert('ارتباط پنل برنگشت؛ نتیجهٔ پاک‌سازی تغییر نکرده است. اتصال به وای‌فای پنل را بررسی و صفحه را دستی تازه کن.');
+}
+setTimeout(probe,6000);
+}
+// Display a verified result before sending a separate, explicit restart acknowledgement.
+async function factoryShowResult(j){
+if(j.waitAck!==1)return false;
+const erased=j.ok===1&&j.erased===1;
+if(erased)resetHistoryView();
+alert(erased?'پنل با موفقیت پاک شد. با زدن تأیید، پنل دوباره راه‌اندازی می‌شود. سپس به شبکهٔ changeover_userpannel با رمز 123456789 وصل شو. نام و رمز مدیر: admin. برد اصلی و کالیبراسیون تغییر نکرده‌اند.':'پاک‌شدن کامل حافظه تأیید نشد. ممکن است اطلاعات قبلی باقی مانده باشد. با زدن تأیید، فقط پنل دوباره راه‌اندازی می‌شود.');
+try{
+const r=await evtHttp('/factory/restart','POST',5000,'confirm=RESTART_ESP');
+if(!r.ok)throw Error('restart');
+}catch(e){showToast('پاسخ راه‌اندازی نرسید؛ اگر پنل برنگشت، صفحه را تازه کن.');}
+admLock();factoryWaitForPanel();
+return true;
+}
+// Read the same operation result after a lost response; never resend the erase command.
+function factoryReadResult(attempt=0){
+setTimeout(async()=>{
+try{
+const r=await evtHttp('/factory/status','GET',5000),j=await r.json();
+if(r.ok&&await factoryShowResult(j))return;
+}catch(e){}
+if(attempt<59){factoryReadResult(attempt+1);return;}
+g_factoryWaiting=false;
+alert('نتیجه هنوز نرسیده است؛ موفقیت تأیید نشده و راه‌اندازی درخواست نشده است. اتصال را بررسی کن.');
+},2000);
+}
 async function factoryResetPanel(){
+if(g_factoryWaiting)return;
 if(!admReady){admOpen();return;}
-const warning='بازگشت کارخانه فقط برای پنل ESP است. همهٔ فایل‌ها، تاریخچه‌ها، نمودارها، تنظیمات و رمزهای پنل برای همیشه پاک می‌شوند. وای‌فای قطع و پنل دوباره روشن می‌شود. سپس به شبکهٔ changeover_userpannel با رمز 123456789 وصل شو؛ نام و رمز مدیر هر دو admin هستند. برنامه، برد اصلی، شمارنده‌های برد و کالیبراسیون دست‌نخورده می‌مانند؛ دادهٔ زنده دوباره می‌آید. مطمئنی پنل کاملاً خام شود؟';
+const warning='همهٔ داده‌ها، تنظیمات و رمزهای پنل ESP پاک شوند؟ برد اصلی و کالیبراسیون تغییر نمی‌کنند. پس از نمایش نتیجه و تأیید تو، پنل ریست می‌شود. وای‌فای: changeover_userpannel، رمز: 123456789؛ مدیر: admin/admin.';
 if(!confirm(warning))return;
-admSay('admCardMsg','در حال خام‌کردن پنل؛ تا رسیدن پاسخ صبر کن…',true);
+g_factoryWaiting=true;
+admSay('admCardMsg','در حال پاک‌کردن و بررسی حافظه؛ منتظر نتیجه بمان…',true);
 try{
 const response=await evtHttp('/factory/reset','POST',60000,'confirm=ERASE_ESP');
 const j=await response.json();
-if(response.status===403){admLock();showToast('نشست مدیر تمام شد؛ دوباره وارد شو');return;}
-if(j.restart===1){
-const erased=response.ok && j.ok===1 && j.erased===1;
-if(erased)resetHistoryView();
-admLock();
-alert(erased?'پنل پاک شد و دوباره روشن می‌شود. به شبکهٔ changeover_userpannel با رمز 123456789 وصل شو. نام و رمز مدیر: admin. برد اصلی و کالیبراسیون تغییر نکرده‌اند.':'پاک‌شدن کامل حافظه تأیید نشد؛ پنل دوباره روشن می‌شود. ممکن است اطلاعات و رمزهای قبلی باقی مانده باشند. پس از اتصال دوباره، وضعیت حافظه را بررسی کن.');
-return;
-}
+if(response.status===403){g_factoryWaiting=false;admLock();showToast('نشست مدیر تمام شد؛ دوباره وارد شو');return;}
+if(response.ok&&await factoryShowResult(j))return;
+g_factoryWaiting=false;
 admSay('admCardMsg','خام‌کردن پنل تأیید نشد؛ موفقیت گزارش نشده است.',false);
-}catch(e){admSay('admCardMsg','پاسخ نرسید؛ نتیجه نامشخص است. اگر وای‌فای قطع شد، شبکهٔ پیش‌فرض پنل را بررسی کن؛ پیش از تلاش دوباره وضعیت را ببین.',false);}
+}catch(e){
+admSay('admCardMsg','پاسخ نرسید؛ نتیجه نامشخص است. در حال خواندن دوبارهٔ نتیجه، بدون تکرار پاک‌سازی…',false);
+factoryReadResult();
+}
 }
 async function evtfmt(){
 if(!admReady){admOpen();return;}

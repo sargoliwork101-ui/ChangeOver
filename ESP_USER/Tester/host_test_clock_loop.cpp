@@ -87,7 +87,15 @@ int main()
     BOOL__G__ChartsDirty=true;BOOL__G__DiagDirty=true;BOOL__G__BoardParamsDirty=true;BOOL__G__ChargeHistDirty=true;
     loop();assert(!Serial.takeEspByte(payload));
     assert(!LittleFS.exists(SIMPLE_CHARTS_FILE) && !LittleFS.exists(SIMPLE_USERS_FILE) && !LittleFS.exists(SIMPLE_WIFI_FILE));
-    UNSIGNED_LONG__G__MillisStart-=2000u;
+    UNSIGNED_LONG__G__MillisStart-=60000u;
+    loop();assert(!BOOL__G__FactoryRestartArmed);
+    SIMPLE_WEB_SERVER_T__G__Server.simCall("/t",HTTP_GET);
+    assert(SIMPLE_WEB_SERVER_T__G__Server.simStatus()==503);
+    SIMPLE_WEB_SERVER_T__G__Server.simCall("/factory/status",HTTP_GET);
+    assert(SIMPLE_WEB_SERVER_T__G__Server.simStatus()==200);
+    SIMPLE_WEB_SERVER_T__G__Server.simCall("/factory/restart",HTTP_POST,"confirm=RESTART_ESP");
+    assert(BOOL__G__FactoryRestartArmed);
+    UNSIGNED_LONG__G__MillisStart-=1100u;
     bool restarted=false;try{loop();}catch(const SimRestartRequest &){restarted=true;}
     assert(restarted && !Serial.takeEspByte(payload) && !LittleFS.exists(SIMPLE_DIAG_FILE));
     printf("REAL LOOP FACTORY RESET PASS: dirty RAM never re-saved, zero board commands, deferred ESP restart\n");

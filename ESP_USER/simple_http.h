@@ -892,10 +892,57 @@ static bool func__Simple_FactoryStorageEmpty(void)
     return !dir__root.next();
 #endif
 }
+/* ==================== Factory operation owner ==================== */
+/** @brief Authorize only the initiating browser, independent of the erased login database. */
+static bool func__Simple_FactoryOwner(void)
+{
+    char char__token[SIMPLE_SESSION_TOKEN_LEN + 1u];
+    return BOOL__G__FactoryResetPending && CHAR__G__FactoryOwnerToken[0] &&
+        func__Simple_SessionCookieRead(char__token, sizeof(char__token)) &&
+        strcmp(char__token, CHAR__G__FactoryOwnerToken) == 0;
+}
+/* ==================== Factory result readback ==================== */
+/** @brief Read the RAM result without formatting again or claiming a reboot proves erasure. */
+static void func__Simple_HttpFactoryStatus(void)
+{
+    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    if (!func__Simple_FactoryOwner())
+    {
+        SIMPLE_WEB_SERVER_T__G__Server.send(403, "application/json", "{\"ok\":0,\"e\":\"owner\"}");
+        return;
+    }
+    SIMPLE_WEB_SERVER_T__G__Server.send(200, "application/json", BOOL__G__FactoryResetVerified ?
+        "{\"ok\":1,\"erased\":1,\"waitAck\":1}" : "{\"ok\":0,\"e\":\"verify\",\"erased\":0,\"waitAck\":1}");
+}
+/* ==================== User-confirmed factory restart ==================== */
+/** @brief Arm restart only after the initiating browser acknowledges the displayed result. */
+static void func__Simple_HttpFactoryRestart(void)
+{
+    if (!func__Simple_FactoryOwner())
+    {
+        SIMPLE_WEB_SERVER_T__G__Server.send(403, "application/json", "{\"ok\":0,\"e\":\"owner\"}");
+        return;
+    }
+    String string__confirm;
+    if (!func__Simple_GetArg("confirm", string__confirm) || string__confirm != "RESTART_ESP")
+    {
+        SIMPLE_WEB_SERVER_T__G__Server.send(400, "application/json", "{\"ok\":0,\"e\":\"confirm\"}");
+        return;
+    }
+    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
+    SIMPLE_WEB_SERVER_T__G__Server.send(200, "application/json", "{\"ok\":1,\"restart\":1}");
+    if (!BOOL__G__FactoryRestartArmed) UINT32_T__G__FactoryResetMs = (uint32_t)millis();
+    BOOL__G__FactoryRestartArmed = true;
+}
 /* ==================== Panel-only factory reset ==================== */
 /** @brief Erase ESP data only after administrator authentication and explicit destructive confirmation. */
 static void func__Simple_HttpFactoryReset(void)
 {
+    if (BOOL__G__FactoryResetPending)
+    {
+        func__Simple_HttpFactoryStatus();
+        return;
+    }
     if (!func__Simple_IsAdmin())
     {
         SIMPLE_WEB_SERVER_T__G__Server.send(403, "application/json", "{\"ok\":0,\"e\":\"admin\"}");
@@ -907,6 +954,9 @@ static void func__Simple_HttpFactoryReset(void)
         SIMPLE_WEB_SERVER_T__G__Server.send(400, "application/json", "{\"ok\":0,\"e\":\"confirm\"}");
         return;
     }
+    (void)strncpy(CHAR__G__FactoryOwnerToken, CHAR__G__SessionToken, 64u);
+    CHAR__G__FactoryOwnerToken[64] = '\0';
+    BOOL__G__FactoryRestartArmed = false;
     LittleFS.end();
     BOOL__G__FsOk = false;
     bool bool__erased = LittleFS.format();
@@ -924,7 +974,6 @@ static void func__Simple_HttpFactoryReset(void)
     }
     /* No old RAM value may be saved after the erase, even if verification fails. */
     BOOL__G__FactoryResetPending = true;
-    UINT32_T__G__FactoryResetMs = (uint32_t)millis();
     bool bool__verified = false;
     if (func__Simple_FactoryStorageEmpty())
     {
@@ -951,16 +1000,17 @@ static void func__Simple_HttpFactoryReset(void)
     func__Simple_LoginClear();
     BOOL__G__FsOk = false;
     BOOL__G__WifiRebootPending = false;
-    SIMPLE_WEB_SERVER_T__G__Server.sendHeader("Cache-Control", "no-store");
-    SIMPLE_WEB_SERVER_T__G__Server.send(bool__verified ? 200 : 500, "application/json",
-        bool__verified ? "{\"ok\":1,\"erased\":1,\"restart\":1}" : "{\"ok\":0,\"e\":\"verify\",\"erased\":0,\"restart\":1}");
+    BOOL__G__FactoryResetVerified = bool__verified;
+    func__Simple_HttpFactoryStatus();
 }
-/* ==================== Erased-panel reboot barrier ==================== */
-/** @brief Stop UART processing and all persistence until the wiped ESP restarts; never command STM32. */
+/* ==================== Erased-panel write barrier ==================== */
+/** @brief Serve gated result/ack requests while suppressing all stale RAM persistence and UART work. */
 static bool func__Simple_FactoryResetTick(void)
 {
     if (!BOOL__G__FactoryResetPending) return false;
-    if ((uint32_t)((uint32_t)millis() - UINT32_T__G__FactoryResetMs) >= 1500u) ESP.restart();
+    SIMPLE_WEB_SERVER_T__G__Server.handleClient();
+    if (BOOL__G__FactoryRestartArmed &&
+        (uint32_t)((uint32_t)millis() - UINT32_T__G__FactoryResetMs) >= 1000u) ESP.restart();
     delay(1u);
     return true;
 }
@@ -1295,4 +1345,16 @@ static void func__Simple_HttpEventFsStatus(void)
         sizeof(CHAR__G__LogTailBuffer), bool__admin, (uint16_t)int32_t__offset);
     SIMPLE_WEB_SERVER_T__G__Server.send(size_t__written ? 200 : 500, "application/json",
         size_t__written ? CHAR__G__LogTailBuffer : "{\"ok\":0}");
+}
+/* ==================== Factory wait route gate ==================== */
+/** @brief Block every ordinary route during erased-state waiting, including reads that can persist data. */
+static void func__Simple_HttpGate(void (*func__handler)(void))
+{
+    if (BOOL__G__FactoryResetPending && func__handler != func__Simple_HttpFactoryStatus &&
+        func__handler != func__Simple_HttpFactoryRestart && func__handler != func__Simple_HttpFactoryReset)
+    {
+        SIMPLE_WEB_SERVER_T__G__Server.send(503, "application/json", "{\"ok\":0,\"e\":\"factory_wait\"}");
+        return;
+    }
+    func__handler();
 }

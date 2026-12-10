@@ -281,7 +281,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
                    chargeCountCh1: 21, chargeCountCh2: 21, chargeSecCh1: 7031, chargeSecCh2: 6687,
                    resetCount: 3, boardTime: Math.floor(Date.now() / 1000) };
   var mock = { user: '', role: 0, theme: 0, ssid: WIFI_SSID, pass: WIFI_PASS,
-               token: '', deletedFiles: [], historyClearedAt: 0, userPass: 'admin',   /* Fixed fixture credential, not writable through HTTP. */
+               factoryToken: '', factoryPending: false, token: '', deletedFiles: [], historyClearedAt: 0, userPass: 'admin',   /* Fixed fixture credential, not writable through HTTP. */
                users: [{ name: 'admin', role: 1 }] };
   var mockActive = (location.protocol === 'file:');   /* فقط وقتی فایلی باز شده باشد */
   var originalFetch = window.fetch ? window.fetch.bind(window) : null;
@@ -586,6 +586,15 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     var path = routeName(url);
     var method = ((options && options.method) || 'GET').toUpperCase();
 
+    if(path==='factory/status'||path==='factory/restart'){
+      if(method!==(path==='factory/status'?'GET':'POST'))return jsonResponse('{"ok":0}',405);
+      if(!mock.factoryPending||!options||!options.headers||options.headers['X-Admin-Token']!==mock.factoryToken)return jsonResponse('{"ok":0,"e":"owner"}',403);
+      if(path==='factory/status')return jsonResponse('{"ok":1,"erased":1,"waitAck":1}',200);
+      if(bodyJson(options).confirm!=='RESTART_ESP')return jsonResponse('{"ok":0,"e":"confirm"}',400);
+      mock.factoryPending=false;mock.factoryToken='';
+      return jsonResponse('{"ok":1,"restart":1}',200);
+    }
+    if(mock.factoryPending)return jsonResponse('{"ok":0,"e":"factory_wait"}',503);
     if(path==='work/reset'){
       if(method!=='POST')return jsonResponse('{"ok":0}',405);
       if(mock.role!==1)return jsonResponse('{"ok":0,"e":"admin"}',403);
@@ -674,13 +683,14 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
       if(method!=='POST')return jsonResponse('{"ok":0}',405);
       if(mock.role!==1)return jsonResponse('{"ok":0,"e":"admin"}',403);
       if(bodyJson(options).confirm!=='ERASE_ESP')return jsonResponse('{"ok":0,"e":"confirm"}',400);
+      mock.factoryToken=mock.token;mock.factoryPending=true;
       workBase=null;workRevision=0;packOrigin=null;
       packReview={limit:PACK_DEFAULT_LIMIT,upper:0,lower:0,at:0,revision:0};
       mock.deletedFiles=[];mock.historyClearedAt=counters.boardTime+1;
       evtRows=[];evtHasPrev=false;evtLastRowOk=false;evtBooted=false;evtPersist();
       mock.user='';mock.role=0;mock.token='';mock.userPass='admin';mock.users=[{name:'admin',role:1}];
       mock.ssid=WIFI_SSID;mock.pass=WIFI_PASS;mock.theme=0;
-      return jsonResponse('{"ok":1,"erased":1,"restart":1}',200);
+      return jsonResponse('{"ok":1,"erased":1,"waitAck":1}',200);
     }
     if (path === 'evt/format') {
       if (mock.role !== 1) { return jsonResponse('admin', 403); }

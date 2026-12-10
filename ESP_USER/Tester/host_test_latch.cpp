@@ -80,6 +80,7 @@ SimLittleFS LittleFS;
 static bool BOOL__T__FormatFail = false;
 static bool BOOL__T__FormatNoErase = false;
 static bool BOOL__T__MountFail = false;
+static bool BOOL__T__SlowFactoryMount = false;
 static bool BOOL__T__SettingsWriteFail = false;
 static bool BOOL__T__RemoveFail = false;
 static bool BOOL__T__CredentialRenameFail = false;
@@ -96,7 +97,7 @@ static std::string func__T_FsPath(const char *char__ptr_path)
     const char *char__ptr_name = (char__ptr_path[0] == '/') ? (char__ptr_path + 1) : char__ptr_path;
     return std::string("/tmp/changeover_simple_test_") + std::string(char__ptr_name);
 }
-bool SimLittleFS::begin(bool bool__formatOnFail) { (void)bool__formatOnFail; return !BOOL__T__MountFail; }
+bool SimLittleFS::begin(bool bool__formatOnFail) { (void)bool__formatOnFail; if (BOOL__T__SlowFactoryMount) UNSIGNED_LONG__G__MillisStart -= 2000u; return !BOOL__T__MountFail; }
 bool SimLittleFS::format(void)
 {
     if (BOOL__T__FormatFail) return false;
