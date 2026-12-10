@@ -35,6 +35,29 @@ function click(button) {w.eval('(function(){'+button.getAttribute('onclick')+'})
     await w.poll();
     check(d.getElementById('hdrDot').classList.contains('off'),'failed HTTP immediately clears connected indicator');
     w.setHeaderFixture(null,0);w.Date.now=realNow;
+    function operation(a,b,extra={}){
+        const t=Array(31).fill(0);t[6]=a;t[13]=b;
+        const data={on:1,age:0,t,inputPresentStable:true,...extra};
+        if(extra.fault)t[19]=extra.fault;
+        if(extra.dead)t[28]=extra.dead;
+        w.setHeaderFixture(data,w.Date.now());w.tickHeaderLink();
+        return [d.getElementById('operationMode').textContent,d.getElementById('operationFaults').textContent];
+    }
+    check(d.getElementById('operationMode').previousElementSibling.classList.contains('leds'),'operation text sits directly below LEDs');
+    check(operation(1,1)[0]==='باتری‌ها: در حال شارژ','both channels charging has a short mode');
+    check(operation(1,3)[0]==='بالا: در حال شارژ · پایین: شارژ کامل','different channel states are kept independent');
+    check(operation(3,3)[0]==='شارژ کامل'&&d.getElementById('operationFaults').hidden,'healthy full state has no invented warning');
+    check(operation(10,10)[0].includes('استراحت حرارتی'),'thermal pause has no invented duration');
+    check(operation(9,9)[0].includes('کنترل دستی'),'manual state is explicit');
+    check(operation(6,5)[0].includes('انتظار ورودی')&&operation(6,5)[0].includes('انتظار تلاش مجدد'),'wait states are not misreported as ready');
+    check(operation(0,0,{inputPresentStable:false})[0]==='تغذیه از باتری','input loss explains battery operation');
+    check(operation(0,0,{inputPresentStable:false,fl2:32})[0]==='خروجی باتری قطع است','cut battery path never claims battery supply');
+    let messages=operation(7,8,{fault:255,dead:3,fl2:18,inputOV:true})[1];
+    check(['اندازه‌گیری','اضافه‌جریان باتری بالا','اضافه‌جریان باتری پایین','افت ولتاژ','نوسان ورودی شارژر بالا','نوسان ورودی شارژر پایین','قطع باتری','سخت‌افزار','بالا خراب','پایین خراب','عدم‌توازن','ضعیف','ورودی بیش'].every(s=>messages.includes(s)),'simultaneous reported faults remain visible without priority hiding');
+    check(operation(7,0)[1].includes('علت خطا گزارش نشده'),'missing cause is not guessed');
+    check(operation(99,99,{fault:256})[0].includes('نامشخص')&&operation(99,99,{fault:256})[1].includes('ناشناخته'),'unknown state and fault never imply healthy');
+    operation(1,1);w.setHeaderFixture(null,0);w.tickHeaderLink();
+    check(d.getElementById('operationMode').textContent==='وضعیت برد نامشخص؛ ارتباط قطع است'&&d.getElementById('operationFaults').hidden,'stale connection clears old operating mode and faults');
     const stepLabel=w.evtTextFa({chg:1024,note:0});
     check(stepLabel.txt==='ولتاژ پک یک پلهٔ ۵۰۰ میلی‌ولتی جابه‌جا شد','voltage-step label explicitly names 500 mV');
     check(w.evtTextFa({chg:0,note:7}).txt==='شروع روز','day-start marker has its own Persian label');
@@ -45,7 +68,7 @@ function click(button) {w.eval('(function(){'+button.getAttribute('onclick')+'})
     const preview=fs.readFileSync(path.join(__dirname,'..','simple_preview.html'),'utf8');
     check(step===500 && preview.includes('EVT_VSTEP_MV='+step+','),'generated preview log step matches the 500 mV firmware setting');
     const markup=html.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g,'');
-    check(Buffer.byteLength(markup) <= 180000 && Buffer.byteLength(html)-Buffer.byteLength(markup) <= 6000, 'panel preserves its markup budget with at most 6 KB of embedded PNG icons');
+    check(Buffer.byteLength(markup) <= 184000 && Buffer.byteLength(html)-Buffer.byteLength(markup) <= 6000, 'panel preserves its markup budget with at most 6 KB of embedded PNG icons');
     check(!d.getElementById('labBar') && !html.includes('نوار شیمیولیتور'), 'user panel never includes the simulator bottom strip');
     check(d.styleSheets.length === 1 && d.styleSheets[0].cssRules.length > 100, 'complete stylesheet parses, including mobile media queries');
     check([...d.styleSheets[0].cssRules].some(r=>r.selectorText === '.glyph'), 'line icon styles survive stylesheet parsing');

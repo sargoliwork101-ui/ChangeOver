@@ -523,6 +523,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="led"><span id="dotYellow" class="dot-led"></span>زرد</div>
 <div class="led"><span id="dotRed" class="dot-led"></span>قرمز</div>
 </div>
+<div id="operationMode" class="setting-note" role="status">وضعیت برد نامشخص؛ منتظر داده</div>
+<div id="operationFaults" class="setting-note" style="color:var(--er)" hidden></div>
 </div>
 
 <div class="cd">
@@ -607,7 +609,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۳</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۴</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -1574,10 +1576,40 @@ let g_diagBase=null;
 let g_diagChargeAccumMs=0;
 let g_diagChargeTickAt=0;
 let g_tlmReceiveAt=0;
+// Explain live channel states and all reported warnings below the LEDs.
+function renderOperation(online){
+let mode='وضعیت برد نامشخص؛ ارتباط قطع است',issues=[];
+if(online&&lastData&&Array.isArray(lastData.t)){
+const d=lastData,t=d.t,a=t[6],b=t[13],f=(t[19]||0)>>>0,flags=d.fl2||0,dead=t[28]||0;
+const names=['شارژ خاموش','در حال شارژ','تکمیل شارژ','شارژ کامل','راه‌اندازی','انتظار تلاش مجدد','انتظار ورودی','توقف با خطا','باتری قطع','کنترل دستی','استراحت حرارتی'];
+const state=n=>names[n]||'حالت نامشخص';
+const input=d.inputPresentStable;
+mode=input===false?((flags&32)?'خروجی باتری قطع است':'تغذیه از باتری'):
+a===b?(a===3?'شارژ کامل':'باتری‌ها: '+state(a)):'بالا: '+state(a)+' · پایین: '+state(b);
+const faults=['خطای اندازه‌گیری ولتاژ','اضافه‌جریان باتری بالا','اضافه‌جریان باتری پایین','افت ولتاژ باتری','نوسان ورودی شارژر بالا','نوسان ورودی شارژر پایین','قطع باتری','خطای سخت‌افزار قدرت'];
+faults.forEach((text,i)=>{if(f&(1<<i))issues.push(text);});
+if(f&0xffffff00)issues.push('خطای ناشناخته: '+f.toString(16));
+if(dead&1)issues.push('باتری بالا خراب');
+if(dead&2)issues.push('باتری پایین خراب');
+if(flags&2)issues.push('قفل عدم‌توازن باتری‌ها');
+else if(flags&1)issues.push('عدم‌توازن باتری‌ها');
+if(flags&16)issues.push('باتری ضعیف');
+if(d.inputOV)issues.push('ولتاژ ورودی بیش از حد');
+if((flags&32)&&input!==false)issues.push('مسیر باتری قطع');
+[a,b].forEach((n,i)=>{
+if(n===8)issues.push((i?'پایین':'بالا')+': باتری قطع');
+if(n===7&&!f)issues.push((i?'پایین':'بالا')+': علت خطا گزارش نشده');
+});
+}
+setTxt('operationMode',mode);
+const box=document.getElementById('operationFaults');
+if(box){box.textContent=issues.join('؛ ');box.hidden=!issues.length;}
+}
 // Expire the indicator even when HTTP stalls; interval is measured by the ESP UART receiver.
 function tickHeaderLink(){
 const age=lastData?Number(lastData.age||0)+Math.max(0,Date.now()-g_tlmReceiveAt):Infinity;
 const online=!!(lastData&&lastData.on&&age<=1500);
+renderOperation(online);
 const interval=online&&Number.isFinite(lastData.ti)&&lastData.ti>0?Math.round(lastData.ti):null;
 const dot=document.getElementById('hdrDot');
 setCls(dot,'dot '+(online?'on':'off'));
