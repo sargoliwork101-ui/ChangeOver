@@ -24,13 +24,13 @@ function click(button) {w.eval('(function(){'+button.getAttribute('onclick')+'})
     const realNow=w.Date.now;
     let clock=10000;w.Date.now=()=>clock;
     w.setHeaderFixture({on:1,age:20,ti:240},clock);w.tickHeaderLink();
-    check(d.getElementById('hdrDot').classList.contains('on')&&d.getElementById('hdrText').textContent==='هر ۲۴۰ میلی‌ثانیه','fresh UART interval is compact, Persian and green');
+    check(d.getElementById('hdrDot').classList.contains('on')&&d.getElementById('hdrText').textContent==='۲۴۰ میلی‌ثانیه','fresh UART interval is compact, Persian and green');
     clock+=1501;w.tickHeaderLink();
     check(d.getElementById('hdrDot').classList.contains('off')&&!d.getElementById('hdrText').textContent.includes('۲۴۰'),'stalled HTTP expires green and removes stale number');
     w.setHeaderFixture({on:0,age:0,ti:240},clock);w.tickHeaderLink();
     check(d.getElementById('hdrDot').classList.contains('off'),'board-off response is red even if HTTP is available');
     w.setHeaderFixture({on:1,age:0,ti:0},clock);w.tickHeaderLink();
-    check(d.getElementById('hdrText').textContent==='هر — میلی‌ثانیه','first frame never invents an arrival interval');
+    check(d.getElementById('hdrText').textContent==='— میلی‌ثانیه','first frame never invents an arrival interval');
     await w.poll();
     check(d.getElementById('hdrDot').classList.contains('off'),'failed HTTP immediately clears connected indicator');
     w.setHeaderFixture(null,0);w.Date.now=realNow;
