@@ -118,6 +118,7 @@ if command -v node >/dev/null 2>&1 && node -e "require('jsdom')" >/dev/null 2>&1
     node "${DIRECTORY}/host_test_settings.js"
     node "${DIRECTORY}/host_test_work_period.js"
     node "${DIRECTORY}/host_test_battery_percent.js"
+    node "${DIRECTORY}/host_test_packet_inspector.js"
 else
     echo "  SKIP: node یا jsdom نصب نیست"
 fi
