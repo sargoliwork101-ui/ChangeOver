@@ -20,6 +20,7 @@ function check(value, message) {assert.ok(value, message); checks++; console.log
 function click(button) {w.eval('(function(){'+button.getAttribute('onclick')+'})').call(button);}
 (async()=>{
     await tick();
+    check([...d.querySelectorAll('.ti')].some(e=>e.textContent==='وضعیت باتری بالا و پایین')&&!html.includes('طراحی خطی + شمارنده'),'battery section has the approved concise title');
     check(!d.getElementById('bdgLink'),'redundant bidirectional status row is removed');
     const realNow=w.Date.now;
     let clock=10000;w.Date.now=()=>clock;
