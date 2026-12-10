@@ -15,7 +15,7 @@ const text=input.value;
 const token=JSON.stringify(key);let start=text.indexOf(token);if(start<0)return;
 start=text.indexOf(':',start+token.length)+1;while(/\s/.test(text[start]))start++;
 let end=start;
-if(index!==undefined){if(text[start]!=='[')return;const re=/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;const stop=text.indexOf(']',start);re.lastIndex=start+1;for(let i=0;i<=index;i++){const item=re.exec(text);if(!item||item.index>=stop)return;start=item.index;end=re.lastIndex;}}
+if(index!==undefined){if(text[start]!=='[')return;const re=/"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/g;const stop=text.indexOf(']',start);re.lastIndex=start+1;for(let i=0;i<=index;i++){const item=re.exec(text);if(!item||item.index>=stop)return;start=item.index;end=re.lastIndex;}}
 else{const val=/^(?:"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/.exec(text.slice(start));if(!val)return;end=start+val[0].length;}
 input.focus();input.setSelectionRange(start,end);}
 function add(path,v,name,note,old,key,index){const r=document.createElement('div');r.className='row';r.dataset.path=path;if(previous&&JSON.stringify(old)!==JSON.stringify(v))r.classList.add('changed');for(const [cl,text]of[['path',path],['value',JSON.stringify(v)]]){const el=document.createElement('span');el.className=cl;el.textContent=text;r.append(el);}const body=document.createElement('div'),title=document.createElement('span'),detail=document.createElement('span');title.className='name';title.textContent=name;detail.className='note';detail.textContent=note;body.append(title,detail);r.append(body);r.onclick=()=>locate(key,index);out.append(r);}
@@ -36,7 +36,7 @@ while((field=fields.exec(text))){
  const key=JSON.parse('"'+field[1]+'"');path=key;
  if(Array.isArray(parsed[key])){
   const bracket=text.indexOf('[',field.index),close=fields.lastIndex-1;
-  const numbers=/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;numbers.lastIndex=bracket+1;
+  const numbers=/"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/g;numbers.lastIndex=bracket+1;
   let number,index=0,chosen=0;
   while((number=numbers.exec(text))&&number.index<close){
    chosen=index;if(caret<=numbers.lastIndex)break;index++;
@@ -55,4 +55,5 @@ status.textContent='انتخاب: '+path;
 input.addEventListener('click',selectExplanation);
 input.addEventListener('keyup',selectExplanation);
 input.addEventListener('input',render);document.getElementById('restore').onclick=()=>{input.value=JSON.stringify(sample);render();};input.value=JSON.stringify(sample);render();
-</script></html>
+</script>
+<link rel="stylesheet" href="friendly.css"><script src="friendly.js"></script></html>

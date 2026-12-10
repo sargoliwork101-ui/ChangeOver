@@ -40,4 +40,39 @@ const jd=jsonDom.window.document,ji=jd.querySelector('textarea');check(jd.queryS
 for(const [text,path]of [['25049','t[15]'],['28834','seq']]){ji.setSelectionRange(ji.value.indexOf(text)+1,ji.value.indexOf(text)+1);ji.dispatchEvent(new jsonDom.window.MouseEvent('click'));check(jd.querySelector('.selected').dataset.path===path);}
 const value=JSON.parse(ji.value);value.pv[5]=26000;ji.value=JSON.stringify(value);ji.dispatchEvent(new jsonDom.window.Event('input'));check(jd.querySelector('.changed').dataset.path==='pv[5]');
 check(fs.readFileSync(path.join(root,'assets/Vazirmatn-Regular.woff2')).subarray(0,4).toString()==='wOF2');jsonDom.window.close();
+// Load all presentation scripts as a browser would, including local external assets.
+(async()=>{
+for(const page of ['index.html','calibration.html','uart.html']){
+ const html=fs.readFileSync(path.join(root,page),'utf8');
+ const ui=new JSDOM(html,{runScripts:'outside-only',url:'https://inspector.test/'+page,beforeParse(w){w.structuredClone=x=>JSON.parse(JSON.stringify(x));w.HTMLElement.prototype.scrollTo=function(o){this.scrollTop=o.top;};w.HTMLElement.prototype.scrollIntoView=function(){};}});
+ const win=ui.window,doc=win.document;
+ for(const match of html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g))win.eval(match[1]?fs.readFileSync(path.join(root,match[1]),'utf8'):match[2]);
+ check(doc.querySelectorAll('nav.modes a').length===3);
+ check(doc.querySelector('nav [aria-current]').getAttribute('href')===page);
+ check(doc.querySelectorAll('.overview>div').length===3);
+ check(!doc.querySelector('.technical').open);
+ const source=doc.getElementById('packet'),search=doc.querySelector('.search');
+ search.value='نامی که وجود ندارد';search.dispatchEvent(new win.Event('input'));
+ check(Array.from(doc.querySelectorAll('.row')).every(row=>row.hidden));
+ search.value='';search.dispatchEvent(new win.Event('input'));
+ check(Array.from(doc.querySelectorAll('.row')).every(row=>!row.hidden));
+ if(page==='calibration.html'){
+  const data=JSON.parse(source.value);check(data.p.length===171&&data.p.every(v=>v===null));
+  check(doc.querySelector('[data-path="p[24]"]').textContent.includes('Bulk'));
+  data.p[24]=12800;source.value=JSON.stringify(data);source.dispatchEvent(new win.Event('input'));
+  await new Promise(r=>setImmediate(r));
+  check(doc.querySelector('.changed').dataset.path==='p[24]');
+  source.setSelectionRange(source.value.indexOf('12800')+1,source.value.indexOf('12800')+1);source.dispatchEvent(new win.MouseEvent('click'));
+  check(doc.querySelector('.selected').dataset.path==='p[24]');
+ }else if(page==='index.html'){
+  check(doc.querySelector('[data-path="t[15]"] .value').textContent.includes('ولت'));
+  const pos=source.value.indexOf('28834');source.setSelectionRange(pos,pos);source.dispatchEvent(new win.MouseEvent('click'));
+  check(doc.querySelector('.technical').open&&doc.querySelector('.selected').dataset.path==='seq');
+ }
+ check(doc.getElementById('sourceState').textContent.includes('نمونه')||doc.getElementById('sourceState').textContent.includes('تأییدنشده'));
+ source.dispatchEvent(new win.Event('input'));await new Promise(r=>setImmediate(r));
+ check(doc.getElementById('sourceState').textContent.includes('تأییدنشده'));
+ ui.window.close();
+}
 console.log('ALL '+checks+' PACKET INSPECTOR CHECKS PASSED');
+})().catch(e=>{console.error(e);process.exitCode=1;});
