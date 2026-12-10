@@ -31,6 +31,18 @@ const m=/^t\[(\d+)\]$/.exec(path),i=m?Number(m[1]):-1;if([14,15,16,17,18,24].inc
 if(/میلی‌ولت|\(mV\)/.test(note+' '+label))return (value/1000).toLocaleString('fa-IR',{maximumFractionDigits:3})+' ولت';
 if(/میلی‌آمپر/.test(note+' '+label))return value.toLocaleString('fa-IR')+' mA';
 if(/میلی‌ثانیه/.test(note+' '+label))return (value/1000).toLocaleString('fa-IR',{maximumFractionDigits:3})+' ثانیه';return null;}
+function explain(row){
+const note=row.querySelector('.note');if(!note||note.dataset.explained)return;
+const original=note.textContent,entry=window.PacketHelp?.help(row.dataset.path,original);
+const short=entry?entry[0]:(original.length>140?'معنی و واحد این مقدار را در توضیح بیشتر بخوانید.':original);
+const full=entry?entry[1]:(original.length>140?original:'');note.textContent=short;note.dataset.explained='true';
+if(!full)return;
+const details=d.createElement('details');details.className='field-help';const summary=d.createElement('summary');summary.textContent='توضیح بیشتر';
+const text=d.createElement('div');text.className='help-text';text.textContent=full;
+details.append(summary,text);note.after(details);
+// Expanding help must not trigger the enclosing row's source-selection action.
+details.addEventListener('click',event=>event.stopPropagation());details.addEventListener('keydown',event=>event.stopPropagation());
+}
 function decorate(){observer.disconnect();
 let data=null;try{data=wire?null:JSON.parse(input.value);}catch{}
 overview.replaceChildren();
@@ -42,6 +54,7 @@ for(const row of Array.from(out.querySelectorAll('.row'))){const path=row.datase
 if(!raw.dataset.raw)raw.dataset.raw=raw.textContent;
 let value=Number(raw.dataset.raw);if(raw.dataset.raw==='null'||raw.dataset.raw==='""')value=null;
 const formatted=unitValue(path,value,row.querySelector('.note')?.textContent||'',row.querySelector('.name')?.textContent||'');if(formatted){raw.textContent=formatted;const small=d.createElement('small');small.textContent='عدد خام: '+raw.dataset.raw;raw.append(small);}
+explain(row);
 }
 filter();observer.observe(out,{childList:true});}
 const observer=new MutationObserver(decorate);decorate();

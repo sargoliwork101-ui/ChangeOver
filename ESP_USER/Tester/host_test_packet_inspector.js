@@ -51,6 +51,13 @@ for(const page of ['index.html','calibration.html','uart.html']){
  check(doc.querySelector('nav [aria-current]').getAttribute('href')===page);
  check(doc.querySelectorAll('.overview>div').length===3);
  check(!doc.querySelector('.technical').open);
+ const help=doc.querySelector('.field-help');check(!!help&&!help.open);
+ const helpSummary=help.querySelector('summary');
+ helpSummary.click();check(help.open);
+ check(!doc.querySelector('.selected'));
+ helpSummary.click();check(!help.open);
+ check(help.querySelector('.help-text').textContent.length>60);
+
  const source=doc.getElementById('packet'),search=doc.querySelector('.search');
  search.value='نامی که وجود ندارد';search.dispatchEvent(new win.Event('input'));
  check(Array.from(doc.querySelectorAll('.row')).every(row=>row.hidden));
