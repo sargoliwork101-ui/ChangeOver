@@ -2806,29 +2806,26 @@ g_batteryCutDisplay=isBatteryCut;
 // Each map saturates independently; charge bounds never clip discharge voltage.
 let rawPackDis=vToPctPack(vPackRaw), rawLowDis=vToPctHalf(vLow), rawHighDis=vToPctHalf(vHigh);
 let rawPackChg=vToPctPackChg(vPackRaw), rawLowChg=vToPctHalfChg(vLow), rawHighChg=vToPctHalfChg(vHigh);
-let stablePack, stableLow, stableHigh, chgStablePack, chgStableLow, chgStableHigh;
+let ch1Charging=(s1==1||s1==2), ch2Charging=(s2==1||s2==2);
+let isCharging=ch1Charging||ch2Charging;
+/* Select each voltage map from its own pumping state, not input presence alone. */
+let packChargeMap=inputPresent&&isCharging;
+let lowChargeMap=inputPresent&&ch2Charging, highChargeMap=inputPresent&&ch1Charging;
+let chgStablePack=chgPackState.stable;
 if(inputPresent){
 chgStablePack=updChgStable(rawPackChg, chgPackState);
-chgStableLow=updChgStable(rawLowChg, chgLowState);
-chgStableHigh=updChgStable(rawHighChg, chgHighState);
 updFull(rawPackChg);
-stablePack=chgStablePack; stableLow=chgStableLow; stableHigh=chgStableHigh;
-} else {
-stablePack=updRunStable(rawPackDis, runPackState);
-stableLow=updRunStable(rawLowDis, runLowState);
-stableHigh=updRunStable(rawHighDis, runHighState);
-chgStablePack=chgPackState.stable;
 }
+let stablePack=packChargeMap?chgStablePack:updRunStable(rawPackDis, runPackState);
+let stableLow=lowChargeMap?updChgStable(rawLowChg, chgLowState):updRunStable(rawLowDis, runLowState);
+let stableHigh=highChargeMap?updChgStable(rawHighChg, chgHighState):updRunStable(rawHighDis, runHighState);
 /* Keep the voltage stabilizers intact so clearing PATH_CUT restores them immediately. */
 let pctPack=isBatteryCut?Math.min(stablePack,5):stablePack;
 let pctLow=isBatteryCut?Math.min(stableLow,5):stableLow;
 let pctHigh=isBatteryCut?Math.min(stableHigh,5):stableHigh;
 /* Use stable voltage percentage, never blink timing. */
 let fillPct=pctPack;
-let isCharging=(s1==1||s1==2||s2==1||s2==2);
 let isThermalRest=(s1==10||s2==10);
-let ch1Charging=(s1==1||s1==2);
-let ch2Charging=(s2==1||s2==2);
 let ch1Enabled=((fl&0x18)===0)?true:((fl&0x08)!==0);
 let ch2Enabled=((fl&0x18)===0)?true:((fl&0x10)!==0);
 let isFloatComplete=(ch1Enabled||ch2Enabled)&&(!ch1Enabled||s1==3)&&(!ch2Enabled||s2==3);

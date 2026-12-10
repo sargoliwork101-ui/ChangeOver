@@ -10,8 +10,8 @@ function session(){
  const dom=new JSDOM(html,{runScripts:'outside-only',url:'http://panel.test/'}),w=dom.window;
  w.setInterval=()=>0;w.setTimeout=()=>0;w.addEventListener=()=>{};w.fetch=async()=>{throw Error('offline');};
  w.eval(html.match(/<script>([\s\S]*?)<\/script>/)[1]+';window.readChargingGate=()=>g_isCharging;');
- return {dom,w,render({dis=[21000,27000],chg=[21000,29000],v=27000,low=v/2,high=v/2,input=false,state=0,fl2=0,on=1,fault=0,dead=0}={}){
-  const t=Array(31).fill(0);t[14]=input?24000:0;t[15]=v;t[17]=low;t[18]=high;t[6]=t[13]=state;t[19]=fault;t[28]=dead;
+ return {dom,w,render({dis=[21000,27000],chg=[21000,29000],v=27000,low=v/2,high=v/2,input=false,state=input?1:0,state1=state,state2=state,fl2=0,on=1,fault=0,dead=0}={}){
+  const t=Array(31).fill(0);t[14]=input?24000:0;t[15]=v;t[17]=low;t[18]=high;t[6]=state1;t[13]=state2;t[19]=fault;t[28]=dead;
   const data={on,age:0,ce:0,n:1,t,fl:input?2:0,fl2,inputPresent:input?1:0,
    pv:[1000,10,1000,150,...dis,100,95,5,2,2,3,...chg,21000,28000,500,500,1000]};
   w.render(data);return data;
@@ -31,7 +31,7 @@ for(const [label,args,want] of [
  const s=session();try{
   const data=s.render(args);
   check(JSON.stringify([data.pctPack,data.pctLowStable,data.pctHighStable])===JSON.stringify(want),label);
-  check(s.w.document.getElementById('batPct').textContent===want[0]+'%',label+' reaches the displayed pack number');
+  check(s.w.document.getElementById('batPct').style.display==='none'||s.w.document.getElementById('batPct').textContent===want[0]+'%',label+' reaches the displayed pack number');
  }finally{s.dom.window.close();}
 }
 {
@@ -49,9 +49,32 @@ for(const [label,args,want] of [
 {
  const s=session();try{
   const d=s.render({input:true,state:3});
-  check(d.pctPack===75&&s.w.document.getElementById('statusTitle').textContent==='شارژ کامل','FLOAT completion remains independent of the voltage percentage');
+  check(d.pctPack===100&&s.w.document.getElementById('statusTitle').textContent==='شارژ کامل','FLOAT completion remains independent of the voltage percentage');
   const c=s.render({input:true,state:1});
   check(c.isCharging&&s.w.document.getElementById('batPct').style.display==='none','active charging keeps the existing hidden-number presentation');
+ }finally{s.dom.window.close();}
+}
+// Every channel selects its own map; pack charging needs at least one pumping channel.
+for(const state1 of [0,1,2,3,4,5,6,7,8,9,10]){
+ for(const state2 of [0,1,2,3,4,5,6,7,8,9,10]){
+  const s=session();try{
+   const d=s.render({input:true,state1,state2});
+   const upper=state1===1||state1===2,lower=state2===1||state2===2;
+   check(d.pctPack===((upper||lower)?75:100)&&d.pctHighStable===(upper?75:100)&&d.pctLowStable===(lower?75:100),'independent maps for upper/lower states '+state1+'/'+state2);
+   if(!upper)check(s.w.document.getElementById('batHighPct').textContent==='100%','inactive upper battery displays discharge percentage '+state1+'/'+state2);
+   if(!lower)check(s.w.document.getElementById('batLowPct').textContent==='100%','inactive lower battery displays discharge percentage '+state1+'/'+state2);
+  }finally{s.dom.window.close();}
+ }
+}
+{
+ const s=session();try{
+  s.render({input:true,state1:1,state2:2});
+  let d=s.render({input:true,state1:3,state2:2});
+  check(d.pctPack===75&&d.pctHighStable===100&&d.pctLowStable===75,'upper completion switches only the upper battery to discharge bounds');
+  d=s.render({input:true,state1:3,state2:10});
+  check(d.pctPack===100&&d.pctHighStable===100&&d.pctLowStable===100,'last pumping channel stops: pack and both halves use discharge bounds');
+  d=s.render({input:true,state1:1,state2:10});
+  check(d.pctPack===75&&d.pctHighStable===75&&d.pctLowStable===100,'upper restart restores charge bounds without changing resting lower battery');
  }finally{s.dom.window.close();}
 }
 // The empty-battery override belongs only to no-input operation, never charging mode.
@@ -67,7 +90,7 @@ for(const state of [0,1,2,3,4,5,6,7,8,9,10]){
   check(presentation(normal.w)===presentation(cut.w),'valid input isolates every charge display surface from PATH_CUT: '+state);
   for(let i=0;i<100;i++){normal.w.updateChargingAnim();cut.w.updateChargingAnim();}
   check(presentation(normal.w)===presentation(cut.w),'valid-input charging animations and colors are unchanged with the bit set: '+state);
-  check(a.pctPack===b.pctPack&&b.pctPack===75&&a.isCharging===b.isCharging,'valid-input percentage and real charging metadata are never overridden: '+state);
+  check(a.pctPack===b.pctPack&&b.pctPack===((state===1||state===2)?75:100)&&a.isCharging===b.isCharging,'valid-input percentage and real charging metadata are never overridden: '+state);
  }finally{normal.dom.window.close();cut.dom.window.close();}
 }
 for(const state of [0,1,2,3,5,10]){
