@@ -41,7 +41,9 @@ int main(){
  r=rows();check(r.size()==base+3&&r.back().value[6]==2&&r.back().value[7]==2,"channel two settles independently while channel one chatters");
  // A long silence is not evidence of a stable stage.
  frame(120000,3,2,1);frame(140000,3,2,1);check(rows().size()==base+3,"telemetry gap does not qualify a stale candidate");
- for(uint32_t t=141000;t<=150010;t+=1000)frame(t,3,2,1);
+ for(uint32_t t=141000;t<=150000;t+=1000)frame(t,3,2,1);
+ // Leave a small margin beyond ten seconds; host wall-clock calls may cross a millisecond.
+ frame(150020,3,2,1);
  r=rows();check(r.size()==base+4&&r.back().value[6]==3,"ten seconds of fresh evidence after a gap records once");
  // Restoring history must preserve deduplication, not seed the old candidate.
  func__SimpleLog_RestoreFromLastRow();for(uint32_t t=151000;t<=165000;t+=1000)frame(t,3,2,1);

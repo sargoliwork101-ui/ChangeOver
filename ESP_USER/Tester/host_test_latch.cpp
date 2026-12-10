@@ -3180,11 +3180,34 @@ static void func__T_TestIndependentVoltageMaps(void)
         "out-of-range telemetry saturates before percent multiplication can overflow");
 }
 #include "host_test_factory_reset.h"
+/* Verify UART measurement rather than browser polling or configured board periods. */
+static void func__T_TestTelemetryInterval(void)
+{
+    uint8_t payload[SIMPLE_LINK_TLM_SIZE] = {};
+    BOOL__G__TlmSeen=false;
+    func__T_InjectFrame(SIMPLE_MSG_TLM_LIVE,payload,sizeof(payload));
+    func__T_Check(UINT32_T__G__TlmIntervalMs==0u,"first telemetry frame has no invented interval");
+    UINT32_T__G__LastTlmMs=(uint32_t)millis()-240u;
+    func__T_InjectFrame(SIMPLE_MSG_TLM_LIVE,payload,sizeof(payload));
+    func__T_Check(UINT32_T__G__TlmIntervalMs>=240u && UINT32_T__G__TlmIntervalMs<260u,"valid UART frames measure their actual arrival gap");
+    uint32_t measured=UINT32_T__G__TlmIntervalMs;
+    func__Simple_HttpTelemetry();
+    std::string field="\"ti\":"+std::to_string(measured);
+    func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simBody().find(field)!=std::string::npos,"HTTP exports the measured UART interval");
+    func__T_InjectFrame(SIMPLE_MSG_TLM_LIVE,payload,sizeof(payload)-1u);
+    func__T_Check(UINT32_T__G__TlmIntervalMs==measured,"short telemetry cannot update the interval");
+    UINT32_T__G__LastTlmMs=(uint32_t)millis()-2000u;
+    func__Simple_HttpTelemetry();
+    func__T_Check(SIMPLE_WEB_SERVER_T__G__Server.simBody().find("\"ti\":0")!=std::string::npos,"stale telemetry does not publish an old interval");
+    func__T_InjectFrame(SIMPLE_MSG_TLM_LIVE,payload,sizeof(payload));
+    func__T_Check(UINT32_T__G__TlmIntervalMs==0u,"first frame after a gap resets interval measurement");
+}
 int main(void)
 {
     LittleFS.format();
     (void)printf("== تست هاست صف ریست قفل پنل ساده ==\n");
 
+    func__T_TestTelemetryInterval();
     func__T_TestResetOrderAndHandshake();
     func__T_TestResetValidation();
     func__T_TestQueue();

@@ -496,7 +496,7 @@ SHIM = r"""<!-- SIM_PREVIEW_SHIM_BEGIN - سیمولاتور آفلاین، فا�
     var built = buildTelemetry();
     counters.frames++;
     evtFrame(sim.linkUp, built.flags, 0, built.t);
-    var body = '{"on":' + (sim.linkUp ? 1 : 0) + ',"age":' + (sim.linkUp ? 40 : 9999) +
+    var body = '{"on":' + (sim.linkUp ? 1 : 0) + ',"ti":' + (sim.linkUp ? 100 : 0) + ',"age":' + (sim.linkUp ? 40 : 9999) +
       ',"seq":' + (counters.frames % 65536) + ',"fl":' + built.flags + ',"fl2":0' +
       ',"n":' + counters.frames + ',"ce":' + sim.ce + ',"vm":' + sim.vm +
       ',"inputPresent":' + (inputPresent() ? 1 : 0) +

@@ -11,7 +11,7 @@ const w = dom.window, d = w.document;
 w.setInterval = () => 0;
 w.addEventListener = () => {};
 w.fetch = async () => {throw Error('offline');};
-w.eval(html.match(/<script>([\s\S]*?)<\/script>/)[1]+'\nwindow.resetStatusState=()=>{g_inputState=null;g_inputOV=false;g_fullActive=false;[runPackState,runLowState,runHighState,chgPackState,chgLowState,chgHighState].forEach(s=>s.init=false);};');
+w.eval(html.match(/<script>([\s\S]*?)<\/script>/)[1]+'\nwindow.setHeaderFixture=(data,at)=>{lastData=data;g_tlmReceiveAt=at;};window.resetStatusState=()=>{g_inputState=null;g_inputOV=false;g_fullActive=false;[runPackState,runLowState,runHighState,chgPackState,chgLowState,chgHighState].forEach(s=>s.init=false);};');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const response = (status, body) => ({status, ok:status === 200, headers:{get:()=>null},
     json:async()=>body, text:async()=>typeof body === 'string' ? body : JSON.stringify(body)});
@@ -20,6 +20,20 @@ function check(value, message) {assert.ok(value, message); checks++; console.log
 function click(button) {w.eval('(function(){'+button.getAttribute('onclick')+'})').call(button);}
 (async()=>{
     await tick();
+    check(!d.getElementById('bdgLink'),'redundant bidirectional status row is removed');
+    const realNow=w.Date.now;
+    let clock=10000;w.Date.now=()=>clock;
+    w.setHeaderFixture({on:1,age:20,ti:240},clock);w.tickHeaderLink();
+    check(d.getElementById('hdrDot').classList.contains('on')&&d.getElementById('hdrText').textContent==='هر ۲۴۰ میلی‌ثانیه','fresh UART interval is compact, Persian and green');
+    clock+=1501;w.tickHeaderLink();
+    check(d.getElementById('hdrDot').classList.contains('off')&&!d.getElementById('hdrText').textContent.includes('۲۴۰'),'stalled HTTP expires green and removes stale number');
+    w.setHeaderFixture({on:0,age:0,ti:240},clock);w.tickHeaderLink();
+    check(d.getElementById('hdrDot').classList.contains('off'),'board-off response is red even if HTTP is available');
+    w.setHeaderFixture({on:1,age:0,ti:0},clock);w.tickHeaderLink();
+    check(d.getElementById('hdrText').textContent==='هر — میلی‌ثانیه','first frame never invents an arrival interval');
+    await w.poll();
+    check(d.getElementById('hdrDot').classList.contains('off'),'failed HTTP immediately clears connected indicator');
+    w.setHeaderFixture(null,0);w.Date.now=realNow;
     const stepLabel=w.evtTextFa({chg:1024,note:0});
     check(stepLabel.txt==='ولتاژ پک یک پلهٔ ۵۰۰ میلی‌ولتی جابه‌جا شد','voltage-step label explicitly names 500 mV');
     check(w.evtTextFa({chg:0,note:7}).txt==='شروع روز','day-start marker has its own Persian label');

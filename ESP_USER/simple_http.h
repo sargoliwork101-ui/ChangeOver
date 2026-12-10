@@ -196,10 +196,11 @@ static void func__Simple_HttpTelemetry(void)
     func__Simple_ChartTick();
     {
         int int__head = snprintf(CHAR__G__JsonBuffer, SIMPLE_JSON_BUFFER_SIZE,
-            "{\"on\":%u,\"age\":%lu,\"seq\":%u,\"fl\":%u,\"fl2\":%u,\"n\":%lu,\"ce\":%lu,\"vm\":%lu,\"inputPresent\":%u,\"user\":\"%s\",\"role\":%u,\"theme\":%u,\"boardTime\":%lu,\"bt\":%lu,\"timeOk\":%u,\"pvOk\":%u,\"recovery\":%u,"
+            "{\"on\":%u,\"age\":%lu,\"ti\":%lu,\"seq\":%u,\"fl\":%u,\"fl2\":%u,\"n\":%lu,\"ce\":%lu,\"vm\":%lu,\"inputPresent\":%u,\"user\":\"%s\",\"role\":%u,\"theme\":%u,\"boardTime\":%lu,\"bt\":%lu,\"timeOk\":%u,\"pvOk\":%u,\"recovery\":%u,"
             "\"lko\":%u,\"bpv\":%u,\"bfw\":%u,\"bfl\":%u,\"brx\":%lu,\"bce\":%u,\"bvm\":%u,\"bpc\":%u,\"bpr\":%u,\"hac\":%lu,\"hls\":%lu,\"lac\":%lu,\"t\":[",
             bool__online ? 1u : 0u,
             (unsigned long)uint32_t__ageMs,
+            (unsigned long)(bool__online ? UINT32_T__G__TlmIntervalMs : 0u),
             (unsigned int)UINT16_T__G__TlmSeq,
             (unsigned int)UINT8_T__G__TlmFlags,
             (unsigned int)UINT8_T__G__TlmFlags2,

@@ -131,7 +131,11 @@ static void func__Simple_HandleFrame(void)
         UINT16_T__G__TlmSeq = uint16_t__seq;
         UINT8_T__G__TlmFlags = uint8_t__ptr_payload[2];
         UINT8_T__G__TlmFlags2 = uint8_t__ptr_payload[3];
-        UINT32_T__G__LastTlmMs = (uint32_t)millis();
+        uint32_t uint32_t__receivedMs = (uint32_t)millis();
+        uint32_t uint32_t__gapMs = uint32_t__receivedMs - UINT32_T__G__LastTlmMs;
+        UINT32_T__G__TlmIntervalMs = (BOOL__G__TlmSeen && uint32_t__gapMs <= SIMPLE_LINK_TIMEOUT_MS)
+            ? uint32_t__gapMs : 0u;
+        UINT32_T__G__LastTlmMs = uint32_t__receivedMs;
         UINT32_T__G__TlmFrameCount++;
         BOOL__G__TlmSeen = true;
         func__Simple_ChargeOnFrame();

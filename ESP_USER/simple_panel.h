@@ -56,6 +56,7 @@ header .brand-text span{display:block;font-size:10.5px;color:var(--mu);font-weig
 header .hdr{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--mu);background:var(--cd);border:1px solid var(--ln);border-radius:var(--r-full);padding:6px 14px 6px 8px;box-shadow:var(--sh2)}
 header .dot{width:8px;height:8px;border-radius:50%;background:var(--mu2);display:inline-block;position:relative;transition:.3s}
 header .dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid currentColor;opacity:.3;animation:pulse 2s infinite}
+header .dot.off{background:var(--er);color:var(--er)}
 header .dot.on{background:var(--ok);color:var(--ok);box-shadow:0 0 12px var(--ok)}
 @keyframes pulse{0%{transform:scale(.8);opacity:.6}50%{transform:scale(1.2);opacity:0}100%{transform:scale(1.4);opacity:0}}
 /* Nav - pill with indicator */
@@ -403,7 +404,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <body data-theme="0"><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-memory" viewBox="0 0 24 24"><path d="M5 3h12l4 4v14H3V3h2ZM7 3v6h10V3M7 21v-8h10v8"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M20 12a8 8 0 0 0-14-5M4 12a8 8 0 0 0 14 5"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-12h-7Z"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8.8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 8v4l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0"/></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></symbol><symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 10V7a6 6 0 0 1 12 0v3M4 10h16v11H4ZM12 14v3"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM11 11v10m0-4h4m-4 3h3"/></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2ZM7 3v6h10V3M7 21v-8h10v8"/></symbol><symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H4V3h5m5 4 5 5-5 5m-6-5h13"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 8M3 4v6h6"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M14 4h-4L8 7H3v14h18V7h-5ZM16 14a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol><symbol id="i-login" viewBox="0 0 24 24"><path d="M15 3h5v18h-5M9 7l5 5-5 5M3 12h11"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol><symbol id="i-first" viewBox="0 0 24 24"><path d="M17 6 11 12l6 6M6 6v12"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H4v20h16V8ZM14 2v6h6"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-5 4 3 5-7"/></symbol></defs></svg>
 <header>
 <div class="brand"><img class="brand-mark" src="data:image/png;base64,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" width="36" height="36" alt="نشان چنج‌اور" decoding="async"><div class="brand-text"><b>ChangeOver</b><span>مدیریت هوشمند باتری</span></div></div>
-<div class="hdr"><span id="hdrDot" class="dot"></span><span id="hdrText">قطع</span><span id="hdrUser" style="margin-right:8px"></span></div>
+<div class="hdr"><span id="hdrDot" class="dot off"></span><span id="hdrText">هر — میلی‌ثانیه</span><span id="hdrUser" style="margin-right:8px"></span></div>
 </header>
 <nav>
 <button id="tab0" class="a" aria-label="وضعیت" onclick="showTab(0)"><svg class="glyph" aria-hidden="true"><use href="#i-activity"/></svg><span>وضعیت</span></button>
@@ -443,7 +444,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="hero-sub" id="statusSub">برق شهر وصل</div>
 <div class="hero-badges">
 <span class="bdg ok" id="bdgInput"><i></i>برق شهر: وصل</span>
-<span class="bdg" id="bdgLink"><i></i>ارتباط دوطرفه: --</span>
 <span class="bdg ac" id="bdgTime"><span id="boardTime">--</span></span>
 </div>
 <div id="heroFault" class="hero-fault"></div>
@@ -607,7 +607,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۰</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۱</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -1510,17 +1510,6 @@ if(inputOV){ setHtml('bdgInput','<i></i>برق ورودی: اضافه ولتاژ
 else if(!inputPresent){ setHtml('bdgInput','<i></i>برق ورودی: قطع'); setCls(bIn,'bdg warn'); }
 else { setHtml('bdgInput','<i></i>برق شهر: وصل ('+(vIn/1000).toFixed(1)+'V)'); setCls(bIn,'bdg ok'); }
 }
-/* Validate bidirectional handshake and parameter count. */
-let bLk=document.getElementById('bdgLink');
-if(bLk){
-let lko=(data.lko===1);
-let bce=data.bce||0, bvm=data.bvm||0, brx=data.brx||0;
-let mismatch=((data.bpv!==undefined) && (data.bpv!==0) && (data.bpv!==WP));
-if(mismatch){ setHtml('bdgLink','<i></i>ارتباط دوطرفه: نسخهٔ سیم ناهم‌خوان (برد '+data.bpv+' / پنل '+WP+')'); setCls(bLk,'bdg err'); }
-else if(!lko){ setHtml('bdgLink','<i></i>ارتباط دوطرفه: پاسخ برد نیست'); setCls(bLk,'bdg warn'); }
-else if(bce>0 || bvm>0){ setHtml('bdgLink','<i></i>ارتباط دوطرفه: پرخطا - CRC '+bce+' / نسخه '+bvm); setCls(bLk,'bdg warn'); }
-else { setHtml('bdgLink','<i></i>ارتباط دوطرفه سالم - برد '+brx+' فریم از ما گرفت'); setCls(bLk,'bdg ok'); }
-}
 let heroCard=document.getElementById('heroCard');
 let heroFault=document.getElementById('heroFault');
 // Each surface owns one message: operating mode, action, input state, extra warning.
@@ -1575,8 +1564,7 @@ else { if(heroFaultHtml) setHtml('heroFault', heroFaultTxt); else setTxt('heroFa
 }
 setTxt('linkState', 'Link: '+(data.on?'Connected':'Disconnected')+' | CRC errors: '+data.ce+' | Vin: '+(vIn/1000).toFixed(2)+' V');
 setTxt('seqInfo', 'Frames: '+data.n+' | Last update: '+data.age+' ms ago | Battery: '+pctPack+'% | Raw: '+rawPackDis+'%'+(isCharging?' | Charging range: '+getChargingBounds(pctPack).base+'-'+getChargingBounds(pctPack).top+'%':''));
-setCls(document.getElementById('hdrDot'), 'dot '+(data.on?'on':''));
-setTxt('hdrText', data.on?'متصل':'قطع');
+tickHeaderLink();
 document.body.style.overflow='';
 let pt=document.getElementById('phoneTime'); if(pt) pt.textContent=fmtJalaliFull(Math.floor(Date.now()/1000));
 }
@@ -1586,6 +1574,17 @@ let g_diagBase=null;
 let g_diagChargeAccumMs=0;
 let g_diagChargeTickAt=0;
 let g_tlmReceiveAt=0;
+// Expire the indicator even when HTTP stalls; interval is measured by the ESP UART receiver.
+function tickHeaderLink(){
+const age=lastData?Number(lastData.age||0)+Math.max(0,Date.now()-g_tlmReceiveAt):Infinity;
+const online=!!(lastData&&lastData.on&&age<=1500);
+const interval=online&&Number.isFinite(lastData.ti)&&lastData.ti>0?Math.round(lastData.ti):null;
+const dot=document.getElementById('hdrDot');
+setCls(dot,'dot '+(online?'on':'off'));
+if(dot)dot.title=online?'دادهٔ STM می‌رسد':'دادهٔ STM در دسترس نیست';
+setTxt('hdrText','هر '+(interval===null?'—':String(interval).replace(/\d/g,n=>'۰۱۲۳۴۵۶۷۸۹'[n]))+' میلی‌ثانیه');
+}
+
 function tickDiagClocks(){
 if(!g_diagBase) return;
 let now=Date.now();
@@ -1639,7 +1638,7 @@ drawChargeHistory(j.chargeHistory, chartRanges.charge);
 renderChargeHistoryList(j.chargeHistory);
 }
 }
-async function poll(){ try{ let r=await fetch('/t',{cache:'no-store'}); let j=await r.json(); render(j); }catch(e){} }
+async function poll(){ try{ let r=await fetch('/t',{cache:'no-store'}); if(!r.ok)throw Error('telemetry'); let j=await r.json(); if(!Array.isArray(j.t))throw Error('telemetry'); render(j); }catch(e){ g_tlmReceiveAt=0; tickHeaderLink(); } }
 async function pollDiag(){const work=g_workEpoch,epoch=historyEpoch;try{let r=await fetch('/diag',{cache:'no-store'});if(!r.ok)return;let j=await r.json();if(epoch===historyEpoch&&work===g_workEpoch)renderDiag(j);}catch(e){}}
 
 
@@ -2157,7 +2156,7 @@ window._rzT=setTimeout(redrawCharts,200);
 if(document.fonts && document.fonts.ready){
 document.fonts.ready.then(function(){ redrawCharts(); });
 }
-function init(){ poll(); pollCharts(); pollDiag(); loadWifi(); setInterval(poll,1000); setInterval(pollCharts,5000); setInterval(pollDiag,5000); setInterval(tickDiagClocks,1000); }
+function init(){ poll(); pollCharts(); pollDiag(); loadWifi(); setInterval(poll,1000); setInterval(tickHeaderLink,250); setInterval(pollCharts,5000); setInterval(pollDiag,5000); setInterval(tickDiagClocks,1000); }
 window.addEventListener('DOMContentLoaded', init);
 </script>
 </body>

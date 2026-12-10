@@ -12,6 +12,7 @@ static uint8_t  UINT8_T__G__TlmFlags2 = 0u;
 static uint16_t UINT16_T__G__TlmSeq = 0u;
 static uint32_t UINT32_T__G__TlmFrameCount = 0u;
 static uint32_t UINT32_T__G__LastTlmMs = 0u;
+static uint32_t UINT32_T__G__TlmIntervalMs = 0u;
 static bool     BOOL__G__TlmSeen = false;
 static bool BOOL__G__PackCountersSeen = false;
 static uint32_t UINT32_T__G__PackCountersMs = 0u;
