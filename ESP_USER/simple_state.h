@@ -221,6 +221,7 @@ static void func__Simple_StoreBoardParam(uint8_t uint8_t__id, uint32_t uint32_t_
 static uint32_t UINT32_T__G__TimeAnchorSec = 0u;
 static uint32_t UINT32_T__G__TimeAnchorMs = 0u;
 static bool BOOL__G__TimeValid = false;
+static bool BOOL__G__TimeInitial = false;
 static bool BOOL__G__TimePushed = false;
 static bool BOOL__G__BrowserTimePending = false;
 static uint32_t UINT32_T__G__TimePushMs = 0u;
@@ -282,9 +283,11 @@ static void func__Simple_TimeSet(uint32_t uint32_t__epochSec, bool bool__pushToB
     UINT32_T__G__TimeAnchorSec = uint32_t__epochSec;
     UINT32_T__G__TimeAnchorMs = (uint32_t)millis();
     BOOL__G__TimeValid = true;
+    BOOL__G__TimeInitial = false;
     if (bool__pushToBoard)
     {
         BOOL__G__TimePushed = false;
+        BOOL__G__TimeInitial = false;
         BOOL__G__TimeFromDisk = false;
         BOOL__G__TimeBoardEpochBlocked = false;
     }
@@ -304,7 +307,7 @@ static bool func__Simple_TimeBootReady(void)
 static bool func__Simple_TimeAdoptFromBoard(uint32_t uint32_t__epochSec)
 {
     if (uint32_t__epochSec < SIMPLE_TIME_VALID_MIN || BOOL__G__TimeBoardEpochBlocked) return false;
-    if (func__Simple_TimeBootReady())
+    if (func__Simple_TimeBootReady() && !BOOL__G__TimeInitial)
     {
         uint32_t uint32_t__panelSec = func__Simple_NowSec();
         if (BOOL__G__BrowserTimePending)
@@ -320,6 +323,7 @@ static bool func__Simple_TimeAdoptFromBoard(uint32_t uint32_t__epochSec)
         }
     }
     BOOL__G__TimeFromDisk = false;
+    BOOL__G__TimeInitial = false;
     BOOL__G__TimeBoardSeen = true;
     func__Simple_TimeSet(uint32_t__epochSec, false);
     return true;
@@ -339,12 +343,13 @@ static bool func__Simple_TimeStore(void)
         ? UINT32_T__G__LastSavedTimeSec : func__Simple_NowSec();
     if (!BOOL__G__FsOk) return false;
     int int__length = snprintf(char__line, sizeof(char__line),
-        "{\"ts\":%lu,\"tz\":%ld,\"bu\":%lu,\"bw\":%lu,\"fw\":%lu,\"beat\":%lu,\"rk\":%u,\"rc\":%lu}",
+        "{\"ts\":%lu,\"tz\":%ld,\"bu\":%lu,\"bw\":%lu,\"fw\":%lu,\"beat\":%lu,\"rk\":%u,\"rc\":%lu,\"initial\":%u}",
         (unsigned long)uint32_t__nowSec, (long)INT32_T__G__LogTzSec,
         (unsigned long)(BOOL__G__TimePairValid ? UINT32_T__G__TimePairUptimeSec : 0u),
         (unsigned long)(BOOL__G__TimePairValid ? UINT32_T__G__TimePairWallSec : 0u),
         (unsigned long)UINT32_T__G__TimeFwVersion, (unsigned long)UINT32_T__G__LogLastBeatSec,
-        BOOL__G__TimePairResetKnown ? 1u : 0u, (unsigned long)UINT32_T__G__TimePairResetCount);
+        BOOL__G__TimePairResetKnown ? 1u : 0u, (unsigned long)UINT32_T__G__TimePairResetCount,
+        BOOL__G__TimeInitial ? 1u : 0u);
     if ((int__length <= 0) || ((size_t)int__length >= sizeof(char__line))) return false;
     if (!func__Simple_StorageWrite(SIMPLE_TIME_FILE, String(char__line))) return false;
     UINT32_T__G__LastSavedTimeSec = uint32_t__nowSec;
@@ -357,7 +362,7 @@ static bool func__Simple_TimeStore(void)
 static void func__Simple_TimeSave(void)
 {
     uint32_t uint32_t__nowSec = func__Simple_NowSec();
-    if (!func__Simple_TimeBootReady() || (uint32_t__nowSec < SIMPLE_TIME_VALID_MIN)) return;
+    if (BOOL__G__TimeInitial || !func__Simple_TimeBootReady() || (uint32_t__nowSec < SIMPLE_TIME_VALID_MIN)) return;
     uint32_t uint32_t__diff = (uint32_t__nowSec >= UINT32_T__G__LastSavedTimeSec)
         ? uint32_t__nowSec - UINT32_T__G__LastSavedTimeSec
         : UINT32_T__G__LastSavedTimeSec - uint32_t__nowSec;
@@ -411,7 +416,9 @@ static void func__Simple_TimeNoteBoard(uint32_t uint32_t__uptimeSec,
     }
     else if (bool__restarted) BOOL__G__TimeBoardResetKnown = false;
     if (!BOOL__G__TimeValid) return;
+    bool bool__initial = BOOL__G__TimeInitial;
     func__Simple_TimeSet(uint32_t__nowSec, false);
+    BOOL__G__TimeInitial = bool__initial;
     BOOL__G__TimeBoardSeen = true;
     if (bool__newPair || bool__restarted) BOOL__G__TimePairSaveWanted = true;
     func__Simple_TimeSave();
@@ -441,8 +448,12 @@ static uint32_t func__Simple_TimeField(const String &string__content, const char
     }
     return 0u;
 }
+/* ==================== Initial clock ==================== */
+/* 1405-01-01 00:00:00 Iran time; placeholder until a real clock is received. */
+#define SIMPLE_TIME_INITIAL_SEC 1774038600u
+#define SIMPLE_TIME_INITIAL_TZ_SEC 12600
 /* ==================== Restore clock ==================== */
-/** @brief Load an unconfirmed disk anchor; never infer wall time from boot duration. */
+/** @brief Prefer the saved clock; otherwise run the fixed initial clock without syncing it to the board. */
 static void func__Simple_TimeLoad(void)
 {
     UINT32_T__G__TimeBootMs = (uint32_t)millis();
@@ -456,6 +467,9 @@ static void func__Simple_TimeLoad(void)
     BOOL__G__TimePairResetKnown = false;
     BOOL__G__BrowserTimePending = false;
     UINT32_T__G__LastSavedTimeSec = 0u;
+    INT32_T__G__LogTzSec = SIMPLE_TIME_INITIAL_TZ_SEC;
+    func__Simple_TimeSet(SIMPLE_TIME_INITIAL_SEC, false);
+    BOOL__G__TimeInitial = true;
     if (!BOOL__G__FsOk) return;
     File file__clock = LittleFS.open(SIMPLE_TIME_FILE, "r");
     if (!file__clock) return;
@@ -464,6 +478,9 @@ static void func__Simple_TimeLoad(void)
     UINT32_T__G__TimeFwVersion = func__Simple_TimeField(string__content, "\"fw\":");
     UINT32_T__G__LogLastBeatSec = func__Simple_TimeField(string__content, "\"beat\":");
     uint32_t uint32_t__savedSec = func__Simple_TimeField(string__content, "\"ts\":");
+    if (uint32_t__savedSec < SIMPLE_TIME_VALID_MIN) return;
+    BOOL__G__TimeInitial = false;
+    INT32_T__G__LogTzSec = 0;
     int32_t int32_t__tzPos = string__content.indexOf("\"tz\":");
     if (int32_t__tzPos >= 0)
     {
@@ -482,7 +499,8 @@ static void func__Simple_TimeLoad(void)
     BOOL__G__TimePairResetKnown = func__Simple_TimeField(string__content, "\"rk\":") == 1u;
     UINT32_T__G__TimePairResetCount = func__Simple_TimeField(string__content, "\"rc\":");
     BOOL__G__TimePairSaveWanted = false;
-    BOOL__G__TimeFromDisk = (uint32_t__savedSec >= SIMPLE_TIME_VALID_MIN);
+    BOOL__G__TimeInitial = func__Simple_TimeField(string__content, "\"initial\":") == 1u;
+    BOOL__G__TimeFromDisk = !BOOL__G__TimeInitial && (uint32_t__savedSec >= SIMPLE_TIME_VALID_MIN);
     BOOL__G__TimeBoardSeen = false;
     UINT32_T__G__TimeBootMs = (uint32_t)millis();
 }

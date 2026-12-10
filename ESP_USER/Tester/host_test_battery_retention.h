@@ -2,7 +2,7 @@
 static void func__T_BatteryResetRam(void)
 {
     BOOL__G__FsOk = true;
-    BOOL__G__TimeValid = false;BOOL__G__TimeFromDisk = false;BOOL__G__TimeBoardSeen = false;
+    BOOL__G__TimeInitial = false;BOOL__G__TimeValid = false;BOOL__G__TimeFromDisk = false;BOOL__G__TimeBoardSeen = false;
     BOOL__G__TimePushed = false;BOOL__G__BrowserTimePending = false;
     UINT32_T__G__TimeAnchorSec = 0u;UINT32_T__G__TimeAnchorMs = 0u;
     BOOL__G__TimePairValid = false;BOOL__G__TimeBoardLive = false;BOOL__G__TimePairSaveWanted = false;
@@ -70,6 +70,7 @@ static void func__T_TestBatteryClockRetention(void)
     (void)printf("\n== ساعت روی باتری و ذخیره امن ==\n");
     LittleFS.format();func__T_BatteryBoot();
     const uint32_t start = 1793835900u;
+    INT32_T__G__LogTzSec = 0;
     func__Simple_TimeSet(start, true);func__Simple_TimeSave();
     func__T_BatteryHello(100u);
     func__T_Check(func__Simple_TimeField(func__T_ReadCredentialFile(SIMPLE_TIME_FILE).c_str(), "\"bu\":") == 100u,
@@ -144,6 +145,7 @@ static void func__T_TestBatteryLogRetention(void)
     (void)printf("\n== ۲۷ ساعت باتری، ۵۴۰ بوت و عبور از نیمه‌شب ==\n");
     LittleFS.format();func__T_BatteryBoot();
     const uint32_t start = 1793835900u;
+    INT32_T__G__LogTzSec = 0;
     func__Simple_TimeSet(start, true);func__T_BatteryHello(100u);
     func__T_BatteryTelemetry();func__SimpleLog_Tick();func__Simple_TimeSave();
     bool clockOk = true, quietOk = true;

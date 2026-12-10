@@ -15,6 +15,8 @@ static unsigned func__T_ClockWarningRows(uint32_t *lastEpoch = nullptr)
 }
 static void func__T_ClockGapWait(uint32_t bootAge)
 {
+    // Inject loss of the initial clock when exercising the missing-clock fault path.
+    if(BOOL__G__TimeInitial){BOOL__G__TimeInitial=false;BOOL__G__TimeValid=false;}
     UINT32_T__G__TimeBootMs=(uint32_t)millis()-bootAge;
     BOOL__G__LogClockRetryArmed=false;func__SimpleLog_Tick();
 }
@@ -81,7 +83,9 @@ static void func__T_TestDelayedClockGap(void)
                   "ساعت تازه گوشی بن‌بست ریست هم‌زمان را بدون تغییر STM32 رفع می‌کند");
     // No initial time, absent files, and marker write failures use the same gate.
     LittleFS.format();func__T_BatteryBoot();
-    func__T_Check(!func__Simple_TimeBootReady(),"حافظه خالی هم مجوز ثبت با تاریخ ساختگی نمی‌دهد");
+    func__T_Check(func__Simple_TimeBootReady() && BOOL__G__TimeInitial,"حافظه خالی ساعت اولیه مشخص دارد");
+    // Keep exercising real clock-loss storage failures, independently of the initial-clock policy.
+    BOOL__G__TimeValid=false;BOOL__G__TimeInitial=false;
     bool *faults[]={&SIM_BOOL__G__RefuseWrites,&SIM_BOOL__G__ShortPrint,
                     &BOOL__T__CredentialOpenFail,&BOOL__T__CredentialReadFail,&BOOL__T__CredentialRenameFail};
     for(bool *fault:faults)
