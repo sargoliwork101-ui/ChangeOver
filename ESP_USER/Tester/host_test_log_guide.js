@@ -11,20 +11,20 @@ const w=dom.window,d=w.document;let checks=0;
 function check(ok,msg){assert.ok(ok,msg);checks++;console.log('PASS: '+msg);}
 try{
  check(d.documentElement.lang==='fa'&&d.documentElement.dir==='rtl','guide is Persian and RTL');
- check(d.title.includes('لاگ')&&d.body.textContent.includes('نسخهٔ ۳'),'guide has its independent version');
+ check(d.title.includes('لاگ')&&d.body.textContent.includes('نسخهٔ ۴'),'guide has its independent version');
  const rows=[...d.querySelectorAll('tbody tr')];
- check(rows.length===57,'all 57 documented message variants are present');
+ check(rows.length===49,'all 49 documented message variants are present');
  for(const name of ['EVT_CHG_FA','EVT_FAULT_FA','EVT_FLAG_FA','EVT_FL_FA']){
   const match=source.match(new RegExp('const '+name+'=(\\[.*?\\]);'));
   check(!!match,'production vocabulary exists: '+name);
   const list=vm.runInNewContext(match[1]);
   for(const value of list){const text=Array.isArray(value)?value[1]:value;check(rows.some(row=>row.cells[0].textContent.includes(text)),'guide covers production label: '+text);}
  }
- check(d.querySelectorAll('details').length===57&&![...d.querySelectorAll('details')].some(e=>e.open),'all extra explanations start collapsed');
+ check(d.querySelectorAll('details').length===49&&![...d.querySelectorAll('details')].some(e=>e.open),'all extra explanations start collapsed');
  const detail=d.querySelector('details');detail.open=true;check(detail.open,'extra explanation can open');detail.open=false;
  const search=d.getElementById('search');
  const visible=()=>rows.filter(row=>!row.hidden);
- search.value='شناور';search.dispatchEvent(new w.Event('input'));
+ search.value='Float';search.dispatchEvent(new w.Event('input'));
  check(visible().length===1&&visible()[0].textContent.includes('نگه‌داری'),'search finds a charging stage and its meaning');
  search.value='باتري';search.dispatchEvent(new w.Event('input'));
  check(visible().length>1,'search normalizes Arabic/Persian letter variants');
@@ -36,7 +36,7 @@ try{
  search.value='not-a-message';search.dispatchEvent(new w.Event('input'));
  check(!visible().length&&!d.getElementById('empty').hidden,'no-result state is explicit');
  search.value='';d.querySelector('[data-filter="همه"]').click();
- check(visible().length===57&&d.getElementById('empty').hidden,'all messages can be restored');
+ check(visible().length===49&&d.getElementById('empty').hidden,'all messages can be restored');
  check(!d.querySelector('script[src],link[href^="http"],form')&&!/\bfetch\s*\(/.test(html),'guide makes no network or device requests');
  check(errors.length===0,'guide has no script or CSS errors');
  console.log('ALL '+checks+' LOG GUIDE CHECKS PASSED');

@@ -609,7 +609,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۴</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۵</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -1682,9 +1682,12 @@ if(btn){ btn.innerHTML='<svg class="glyph" aria-hidden="true"><use href="#i-eye"
 }
 
 
-const EVT_CHG_FA=['خاموش','شارژ اصلی','جذب','شناور','راه‌اندازی','انتظار تلاش دوباره','منتظر ورودی','خطای نهایی','باتری وصل نیست','دستی','استراحت حرارتی'];
+const EVT_CHG_FA=['Charge stop','Bulk','Absorb','Float'];
+function evtChargeText(channel,stage){
+return stage>=0&&stage<EVT_CHG_FA.length?channel+': '+EVT_CHG_FA[stage]:'';
+}
 const EVT_FAULT_FA=['اندازه‌گیری (ADC)','اضافه‌جریان کانال ۱','اضافه‌جریان کانال ۲','ولتاژ باتری','تلاش دوبارهٔ ۱','تلاش دوبارهٔ ۲','قطع باتری','خطای فنی','قفل عدم‌توازن','باتری فرسوده'];
-const EVT_FLAG_FA=[[1,'اپیزود عدم‌توازن'],[2,'قفل عدم‌توازن'],[4,'خروجی مسدود شد'],[8,'قطع شارژ'],[16,'باتری ضعیف شناخته شد'],[32,'مسیر باتری قطع'],[64,'استراحت حرارتی']];
+const EVT_FLAG_FA=[[1,'اپیزود عدم‌توازن'],[2,'قفل عدم‌توازن'],[4,'خروجی مسدود شد'],[8,'قطع شارژ'],[16,'باتری ضعیف شناخته شد'],[32,'مسیر باتری قطع']];
 const EVT_FL_FA=[[1,'دادهٔ لحظه‌ای رسید'],[2,'برق ورودی وصل شد'],[4,'اندازه‌گیری معتبر شد'],[8,'شارژر ۱ اجازه گرفت'],[16,'شارژر ۲ اجازه گرفت'],[32,'مود دستی روشن شد']];
 const EVT_LVC=['#4a5568','#2f9e63','#c9a227','#e5484d'];
 const EVT_LVB=['rgba(255,255,255,.02)','rgba(47,158,99,.10)','rgba(201,162,39,.10)','rgba(229,72,77,.10)'];
@@ -1729,8 +1732,8 @@ if(r.chg&1){add('پنل روشن شد'+(r.chg&4096?' — بروزرسانی فر
 if((r.chg&4096)&&!(r.chg&1)){add('بروزرسانی فرم‌ور انجام شد',2);}
 if(r.chg&128){add(r.note===2?'ارتباط با برد قطع شد':'ارتباط با برد دوباره برقرار شد',(r.note===2)?2:1);}
 if(r.chg&2){add(r.mains?'برق شهر وصل شد':'برق شهر قطع شد',r.mains?1:2);}
-if(r.chg&4){add('کانال ۱ به مرحلهٔ «'+(EVT_CHG_FA[r.c1]||('#'+r.c1))+'» رفت',(r.c1>=7&&r.c1<=8)?3:((r.c1===10)?2:0));}
-if(r.chg&8){add('کانال ۲ به مرحلهٔ «'+(EVT_CHG_FA[r.c2]||('#'+r.c2))+'» رفت',(r.c2>=7&&r.c2<=8)?3:((r.c2===10)?2:0));}
+if(r.chg&4){const text=evtChargeText('UP',r.c1);if(text)add(text,0);}
+if(r.chg&8){const text=evtChargeText('DOWN',r.c2);if(text)add(text,0);}
 if(r.chg&16){
 const f=[];for(let i=0;i<EVT_FAULT_FA.length;i++){if((r.fault>>i)&1)f.push(EVT_FAULT_FA[i]);}
 add('خطا: '+(f.join(' + ')||'همه پاک شد'),r.fault?3:1);
@@ -1753,9 +1756,9 @@ if(!any)add('کلیدهای وضعیت خاموش شد (مود دستی و اج�
 if(r.note===7)add('شروع روز',0);
 if(r.note===8)add('ساعت تنظیم نبود؛ ثبت داده‌های تاریخ‌دار انجام نشد',2);
 if(r.note===5)add('گزارش دوره‌ای — هیچ تغییری نبود و پنل زنده است',0);
-if(r.note===6)add('ثبت دستی (به‌روزرسانی) — کانال ۱ «'+(EVT_CHG_FA[r.c1]||r.c1)+'» · کانال ۲ «'+(EVT_CHG_FA[r.c2]||r.c2)+'»',0);
+if(r.note===6)add('ثبت دستی (به‌روزرسانی)'+(r.c1>=1&&r.c1<=3?' — '+evtChargeText('UP',r.c1):'')+(r.c2>=1&&r.c2<=3?' · '+evtChargeText('DOWN',r.c2):''),0);
 if(r.note===4)add('سقف ردیف‌های امروز پر شد؛ بقیهٔ امروز ثبت نمی‌شود',3);
-if(!parts.length)add('وضعیت: کانال ۱ «'+(EVT_CHG_FA[r.c1]||r.c1)+'» · کانال ۲ «'+(EVT_CHG_FA[r.c2]||r.c2)+'»',0);
+if(!parts.length){if(r.c1>=1&&r.c1<=3)add(evtChargeText('UP',r.c1),0);if(r.c2>=1&&r.c2<=3)add(evtChargeText('DOWN',r.c2),0);if(!parts.length)add('ثبت وضعیت',0);}
 return {txt:parts.join(' · '),lv:lv};
 }
 function evtParse(line){

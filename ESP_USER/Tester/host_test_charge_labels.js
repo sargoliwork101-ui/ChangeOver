@@ -1,0 +1,10 @@
+'use strict';
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const source=fs.readFileSync(require('path').join(__dirname,'../simple_panel.h'),'utf8');
+const ctx={};vm.createContext(ctx);
+vm.runInContext(source.match(/const EVT_CHG_FA=\[.*?\];/)[0]+'\n'+source.match(/function evtChargeText\([^]*?\n\}/)[0],ctx);
+let n=0;
+for(const [stage,label] of [[0,'Charge stop'],[1,'Bulk'],[2,'Absorb'],[3,'Float']])for(const channel of ['UP','DOWN']){assert.equal(ctx.evtChargeText(channel,stage),channel+': '+label);n++;}
+for(const stage of [4,5,6,7,8,9,10,99]){assert.equal(ctx.evtChargeText('UP',stage),'');n++;}
+assert(!source.includes("add('کانال ۱ به مرحلهٔ"));
+console.log('ALL '+(n+1)+' CHARGE LABEL CHECKS PASSED');

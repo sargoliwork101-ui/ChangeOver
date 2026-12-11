@@ -7,8 +7,8 @@
 static unsigned checks=0;
 static void check(bool ok,const char *why){if(!ok){fprintf(stderr,"STABILITY FAIL: %s\n",why);abort();}++checks;printf("PASS: %s\n",why);}
 static void at(uint32_t now){(void)millis();struct timeval tv;gettimeofday(&tv,NULL);UNSIGNED_LONG__G__MillisStart=(unsigned long)(tv.tv_sec*1000L+tv.tv_usec/1000L)-now;}
-static void frame(uint32_t now,uint8_t a,uint8_t b,uint32_t fault=0,bool mains=true){
- at(now);uint8_t payload[SIMPLE_LINK_TLM_SIZE]={};payload[2]=mains?2u:0u;
+static void frame(uint32_t now,uint8_t a,uint8_t b,uint32_t fault=0,bool mains=true,uint8_t flags2=0){
+ at(now);uint8_t payload[SIMPLE_LINK_TLM_SIZE]={};payload[2]=mains?2u:0u;payload[3]=flags2;
  uint32_t fields[SIMPLE_LINK_TLM_FIELD_COUNT]={};fields[6]=a;fields[13]=b;fields[14]=24000;fields[15]=26000;fields[17]=13000;fields[18]=13000;fields[19]=fault;
  for(unsigned k=0;k<SIMPLE_LINK_TLM_FIELD_COUNT;++k)for(unsigned j=0;j<4;++j)payload[SIMPLE_LINK_TLM_FIELD_OFFSET+k*4+j]=(uint8_t)(fields[k]>>(8*j));
  uint8_t hdr[]={SIMPLE_LINK_SOF_BYTE0,SIMPLE_LINK_SOF_BYTE1,SIMPLE_LINK_PROTOCOL_VERSION,SIMPLE_MSG_TLM_LIVE,(uint8_t)sizeof(payload),(uint8_t)(sizeof(payload)>>8)};
@@ -51,5 +51,22 @@ int main(){
  // Mains is deliberately outside the charge-stage stability filter.
  frame(166000,3,2,1,false);r=rows();check(r.size()==base+5&&r.back().value[4]==0,"mains loss keeps its immediate event path");
  check(UINT32_T__G__TlmField[6]==3&&UINT32_T__G__TlmField[13]==2,"live telemetry remains untouched");
+ // v125: only Bulk/Absorb/Float and one stop; thermal holds the accepted stage.
+ uint32_t clock=167000;
+ auto settle=[&](uint8_t a,uint8_t b){for(unsigned i=0;i<13;++i){frame(clock,a,b,1,false);clock+=1000;}};
+ size_t before=rows().size();
+ for(unsigned i=0;i<13;++i){frame(clock,10,2,1,false,64);clock+=1000;}
+ settle(3,2);
+ check(rows().size()==before,"thermal rest and return to Float append no charge row");
+ settle(4,2);r=rows();
+ check(r.size()==before+1&&r.back().value[6]==0,"leaving active charge records one normalized stop");
+ before=r.size();for(uint8_t stage: {uint8_t(0),uint8_t(5),uint8_t(6),uint8_t(7),uint8_t(8),uint8_t(9)})settle(stage,2);
+ check(rows().size()==before,"inactive and internal states do not repeat Charge stop");
+ settle(1,2);r=rows();check(r.size()==before+1&&r.back().value[6]==1,"restart records Bulk once");
+ before=r.size();settle(10,3);r=rows();check(r.size()==before+1&&r.back().value[6]==1&&r.back().value[7]==3,"other channel advances while thermal channel holds Bulk");
+ func__SimpleLog_RestoreFromLastRow();before=rows().size();settle(10,3);settle(1,3);
+ check(rows().size()==before,"restored stage survives thermal rest without duplicates");
+ BOOL__G__LogHasPrev=false;frame(clock,0,0,1,false);clock+=1000;before=rows().size();settle(4,6);settle(0,0);
+ check(rows().size()==before,"initial off and startup/wait states do not create stage rows");
  printf("ALL %u LOG STABILITY CHECKS PASSED\n",checks);
 }

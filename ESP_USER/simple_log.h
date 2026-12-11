@@ -1819,7 +1819,7 @@ static void func__SimpleLog_RestoreFromLastRow(void)
     UINT8_T__G__LogPrevChg1 = (uint8_t)func__SimpleLog_RowField(CHAR__LogLastRow, 6u);
     UINT8_T__G__LogPrevChg2 = (uint8_t)func__SimpleLog_RowField(CHAR__LogLastRow, 7u);
     UINT32_T__G__LogPrevFault = func__SimpleLog_RowField(CHAR__LogLastRow, 8u);
-    UINT8_T__G__LogPrevFlags2 = (uint8_t)func__SimpleLog_RowField(CHAR__LogLastRow, 9u);
+    UINT8_T__G__LogPrevFlags2 = (uint8_t)(func__SimpleLog_RowField(CHAR__LogLastRow, 9u) & 0xBFu);
     UINT32_T__G__LogPrevV24 = func__SimpleLog_RowField(CHAR__LogLastRow, 10u) +
                                   func__SimpleLog_RowField(CHAR__LogLastRow, 11u);
     UINT32_T__G__LogPrevDead = func__SimpleLog_RowField(CHAR__LogLastRow, 12u);
@@ -1889,8 +1889,16 @@ static void func__SimpleLog_FlushPending(void)
  * @param channel Channel index 0/1; observed live stage; accepted last confirmed stage.
  * @return Confirmed stage; returning to it cancels a candidate without a new event.
  */
+/* Log stages are deliberately independent of live charger control states.
+ * Thermal rest preserves the last stage. Other noncharging states collapse to stop. */
+static uint8_t func__SimpleLog_ChargeStage(uint8_t observed, uint8_t accepted)
+{
+    if (observed == 10u) return accepted;
+    return ((observed >= 1u) && (observed <= 3u)) ? observed : 0u;
+}
 static uint8_t func__SimpleLog_StableCharge(uint8_t channel, uint8_t observed, uint8_t accepted)
 {
+    observed = func__SimpleLog_ChargeStage(observed, accepted);
     SimpleLogChargeCandidate &candidate = SIMPLE_LOG__G__ChargeCandidate[channel];
     uint32_t now = (uint32_t)millis();
     if (observed == accepted)
@@ -1924,7 +1932,7 @@ static void func__SimpleLog_DetectChanges(void)
     uint8_t__mains = ((UINT8_T__G__TlmFlags & 0x02u) != 0u) ? 1u : 0u;
     uint8_t__chg1 = (uint8_t)UINT32_T__G__TlmField[6];
     uint8_t__chg2 = (uint8_t)UINT32_T__G__TlmField[13];
-    uint8_t__flags2 = UINT8_T__G__TlmFlags2;
+    uint8_t__flags2 = (uint8_t)(UINT8_T__G__TlmFlags2 & 0xBFu);
     uint32_t__fault = UINT32_T__G__TlmField[19];
     if (UINT8_T__G__LogPrevBand != 0u)
     {
@@ -1944,8 +1952,8 @@ static void func__SimpleLog_DetectChanges(void)
     {
         BOOL__G__LogHasPrev = true;
         UINT8_T__G__LogPrevMains = uint8_t__mains;
-        UINT8_T__G__LogPrevChg1 = uint8_t__chg1;
-        UINT8_T__G__LogPrevChg2 = uint8_t__chg2;
+        UINT8_T__G__LogPrevChg1 = func__SimpleLog_ChargeStage(uint8_t__chg1, 0u);
+        UINT8_T__G__LogPrevChg2 = func__SimpleLog_ChargeStage(uint8_t__chg2, 0u);
         SIMPLE_LOG__G__ChargeCandidate[0].active = false;
         SIMPLE_LOG__G__ChargeCandidate[1].active = false;
         UINT8_T__G__LogPrevFlags2 = uint8_t__flags2;
