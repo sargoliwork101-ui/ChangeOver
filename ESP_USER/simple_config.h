@@ -21,7 +21,7 @@
 #define SIMPLE_HELLO_INTERVAL_MS        2000u
 #define SIMPLE_HELLO_TIMEOUT_MS         6000u
 #define SIMPLE_ESP_ROLE_USER            1u
-#define SIMPLE_ESP_FW_VERSION           125u
+#define SIMPLE_ESP_FW_VERSION           126u
 #define SIMPLE_TLM_FLAG_LINK_OK         0x40u
 #define SIMPLE_MSG_TLM_LIVE             0x10u
 #define SIMPLE_MSG_TIME_SYNC            0x30u
@@ -175,7 +175,7 @@ static_assert(SIMPLE_LOG_TOTAL_BUDGET_BYTES + SIMPLE_STORAGE_CHART_BYTES +
 #define SIMPLE_LOG_HEADER \
     "# تاریخچهٔ وضعیت / state history\n" \
     "# epoch,uptime_s,change_bits,note,mains,fl,chg1,chg2,fault_mask,flags2,vlow_mv,vhigh_mv,dead_mask,vin_mv,i1_ma,i2_ma,duty1_permille,duty2_permille\n" \
-    "# change_bits: 1=boot 2=mains 4=chg1 8=chg2 16=fault 32=flags 64=band 128=link 256=mode 512=dead 1024=voltage_step\n" \
+    "# change_bits: 1=boot 2=mains 4=chg1 8=chg2 16=fault 32=flags 64=band 128=link 256=mode 512=dead 1024=voltage_step 2048=input_high 8192=input_high_cleared; fl bit7=log input OV latch (not UART)\n" \
     "# note: 0=none 1=low-battery restart 2=link lost 3=link back 4=day full 5=heartbeat 6=manual 7=day start 8=clock unavailable; dated warning marks recovery, not the missing interval\n" \
     "# chg states: 0 off 1 bulk 2 absorb 3 float 4 bringup 5 jit_retry 6 input_wait 7 final_fault 8 bat_lost 9 manual 10 thermal_rest\n"
 #define SIMPLE_PARAMS_FILE              "/params.json"

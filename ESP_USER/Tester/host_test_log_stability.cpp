@@ -7,9 +7,9 @@
 static unsigned checks=0;
 static void check(bool ok,const char *why){if(!ok){fprintf(stderr,"STABILITY FAIL: %s\n",why);abort();}++checks;printf("PASS: %s\n",why);}
 static void at(uint32_t now){(void)millis();struct timeval tv;gettimeofday(&tv,NULL);UNSIGNED_LONG__G__MillisStart=(unsigned long)(tv.tv_sec*1000L+tv.tv_usec/1000L)-now;}
-static void frame(uint32_t now,uint8_t a,uint8_t b,uint32_t fault=0,bool mains=true,uint8_t flags2=0){
+static void frame(uint32_t now,uint8_t a,uint8_t b,uint32_t fault=0,bool mains=true,uint8_t flags2=0,uint32_t vin=24000){
  at(now);uint8_t payload[SIMPLE_LINK_TLM_SIZE]={};payload[2]=mains?2u:0u;payload[3]=flags2;
- uint32_t fields[SIMPLE_LINK_TLM_FIELD_COUNT]={};fields[6]=a;fields[13]=b;fields[14]=24000;fields[15]=26000;fields[17]=13000;fields[18]=13000;fields[19]=fault;
+ uint32_t fields[SIMPLE_LINK_TLM_FIELD_COUNT]={};fields[6]=a;fields[13]=b;fields[14]=vin;fields[15]=26000;fields[17]=13000;fields[18]=13000;fields[19]=fault;
  for(unsigned k=0;k<SIMPLE_LINK_TLM_FIELD_COUNT;++k)for(unsigned j=0;j<4;++j)payload[SIMPLE_LINK_TLM_FIELD_OFFSET+k*4+j]=(uint8_t)(fields[k]>>(8*j));
  uint8_t hdr[]={SIMPLE_LINK_SOF_BYTE0,SIMPLE_LINK_SOF_BYTE1,SIMPLE_LINK_PROTOCOL_VERSION,SIMPLE_MSG_TLM_LIVE,(uint8_t)sizeof(payload),(uint8_t)(sizeof(payload)>>8)};
  uint16_t crc=SIMPLE_LINK_CRC16_INIT;for(unsigned k=2;k<sizeof(hdr);++k)crc=func__Simple_Crc16(crc,hdr[k]);for(uint8_t v:payload)crc=func__Simple_Crc16(crc,v);
@@ -68,5 +68,15 @@ int main(){
  check(rows().size()==before,"restored stage survives thermal rest without duplicates");
  BOOL__G__LogHasPrev=false;frame(clock,0,0,1,false);clock+=1000;before=rows().size();settle(4,6);settle(0,0);
  check(rows().size()==before,"initial off and startup/wait states do not create stage rows");
+ // v126: input overvoltage uses board limits, not the battery fault mask.
+ auto input=[&](uint32_t vin){frame(clock,0,0,1,false,0,vin);clock+=3000;};
+ before=rows().size();input(28000);check(rows().size()==before,"input at maximum is not HIGH");
+ input(28001);r=rows();check(r.size()==before+1&&(r.back().value[2]&SIMPLE_LOG_CHG_INPUT_HIGH)&&(r.back().value[5]&128),"above maximum stores HIGH and durable state");
+ before=r.size();input(29000);input(27500);input(27001);check(rows().size()==before,"continued HIGH and hysteresis band do not repeat");
+ func__SimpleLog_RestoreFromLastRow();input(27500);check(rows().size()==before,"restoring HIGH does not duplicate the event");
+ input(27000);r=rows();check(r.size()==before+1&&(r.back().value[2]&SIMPLE_LOG_CHG_INPUT_CLEAR)&&!(r.back().value[5]&128),"clear at maximum minus hysteresis stores recovery");
+ before=r.size();input(26000);check(rows().size()==before,"normal input does not repeat recovery");
+ func__Simple_StoreBoardParam(SIMPLE_PARAM_INPUT_MAX_MV,30000);func__Simple_StoreBoardParam(SIMPLE_PARAM_OV_HYST_MV,2000);
+ input(29000);check(rows().size()==before,"custom board maximum is respected");input(30001);input(28500);input(28000);r=rows();check(r.size()==before+2&&(r.back().value[2]&SIMPLE_LOG_CHG_INPUT_CLEAR),"custom board hysteresis controls recovery");
  printf("ALL %u LOG STABILITY CHECKS PASSED\n",checks);
 }

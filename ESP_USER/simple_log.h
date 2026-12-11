@@ -39,6 +39,7 @@ static bool     BOOL__G__LogMarkerDone = false;
  */
 static bool     BOOL__G__LogDayFileReady = false;
 static bool     BOOL__G__LogHasPrev = false;
+static bool     BOOL__G__LogInputHigh = false;
 static bool     BOOL__G__LogRestoredPrev = false;
 static uint8_t  UINT8_T__G__LogPrevMains = 0u;
 static uint8_t  UINT8_T__G__LogPrevFl = 0u;
@@ -104,6 +105,8 @@ static uint32_t UINT32_T__G__LogLastDrainMs = 0u;
 #define SIMPLE_LOG_CHG_DEAD    0x0200u
 #define SIMPLE_LOG_CHG_UPDATE  0x1000u
 #define SIMPLE_LOG_CHG_VSTEP   0x0400u
+#define SIMPLE_LOG_CHG_INPUT_HIGH 0x0800u
+#define SIMPLE_LOG_CHG_INPUT_CLEAR 0x2000u
 #define SIMPLE_LOG_NOTE_NONE      0u
 #define SIMPLE_LOG_NOTE_LOW_STOP  1u
 #define SIMPLE_LOG_NOTE_LINK_LOST 2u
@@ -1476,7 +1479,7 @@ static void func__SimpleLog_BuildRow(char *char__ptr_out, size_t size_t__outSize
                    (unsigned int)uint16_t__changeMask,
                    (unsigned int)uint8_t__note,
                    (unsigned int)uint8_t__mains,
-                   (unsigned int)(UINT8_T__G__TlmFlags & 0x3Du),
+                   (unsigned int)((UINT8_T__G__TlmFlags & 0x3Du) | (BOOL__G__LogInputHigh ? 0x80u : 0u)),
                    (unsigned long)(BOOL__G__LogHasPrev ? UINT8_T__G__LogPrevChg1 : UINT32_T__G__TlmField[6]),
                    (unsigned long)(BOOL__G__LogHasPrev ? UINT8_T__G__LogPrevChg2 : UINT32_T__G__TlmField[13]),
                    (unsigned long)UINT32_T__G__TlmField[19],
@@ -1814,6 +1817,7 @@ static void func__SimpleLog_RestoreFromLastRow(void)
     {
         UINT32_T__G__LogLastBeatSec = uint32_t__lastSec;
     }
+    BOOL__G__LogInputHigh = (func__SimpleLog_RowField(CHAR__LogLastRow, 5u) & 0x80u) != 0u;
     UINT8_T__G__LogPrevMains = (uint8_t)func__SimpleLog_RowField(CHAR__LogLastRow, 4u);
     UINT8_T__G__LogPrevFl = (uint8_t)(func__SimpleLog_RowField(CHAR__LogLastRow, 5u) & 0x3Du);
     UINT8_T__G__LogPrevChg1 = (uint8_t)func__SimpleLog_RowField(CHAR__LogLastRow, 6u);
@@ -1948,6 +1952,19 @@ static void func__SimpleLog_DetectChanges(void)
  */
     uint8_t__fl = (uint8_t)(UINT8_T__G__TlmFlags & 0x3Du);
     uint32_t__dead = UINT32_T__G__TlmField[28];
+    /* Independent input OV latch. Store latch in log-only fl bit 7; UART stays unchanged.
+     * Separate onset/recovery bits preserve both transitions in a coalesced row. */
+    uint32_t inputMax = func__Simple_BoardParam(SIMPLE_PARAM_INPUT_MAX_MV);
+    uint32_t inputHyst = func__Simple_BoardParam(SIMPLE_PARAM_OV_HYST_MV);
+    uint32_t inputClear = inputMax > inputHyst ? inputMax - inputHyst : 0u;
+    bool inputHigh = BOOL__G__LogInputHigh;
+    if (!inputHigh && UINT32_T__G__TlmField[14] > inputMax) inputHigh = true;
+    else if (inputHigh && UINT32_T__G__TlmField[14] <= inputClear) inputHigh = false;
+    if (inputHigh != BOOL__G__LogInputHigh)
+    {
+        BOOL__G__LogInputHigh = inputHigh;
+        uint16_t__mask |= inputHigh ? SIMPLE_LOG_CHG_INPUT_HIGH : SIMPLE_LOG_CHG_INPUT_CLEAR;
+    }
     if (BOOL__G__LogHasPrev == false)
     {
         BOOL__G__LogHasPrev = true;
@@ -1962,6 +1979,7 @@ static void func__SimpleLog_DetectChanges(void)
         UINT8_T__G__LogPrevFl = uint8_t__fl;
         UINT32_T__G__LogPrevDead = uint32_t__dead;
         UINT32_T__G__LogPrevV24 = UINT32_T__G__TlmField[15];
+        if (uint16_t__mask != 0u) func__SimpleLog_Queue(uint16_t__mask, SIMPLE_LOG_NOTE_NONE);
         return;
     }
     if (uint8_t__mains != UINT8_T__G__LogPrevMains)

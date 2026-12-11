@@ -1985,7 +1985,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۵</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۶</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -3107,6 +3107,8 @@ const add=(t,l)=>{parts.push(t);if(l>lv)lv=l;};
 if(r.chg&1){add('پنل روشن شد'+(r.chg&4096?' — بروزرسانی فرم‌ور':'')+(r.note===1?' — دفعهٔ قبل باتری روی مرز قطع بود':''),2);}
 if((r.chg&4096)&&!(r.chg&1)){add('بروزرسانی فرم‌ور انجام شد',2);}
 if(r.chg&128){add(r.note===2?'ارتباط با برد قطع شد':'ارتباط با برد دوباره برقرار شد',(r.note===2)?2:1);}
+if(r.chg&2048)add('Input HIGH',3);
+if(r.chg&8192)add('Input HIGH cleared',1);
 if(r.chg&2){add(r.mains?'برق شهر وصل شد':'برق شهر قطع شد',r.mains?1:2);}
 if(r.chg&4){const text=evtChargeText('UP',r.c1);if(text)add(text,0);}
 if(r.chg&8){const text=evtChargeText('DOWN',r.c2);if(text)add(text,0);}

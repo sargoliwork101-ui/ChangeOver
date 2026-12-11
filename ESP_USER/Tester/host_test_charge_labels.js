@@ -8,3 +8,10 @@ for(const [stage,label] of [[0,'Charge stop'],[1,'Bulk'],[2,'Absorb'],[3,'Float'
 for(const stage of [4,5,6,7,8,9,10,99]){assert.equal(ctx.evtChargeText('UP',stage),'');n++;}
 assert(!source.includes("add('کانال ۱ به مرحلهٔ"));
 console.log('ALL '+(n+1)+' CHARGE LABEL CHECKS PASSED');
+
+vm.runInContext(source.slice(source.indexOf('function evtTextFa(r){'),source.indexOf('function evtParse(line){')),ctx);
+assert.equal(ctx.evtTextFa({chg:2048}).txt,'Input HIGH');
+assert.equal(ctx.evtTextFa({chg:8192}).txt,'Input HIGH cleared');
+assert.equal(ctx.evtTextFa({chg:2048|8192}).txt,'Input HIGH · Input HIGH cleared');
+assert.equal(ctx.evtTextFa({chg:2048|8192}).lv,3);
+console.log('ALL 4 INPUT OV LABEL CHECKS PASSED');
