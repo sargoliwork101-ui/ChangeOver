@@ -78,5 +78,12 @@ int main(){
  before=r.size();input(26000);check(rows().size()==before,"normal input does not repeat recovery");
  func__Simple_StoreBoardParam(SIMPLE_PARAM_INPUT_MAX_MV,30000);func__Simple_StoreBoardParam(SIMPLE_PARAM_OV_HYST_MV,2000);
  input(29000);check(rows().size()==before,"custom board maximum is respected");input(30001);input(28500);input(28000);r=rows();check(r.size()==before+2&&(r.back().value[2]&SIMPLE_LOG_CHG_INPUT_CLEAR),"custom board hysteresis controls recovery");
+ // v127: protection onset is retained, all-clear alone is silent.
+ auto protections=[&](uint8_t flags){frame(clock,0,0,1,false,flags,28000);clock+=3000;};
+ before=rows().size();protections(4);r=rows();check(r.size()==before+1&&(r.back().value[2]&SIMPLE_LOG_CHG_FLAGS)&&r.back().value[9]==4,"output-block onset is durably recorded");
+ before=r.size();protections(4);check(rows().size()==before,"unchanged output-block is not repeated");
+ protections(12);r=rows();check(r.size()==before+1&&r.back().value[9]==12,"charge-block alongside output-block is recorded");
+ before=r.size();protections(0);protections(0);check(rows().size()==before,"all protection flags cleared creates no standalone row");
+ protections(4);r=rows();check(r.size()==before+1&&r.back().value[9]==4,"a new protection episode is not suppressed after silent clear");
  printf("ALL %u LOG STABILITY CHECKS PASSED\n",checks);
 }

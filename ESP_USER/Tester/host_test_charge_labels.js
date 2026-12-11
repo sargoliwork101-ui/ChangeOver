@@ -15,3 +15,12 @@ assert.equal(ctx.evtTextFa({chg:8192}).txt,'Input HIGH cleared');
 assert.equal(ctx.evtTextFa({chg:2048|8192}).txt,'Input HIGH · Input HIGH cleared');
 assert.equal(ctx.evtTextFa({chg:2048|8192}).lv,3);
 console.log('ALL 4 INPUT OV LABEL CHECKS PASSED');
+
+vm.runInContext(source.match(/const EVT_FLAG_FA=\[.*?\];/)[0],ctx);
+assert.equal(ctx.evtTextFa({chg:32,flags2:4}).txt,'قفل و وضعیت: Imbalance: Output blocked');
+assert.equal(ctx.evtTextFa({chg:32,flags2:8}).txt,'قفل و وضعیت: Imbalance: Charge blocked');
+assert.equal(ctx.evtTextFa({chg:32,flags2:12}).txt,'قفل و وضعیت: Imbalance: Output blocked + Imbalance: Charge blocked');
+assert(!ctx.evtTextFa({chg:32,flags2:0}).txt.includes('همه پاک شد'));
+assert.equal(ctx.evtTextFa({chg:32|2048,flags2:0}).txt,'Input HIGH');
+assert.equal(ctx.evtTextFa({chg:32,flags2:4}).lv,2);
+console.log('ALL 6 PROTECTION LABEL CHECKS PASSED');

@@ -2000,7 +2000,7 @@ static void func__SimpleLog_DetectChanges(void)
     {
         uint16_t__mask = (uint16_t)(uint16_t__mask | SIMPLE_LOG_CHG_FAULT);
     }
-    if (uint8_t__flags2 != UINT8_T__G__LogPrevFlags2)
+    if ((uint8_t__flags2 != UINT8_T__G__LogPrevFlags2) && (uint8_t__flags2 != 0u))
     {
         uint16_t__mask = (uint16_t)(uint16_t__mask | SIMPLE_LOG_CHG_FLAGS);
     }

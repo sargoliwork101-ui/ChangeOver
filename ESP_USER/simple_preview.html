@@ -1985,7 +1985,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۶</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۷</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -3063,7 +3063,7 @@ function evtChargeText(channel,stage){
 return stage>=0&&stage<EVT_CHG_FA.length?channel+': '+EVT_CHG_FA[stage]:'';
 }
 const EVT_FAULT_FA=['اندازه‌گیری (ADC)','اضافه‌جریان کانال ۱','اضافه‌جریان کانال ۲','ولتاژ باتری','تلاش دوبارهٔ ۱','تلاش دوبارهٔ ۲','قطع باتری','خطای فنی','قفل عدم‌توازن','باتری فرسوده'];
-const EVT_FLAG_FA=[[1,'اپیزود عدم‌توازن'],[2,'قفل عدم‌توازن'],[4,'خروجی مسدود شد'],[8,'قطع شارژ'],[16,'باتری ضعیف شناخته شد'],[32,'مسیر باتری قطع']];
+const EVT_FLAG_FA=[[1,'اپیزود عدم‌توازن'],[2,'قفل عدم‌توازن'],[4,'Imbalance: Output blocked'],[8,'Imbalance: Charge blocked'],[16,'باتری ضعیف شناخته شد'],[32,'مسیر باتری قطع']];
 const EVT_FL_FA=[[1,'دادهٔ لحظه‌ای رسید'],[2,'برق ورودی وصل شد'],[4,'اندازه‌گیری معتبر شد'],[8,'شارژر ۱ اجازه گرفت'],[16,'شارژر ۲ اجازه گرفت'],[32,'مود دستی روشن شد']];
 const EVT_LVC=['#4a5568','#2f9e63','#c9a227','#e5484d'];
 const EVT_LVB=['rgba(255,255,255,.02)','rgba(47,158,99,.10)','rgba(201,162,39,.10)','rgba(229,72,77,.10)'];
@@ -3118,7 +3118,7 @@ add('خطا: '+(f.join(' + ')||'همه پاک شد'),r.fault?3:1);
 }
 if(r.chg&32){
 const f=[];EVT_FLAG_FA.forEach(p=>{if(r.flags2&p[0])f.push(p[1]);});
-add('قفل و وضعیت: '+(f.join(' + ')||'همه پاک شد'),(r.flags2&18)?3:((r.flags2&(1|4|8|32|64))?2:1));
+if(f.length)add('قفل و وضعیت: '+f.join(' + '),(r.flags2&18)?3:((r.flags2&(1|4|8|32|64))?2:1));
 }
 if(r.chg&1024){add('ولتاژ پک یک پلهٔ ۵۰۰ میلی‌ولتی جابه‌جا شد',0);}
 if(r.chg&64){add(r.v24<21200?'ولتاژ باتری به مرز قطع نزدیک شد':'ولتاژ باتری از مرز قطع بالا آمد',(r.v24<21200)?3:1);}
