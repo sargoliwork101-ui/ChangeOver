@@ -24,3 +24,9 @@ assert(!ctx.evtTextFa({chg:32,flags2:0}).txt.includes('همه پاک شد'));
 assert.equal(ctx.evtTextFa({chg:32|2048,flags2:0}).txt,'Input HIGH');
 assert.equal(ctx.evtTextFa({chg:32,flags2:4}).lv,2);
 console.log('ALL 6 PROTECTION LABEL CHECKS PASSED');
+
+assert.equal(ctx.evtTextFa({chg:128,note:2}).txt,'Disconnected');
+assert.equal(ctx.evtTextFa({chg:128,note:3}).txt,'Connected');
+assert.equal(ctx.evtTextFa({chg:128,note:2}).lv,2);
+assert.equal(ctx.evtTextFa({chg:128,note:3}).lv,1);
+console.log('ALL 4 LINK LABEL CHECKS PASSED');
