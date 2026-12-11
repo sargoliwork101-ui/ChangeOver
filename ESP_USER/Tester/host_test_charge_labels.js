@@ -30,3 +30,16 @@ assert.equal(ctx.evtTextFa({chg:128,note:3}).txt,'Connected');
 assert.equal(ctx.evtTextFa({chg:128,note:2}).lv,2);
 assert.equal(ctx.evtTextFa({chg:128,note:3}).lv,1);
 console.log('ALL 4 LINK LABEL CHECKS PASSED');
+
+for(const [row,text,level] of [
+ [{chg:1,note:0},'Panel started',2],
+ [{chg:4096,note:0},'Firmware updated',2],
+ [{chg:4097,note:0},'Panel started · Firmware updated',2],
+ [{chg:1,note:1},'Panel started · Previous battery LOW',2],
+ [{chg:4097,note:1},'Panel started · Firmware updated · Previous battery LOW',2],
+ [{chg:2,mains:1},'Input ON',1],
+ [{chg:2,mains:0},'Input OFF',2],
+ [{chg:2|2048,mains:1},'Input HIGH · Input ON',3]
+]){const result=ctx.evtTextFa(row);assert.equal(result.txt,text);assert.equal(result.lv,level);}
+assert.equal(ctx.evtTextFa({chg:4097,note:1}).txt.split('Firmware updated').length-1,1);
+console.log('ALL 17 BOOT AND INPUT LABEL CHECKS PASSED');

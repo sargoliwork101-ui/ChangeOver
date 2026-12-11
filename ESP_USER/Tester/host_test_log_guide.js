@@ -11,7 +11,7 @@ const w=dom.window,d=w.document;let checks=0;
 function check(ok,msg){assert.ok(ok,msg);checks++;console.log('PASS: '+msg);}
 try{
  check(d.documentElement.lang==='fa'&&d.documentElement.dir==='rtl','guide is Persian and RTL');
- check(d.title.includes('لاگ')&&d.body.textContent.includes('نسخهٔ ۷'),'guide has its independent version');
+ check(d.title.includes('لاگ')&&d.body.textContent.includes('نسخهٔ ۸'),'guide has its independent version');
  const rows=[...d.querySelectorAll('tbody tr')];
  check(rows.length===50,'all 50 documented message variants are present');
  for(const name of ['EVT_CHG_FA','EVT_FAULT_FA','EVT_FLAG_FA','EVT_FL_FA']){

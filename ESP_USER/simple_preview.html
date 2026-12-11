@@ -1985,7 +1985,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--ac2);outline-offset
 <div class="gmsg" id="admCardMsg"></div></section>
 </div></div>
 <div id="chartTooltip" class="chart-tooltip"></div>
-<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۸</span></div></footer>
+<div id="toastMsg" role="status" aria-live="polite" aria-atomic="true" class="toast" style="display:none"></div><footer class="company-footer" id="about" aria-label="اطلاعات شرکت"><div id="aboutBody"></div><div class="footer"><span id="fwTap" class="fwtap" onclick="admTap()">نسخهٔ ۱۲۹</span></div></footer>
 <div id="admGate" class="gate" hidden><div class="gatebox">
 <div class="ti" style="margin:0">دسترسی مدیر</div>
 <input id="admPass" aria-label="رمز مدیر" type="password" autocomplete="current-password" placeholder="رمز مدیر" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('admLoginBtn').click();}">
@@ -3104,12 +3104,12 @@ return evtPad(d.getHours())+':'+evtPad(d.getMinutes())+':'+evtPad(d.getSeconds()
 function evtTextFa(r){
 const parts=[];let lv=0;
 const add=(t,l)=>{parts.push(t);if(l>lv)lv=l;};
-if(r.chg&1){add('پنل روشن شد'+(r.chg&4096?' — بروزرسانی فرم‌ور':'')+(r.note===1?' — دفعهٔ قبل باتری روی مرز قطع بود':''),2);}
-if((r.chg&4096)&&!(r.chg&1)){add('بروزرسانی فرم‌ور انجام شد',2);}
+if(r.chg&1){add('Panel started'+(r.chg&4096?' · Firmware updated':'')+(r.note===1?' · Previous battery LOW':''),2);}
+if((r.chg&4096)&&!(r.chg&1)){add('Firmware updated',2);}
 if(r.chg&128){add(r.note===2?'Disconnected':'Connected',(r.note===2)?2:1);}
 if(r.chg&2048)add('Input HIGH',3);
 if(r.chg&8192)add('Input HIGH cleared',1);
-if(r.chg&2){add(r.mains?'برق شهر وصل شد':'برق شهر قطع شد',r.mains?1:2);}
+if(r.chg&2){add(r.mains?'Input ON':'Input OFF',r.mains?1:2);}
 if(r.chg&4){const text=evtChargeText('UP',r.c1);if(text)add(text,0);}
 if(r.chg&8){const text=evtChargeText('DOWN',r.c2);if(text)add(text,0);}
 if(r.chg&16){
